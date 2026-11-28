@@ -135,7 +135,7 @@ export function startAsk({ scene: brain, stage, ask, published, health, bot }) {
     openAnswer(true);
   }
   function noteLine(cls, text) {
-    const p = document.createElement("p"); p.className = `ans-note ${cls}`; p.textContent = text;
+    const p = document.createElement("p"); p.className = `ans-note ${cls}`.trim(); p.textContent = text;
     return p;
   }
   /**
@@ -166,7 +166,7 @@ export function startAsk({ scene: brain, stage, ask, published, health, bot }) {
   function showWithExamples(text) {
     ansText.textContent = text;
     if (!examplesInLang().length) return;
-    const hint = document.createElement("p"); hint.className = "ans-note"; hint.textContent = t().tryExamples;
+    const hint = noteLine("", t().tryExamples);
     const list = document.createElement("ul"); list.className = "ans-examples";
     fillExamples(list);
     ansText.after(hint, list);
@@ -394,14 +394,15 @@ export function startAsk({ scene: brain, stage, ask, published, health, bot }) {
       inputError.textContent = t().invalidInput; inputError.hidden = false;
       return;
     }
-    if (done?.cached) teleLine(t().reused);   // a stored, verified answer: no retrieval, answer or judge ran
+    const cached = Boolean(done?.cached);
+    if (cached) teleLine(t().reused);   // a stored, verified answer: no retrieval, answer or judge ran
     teleLine(t().latency((performance.now() - t0).toFixed(0)));
     teleLine(usage ? t().costOf(usage.cost_usd) : t().cost, "dim");
     const render = () => {
       clearDraft();   // a draft left by a stream that broke is never shown as an answer
       if (failure) showFailure(failure);
       else if (blocked) showBlocked(blocked);
-      else if (claims.length) { showClaims(claims, hits); if (done?.cached) ansText.after(reusedNote()); }
+      else if (claims.length) { showClaims(claims, hits); if (cached) ansText.after(reusedNote()); }
       else if (done?.notice === "no_context") { clearDraft(); showWithExamples(t().noContext); }   // instead of "not in my sources"
       else if (outcome === "abstained") showAbstention(hits, signal, suggestionNote(done?.suggestion));
       else if (outcome === "declined") showDecline(suggestionNote(done?.suggestion));
@@ -437,9 +438,14 @@ export function startAsk({ scene: brain, stage, ask, published, health, bot }) {
   function hideTele() { teleOn = false; tele.hidden = true; }
   function stop() { reset(); hideTele(); }
   $("teleClose").addEventListener("click", stop);
-  $("ansClose").addEventListener("click", () => { stop(); openAnswer(false); });
-  // a new conversation: a new id for the next question, and the panel cleared
-  $("ansNew").addEventListener("click", () => { stop(); newConversation(); clearPanel(); openAnswer(false); });
+  /** Stops the question and closes the panel; `renew`: a new conversation, a new id for the next question and the panel cleared. */
+  function closePanel({ renew = false } = {}) {
+    stop();
+    if (renew) { newConversation(); clearPanel(); }
+    openAnswer(false);
+  }
+  $("ansClose").addEventListener("click", () => closePanel());
+  $("ansNew").addEventListener("click", () => closePanel({ renew: true }));
 
   /* ---- example questions of the interface language: the list under the box and the rotating placeholder */
   const examplesInLang = () => published.examples.filter((e) => e.lang === currentLang());
