@@ -29,7 +29,8 @@ test("a block names its layer and reason", async ({ page }) => {
   await expect(text).toHaveText(/attempt to change the agent's rules|tentativa de mudar as regras/);
   await expect(text).toHaveClass(/warn/);
   await expect(page.locator("#answer a[href='/dash/defenses']")).toHaveCount(1);
-  await expect(page.locator("#answer a[href='#contact']")).toHaveCount(1);   // "this was a mistake?"
+  await expect(page.locator("#answer")).toContainText(/A mistake\? Get in touch|Foi um engano\? Fale comigo/);
+  await expectContactLinks(page);   // "this was a mistake?" points to the contact options
   await expect(page.locator("#ansSources .src")).toHaveCount(0);
 });
 
@@ -40,6 +41,7 @@ test("a block at the output removes the draft", async ({ page }) => {
   await expect(text).not.toHaveClass(/draft/);
   await expect(text).not.toContainText("serverless pipelines");   // what had been drawn is gone
   await expect(page.locator(".ans-checking")).toHaveCount(0);
+  await expectContactLinks(page);
 });
 
 test("a suggestion asks its question", async ({ page }) => {
@@ -60,7 +62,7 @@ test("a decline suggests too, and an answer does not", async ({ page }) => {
   await expect(page.locator("#answer .ans-suggest")).toHaveCount(0);
 });
 
-for (const name of ["answer", "abstained", "declined", "passages"] as const) {
+for (const name of ["answer", "abstained", "declined", "passages", "no-passages"] as const) {
   test(`contact links follow every reply: ${name}`, async ({ page }) => {
     await ask(page, name);
     await expect(page.locator("#answer")).toBeVisible();
@@ -82,23 +84,36 @@ test("a done without contact options falls back to the contact section", async (
   await expect(page.locator("#stage")).toHaveClass(/ready/);
   await askQuestion(page, "Which AWS services has he used?");
   await expect(page.locator("#answer .ans-contact a")).toHaveAttribute("href", "#contact");
+  await expect(page.locator("#answer a[href='#contact']")).toHaveCount(1);   // once, not again in a note
+});
+
+test("a failure shows no contact links", async ({ page }) => {
+  await ask(page, "error");
+  await expect(page.locator("#ansText")).toHaveClass(/warn/);
+  await expect(page.locator("#answer .ans-contact")).toHaveCount(0);
 });
 
 test("a suggestion is hidden and inert once the API goes offline", async ({ page }) => {
   await serveHealth(page, 200, { ...healthy, mode: "degraded" });
-  await ask(page, "abstained");
-  const suggestion = page.locator("#answer .ans-suggest");
-  await expect(suggestion).toBeVisible();
-  // the stream reached the API while search-only, so health is checked again, and now says down
+  await serveStream(page, stream("abstained"));
+  await page.goto("/");
+  await expect(page.locator("#stage")).toHaveClass(/ready/);
+  await expect(page.locator("#askNote")).toBeVisible();   // the first check is done: search-only
+  // the stream reaches the API while search-only, so health is checked again, and now says down
   await serveHealth(page, 503, { status: "down", mode: "unknown", db: "down" });
-  await askQuestion(page, "Which AWS services has he used?");
+  const question = "Which AWS services has he used?";
+  await askQuestion(page, question);
   await expect(page.locator("#q")).toBeDisabled();
-  await expect(page.locator("#answer .ans-suggest")).toBeHidden();
+  const suggestion = page.locator("#answer .ans-suggest");
+  await expect(suggestion).toHaveCount(1);
+  await expect(suggestion).toBeHidden();
+  // a hidden button takes no mouse click, so the handler itself is fired: asking would first put its text in the box
   const requests: string[] = [];
   page.on("request", (r) => { if (isAskRequest(r)) requests.push(r.url()); });
-  // a hidden button takes no mouse click, so the handler itself is fired: it must send nothing
-  await page.locator("#answer .ans-suggest").dispatchEvent("click");
-  await page.waitForTimeout(300);
+  await suggestion.dispatchEvent("click");
+  expect(await page.locator("#q").inputValue()).toBe(question);
+  // and no request: the bot-check stub answers on the next task, so one round of tasks lets a send show up
+  await page.evaluate(() => new Promise((done) => setTimeout(done)));
   expect(requests).toEqual([]);
 });
 
@@ -114,5 +129,7 @@ test("an answered outcome with no claims after a draft is not the contact reply"
   await askQuestion(page, "Which AWS services has he used?");
   await expect(page.locator("#ansText")).toHaveText(/Something went wrong|Algo deu errado/);
   await expect(page.locator("#ansText")).not.toContainText(/Lambda|Search-only|Modo só busca/);
-  await expect(page.locator("#answer .ans-contact")).toHaveCount(1);
+  await expect(page.locator("#ansText")).toHaveClass(/warn/);   // a failure like any other
+  await expect(page.locator("#answer a[href='/dash/t/0c3d4e5f-6a7b-4c8d-8e9f-1a2b3c4d5e6f']")).toHaveCount(1);
+  await expect(page.locator("#answer .ans-contact")).toHaveCount(0);
 });

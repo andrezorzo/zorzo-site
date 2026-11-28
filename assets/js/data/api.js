@@ -4,7 +4,9 @@
 
 const SESSION_KEY = "conversation";
 const ASKED_KEY = "conversation-asked";   // when the conversation's last question was sent (ms since the epoch)
-const SESSION_TTL = 30 * 60 * 1000;       // SESSION_TTL (LLD "Values and configuration"): idle this long, it starts over
+// SESSION_TTL (LLD "Values and configuration"): idle this long, it starts over. The API keeps its own copy,
+// `session_ttl` in zorzo-api's limits.yaml: change both together.
+const SESSION_TTL = 30 * 60 * 1000;
 // 503 from the API; 502 and 504 from CloudFront or Caddy when the API doesn't answer (LLD "Front against the API")
 const OFFLINE_STATUS = new Set([502, 503, 504]);
 const HEALTH_TIMEOUT = 10_000;   // a check that hangs counts as offline, so the next one can run
@@ -28,7 +30,12 @@ function load(key) {
   try { return sessionStorage.getItem(key); } catch { return null; }
 }
 function store(key, value) {
-  try { sessionStorage.setItem(key, value); } catch { memory.set(key, value); }
+  // once storage takes a value, the page-view copy goes: a stale one would win in `load`
+  try { sessionStorage.setItem(key, value); memory.delete(key); } catch { memory.set(key, value); }
+}
+function forget(key) {
+  memory.delete(key);
+  try { sessionStorage.removeItem(key); } catch { /* storage blocked: nothing kept there */ }
 }
 
 /** The conversation id: a UUID created on the first question, kept in the tab's session storage. */
@@ -41,7 +48,7 @@ export function sessionId() {
 /** A new conversation: a new id, and no question asked in it yet. */
 export function newConversation() {
   store(SESSION_KEY, crypto.randomUUID());
-  store(ASKED_KEY, "");
+  forget(ASKED_KEY);
 }
 
 /**

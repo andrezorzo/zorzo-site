@@ -135,22 +135,20 @@ export function startAsk({ scene: brain, stage, ask, published, health, bot }) {
     openAnswer(true);
   }
   function noteLine(cls, text) {
-    const p = document.createElement("p"); p.className = `ans-note ${cls}`; p.textContent = text;
+    const p = document.createElement("p"); p.className = `ans-note ${cls}`.trim(); p.textContent = text;
     return p;
   }
   /**
    * A block: the layer and the reason in the interface language, the public defenses page, and "this was a
    * mistake?" pointing to the contact options (zorzo-api LLD "Front against the API"). Any draft is gone.
    */
-  function showBlocked(block) {
+  function showBlocked(block, contact) {
     ansText.textContent = t().blockedBy(block.layer, block.category);
     ansText.className = "ans-text warn";
-    const note = document.createElement("p"), defenses = document.createElement("a"), mistake = document.createElement("a");
-    note.className = "ans-note";
+    const note = noteLine("", ""), defenses = document.createElement("a");
     defenses.href = "/dash/defenses"; defenses.textContent = t().defensesLink;
-    mistake.href = "#contact"; mistake.textContent = t().blockMistake;
-    note.append(defenses, " · ", mistake);
-    ansText.after(note);
+    note.append(defenses, " · ", t().blockMistake);
+    ansText.after(note, contactLinks(contact));
   }
   /** A question that got no answer: the reason, and the public trace when the API sent one. */
   function showFailure({ kind, traceId, retryAfter }) {
@@ -166,7 +164,7 @@ export function startAsk({ scene: brain, stage, ask, published, health, bot }) {
   function showWithExamples(text) {
     ansText.textContent = text;
     if (!examplesInLang().length) return;
-    const hint = document.createElement("p"); hint.className = "ans-note"; hint.textContent = t().tryExamples;
+    const hint = noteLine("", t().tryExamples);
     const list = document.createElement("ul"); list.className = "ans-examples";
     fillExamples(list);
     ansText.after(hint, list);
@@ -217,11 +215,6 @@ export function startAsk({ scene: brain, stage, ask, published, health, bot }) {
     ansText.textContent = t().searchOnlyNotice;
     sourceList(hits, signal);
   }
-  function contactNote() {
-    const p = document.createElement("p"), a = document.createElement("a");
-    p.className = "ans-note"; a.href = "#contact"; a.textContent = t().contactLink;
-    p.append(a); return p;
-  }
   /** The domain's contact options of `done`, in their order; with none sent, the page's contact section. */
   function contactLinks(options) {
     const list = document.createElement("ul"); list.className = "ans-contact";
@@ -241,7 +234,7 @@ export function startAsk({ scene: brain, stage, ask, published, health, bot }) {
     const example = published.examples.find((e) => e.id === id);
     if (!example) return null;
     const p = document.createElement("p"), b = document.createElement("button");
-    p.className = "ans-note ans-suggestion"; p.textContent = `${t().tryExamples} `;
+    p.className = "ans-note ans-suggestion"; p.textContent = `${t().tryExample} `;
     b.type = "button"; b.className = "ans-suggest"; b.textContent = example.text;
     b.addEventListener("click", () => { if (health.state !== "offline") submit(example.text); });   // hidden when offline; never asks then
     p.append(b); return p;
@@ -301,18 +294,16 @@ export function startAsk({ scene: brain, stage, ask, published, health, bot }) {
     const note = document.createElement("p"); note.className = "ans-note ans-reused"; note.textContent = t().reusedLabel;
     return note;
   }
-  /** "Not in my sources", with the passages that came closest and the contact link. */
+  /** "Not in my sources", with the passages that came closest; the contact options follow, as after every reply. */
   function showAbstention(hits, signal, suggestion) {
     clearDraft();
     ansText.textContent = t().notInSources;
-    ansText.after(contactNote());
     if (suggestion) ansText.after(suggestion);
     if (hits.length) sourceList(hits, signal, t().related);
   }
   function showDecline(suggestion) {
     clearDraft();
     ansText.textContent = t().declined;
-    ansText.after(contactNote());
     if (suggestion) ansText.after(suggestion);
   }
 
@@ -394,22 +385,26 @@ export function startAsk({ scene: brain, stage, ask, published, health, bot }) {
       inputError.textContent = t().invalidInput; inputError.hidden = false;
       return;
     }
-    if (done?.cached) teleLine(t().reused);   // a stored, verified answer: no retrieval, answer or judge ran
+    // a drafted answer with no checked claim: a failure like any other (warn, trace link, no contact options)
+    if (!failure && !blocked && !claims.length && drafting && outcome === "answered" && done?.notice !== "no_context") {
+      failure = new AskError("failed", { traceId: done.trace_id });
+    }
+    const cached = Boolean(done?.cached);
+    if (cached) teleLine(t().reused);   // a stored, verified answer: no retrieval, answer or judge ran
     teleLine(t().latency((performance.now() - t0).toFixed(0)));
     teleLine(usage ? t().costOf(usage.cost_usd) : t().cost, "dim");
     const render = () => {
       clearDraft();   // a draft left by a stream that broke is never shown as an answer
       if (failure) showFailure(failure);
-      else if (blocked) showBlocked(blocked);
-      else if (claims.length) { showClaims(claims, hits); if (done?.cached) ansText.after(reusedNote()); }
+      else if (blocked) showBlocked(blocked, done?.contact);
+      else if (claims.length) { showClaims(claims, hits); if (cached) ansText.after(reusedNote()); }
       else if (done?.notice === "no_context") { clearDraft(); showWithExamples(t().noContext); }   // instead of "not in my sources"
       else if (outcome === "abstained") showAbstention(hits, signal, suggestionNote(done?.suggestion));
       else if (outcome === "declined") showDecline(suggestionNote(done?.suggestion));
-      else if (outcome === "answered" && !drafting) ansText.textContent = t().contactReply;   // the `contact` intent sends no token: the links follow
-      else if (outcome === "answered") ansText.textContent = t().error;   // a draft with no checked claim: not search-only
+      else if (outcome === "answered") ansText.textContent = t().contactReply;   // the `contact` intent sends no token: the links follow
       else if (!hits.length) showWithExamples(t().noSources);
       else showPassages(hits, signal);
-      // the contact options follow every reply, a block and a failure excepted
+      // the contact options follow every reply, a failure excepted; a block shows them under "a mistake?"
       if (!failure && !blocked) ansSrc.after(contactLinks(done?.contact));
       // answered in the domain's first language: one line above the answer names the languages the site answers in
       if (!failure && !blocked && done?.notice === "other_language") ansText.before(noteLine("ans-language", t().otherLanguage));
@@ -437,9 +432,14 @@ export function startAsk({ scene: brain, stage, ask, published, health, bot }) {
   function hideTele() { teleOn = false; tele.hidden = true; }
   function stop() { reset(); hideTele(); }
   $("teleClose").addEventListener("click", stop);
-  $("ansClose").addEventListener("click", () => { stop(); openAnswer(false); });
-  // a new conversation: a new id for the next question, and the panel cleared
-  $("ansNew").addEventListener("click", () => { stop(); newConversation(); clearPanel(); openAnswer(false); });
+  /** Stops the question and closes the panel; `renew`: a new conversation, a new id for the next question and the panel cleared. */
+  function closePanel({ renew = false } = {}) {
+    stop();
+    if (renew) { newConversation(); clearPanel(); }
+    openAnswer(false);
+  }
+  $("ansClose").addEventListener("click", () => closePanel());
+  $("ansNew").addEventListener("click", () => closePanel({ renew: true }));
 
   /* ---- example questions of the interface language: the list under the box and the rotating placeholder */
   const examplesInLang = () => published.examples.filter((e) => e.lang === currentLang());

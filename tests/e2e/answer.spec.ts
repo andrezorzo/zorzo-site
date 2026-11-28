@@ -69,13 +69,15 @@ test("an abstention replaces the draft", async ({ page }) => {
   await expect(text).toHaveText(/Not in my sources|Não está nas minhas fontes/);
   await expect(text).not.toHaveClass(/draft/);
   await expect(page.locator("#ansSources .src")).toHaveCount(4);   // the passages found
-  await expect(page.locator("#answer a[href='#contact']")).toHaveCount(1);
+  await expect(page.locator("#answer .ans-contact")).toHaveCount(1);
+  await expect(page.locator("#answer a[href='#contact']")).toHaveCount(0);   // the options of done.contact, no second link
 });
 
 test("a decline shows its message", async ({ page }) => {
   await ask(page, "declined");
   await expect(page.locator("#ansText")).toHaveText(/outside what this site answers|fora do que este site responde/);
-  await expect(page.locator("#answer a[href='#contact']")).toHaveCount(1);
+  await expect(page.locator("#answer .ans-contact")).toHaveCount(1);
+  await expect(page.locator("#answer a[href='#contact']")).toHaveCount(0);   // the options of done.contact, no second link
   await expect(page.locator("#ansSources .src")).toHaveCount(0);
 });
 
