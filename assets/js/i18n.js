@@ -27,14 +27,17 @@ const T = {
     noHits: "nenhum trecho", searchOnly: "modo · só busca, sem modelo",
     reused: "reaproveitou uma resposta verificada para a mesma pergunta", reusedLabel: "Resposta reaproveitada: já verificada nas fontes para a mesma pergunta.",
     latency: (ms) => `latência · ${ms} ms`, cost: "custo · US$0",
-    blockedBy: (layer, category) => `Bloqueado na camada ${layer}: ${{
-      injection: "a pergunta parece uma tentativa de mudar as regras do agente.",
-      prompt_leak: "a resposta ia expor as instruções internas do agente.",
-    }[category] ?? "a requisição foi barrada."} Essa camada existe de propósito.`,
-    defensesLink: "Ver o painel de defesas", blockMistake: "Foi um engano? Fale comigo",
+    blockedBy: (layer, category) => {
+      const reasons = {
+        injection: "a pergunta parece uma tentativa de mudar as regras do agente.",
+        prompt_leak: "a resposta ia expor as instruções internas do agente.",
+      };
+      return `Bloqueado na camada ${layer}: ${Object.hasOwn(reasons, category) ? reasons[category] : "a requisição foi barrada."} Essa camada existe de propósito.`;
+    },
+    defensesLink: "Ver o painel de defesas", blockMistake: "Foi um engano? Fale comigo:",
     contactReply: "Para falar com o André, use um destes contatos:",
     searchOnlyNotice: "Modo só busca: estes são os trechos das fontes que mais combinam com a pergunta.",
-    noSources: "Nenhuma fonte combina com esta pergunta.", tryExamples: "Tente uma destas:",
+    noSources: "Nenhuma fonte combina com esta pergunta.", tryExamples: "Tente uma destas:", tryExample: "Tente esta:",
     sources: (n) => `Fontes · ${n}`, error: "Algo deu errado. Pergunte de novo.", trace: "Ver o trace desta pergunta",
     connectionLost: "A conexão caiu antes do fim. Pergunte de novo.",
     invalidInput: "Não deu para enviar esta pergunta. Escreva em texto simples, dentro do limite de tamanho.",
@@ -69,14 +72,17 @@ const T = {
     noHits: "no chunks", searchOnly: "mode · search only, no model",
     reused: "reused a verified answer to the same question", reusedLabel: "Reused answer: already checked against the sources for the same question.",
     latency: (ms) => `latency · ${ms} ms`, cost: "cost · US$0",
-    blockedBy: (layer, category) => `Blocked at layer ${layer}: ${{
-      injection: "the question looks like an attempt to change the agent's rules.",
-      prompt_leak: "the answer was about to expose the agent's internal instructions.",
-    }[category] ?? "the request was stopped."} That layer is there on purpose.`,
-    defensesLink: "See the defenses page", blockMistake: "A mistake? Get in touch",
+    blockedBy: (layer, category) => {
+      const reasons = {
+        injection: "the question looks like an attempt to change the agent's rules.",
+        prompt_leak: "the answer was about to expose the agent's internal instructions.",
+      };
+      return `Blocked at layer ${layer}: ${Object.hasOwn(reasons, category) ? reasons[category] : "the request was stopped."} That layer is there on purpose.`;
+    },
+    defensesLink: "See the defenses page", blockMistake: "A mistake? Get in touch:",
     contactReply: "To reach André, use one of these:",
     searchOnlyNotice: "Search-only mode: these are the source passages that best match the question.",
-    noSources: "No matching sources for this question.", tryExamples: "Try one of these:",
+    noSources: "No matching sources for this question.", tryExamples: "Try one of these:", tryExample: "Try this one:",
     sources: (n) => `Sources · ${n}`, error: "Something went wrong. Ask again.", trace: "See the trace of this question",
     connectionLost: "The connection dropped before the end. Ask again.",
     invalidInput: "This question can't be sent. Write it as plain text, within the length limit.",
