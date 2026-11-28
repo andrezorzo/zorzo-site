@@ -1,4 +1,4 @@
-import { askQuestion, examples, expect, healthy, serveHealth, serveStream, stream, test, type Page } from "./fixtures";
+import { askQuestion, examples, expect, healthy, isAskRequest, serveHealth, serveStream, stream, test, type Page } from "./fixtures";
 
 // F01-T08 AC5: the block with its layer and reason, the suggestion, and the contact links after every reply
 // (zorzo-api LLD "Front against the API").
@@ -108,8 +108,13 @@ test("a suggestion is hidden and inert once the API goes offline", async ({ page
   await expect(suggestion).toHaveCount(1);
   await expect(suggestion).toBeHidden();
   // a hidden button takes no mouse click, so the handler itself is fired: asking would first put its text in the box
+  const requests: string[] = [];
+  page.on("request", (r) => { if (isAskRequest(r)) requests.push(r.url()); });
   await suggestion.dispatchEvent("click");
   expect(await page.locator("#q").inputValue()).toBe(question);
+  // and no request: the bot-check stub answers on the next task, so one round of tasks lets a send show up
+  await page.evaluate(() => new Promise((done) => setTimeout(done)));
+  expect(requests).toEqual([]);
 });
 
 test("an answered outcome with no claims after a draft is not the contact reply", async ({ page }) => {

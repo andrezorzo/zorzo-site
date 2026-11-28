@@ -120,9 +120,14 @@ LLD "Front against the API"; how this code does it:
   list adds "reused a verified answer to the same question" (the `cache` stage prints like any stage). Its
   stream has no `retrieval`, so a citation's passage and title come from `corpus.json` by chunk id; a chunk
   the page's corpus doesn't have shows by the title in the stream, which a cached stream doesn't carry.
-- An abstention shows "not in my sources", the contact link and the closest passages; a decline, its
-  message and the contact link. `done.notice: no_context` replaces the abstention with its message and the
-  example questions; `done.notice: other_language` adds its line as a note right above the answer text.
+- An abstention shows "not in my sources" and the closest passages; a decline, its message. Both, like every
+  other reply, end with the contact options of `done` (the `.ans-contact` list), with no separate `#contact`
+  note. `done.notice: no_context` replaces the abstention with its message and the example questions;
+  `done.notice: other_language` adds its line as a note right above the answer text.
+- A block shows its layer and reason in warn style, then one note, "See the defenses page · A mistake? Get in
+  touch:", with the contact options of `done` right under it.
+- A drafted answer whose `done` says `answered` with no claim is drawn as a failure: the "something went
+  wrong" message in warn style, the trace link from `done.trace_id`, and no contact options.
 - Every text from the stream goes into the page as text nodes (`textContent`, `append`), never as HTML.
 
 **Example questions.** A list under the question box, in the interface language, hidden while an answer is
