@@ -6,7 +6,12 @@ import { askQuestion, expect, healthy, isAsk, isHealth, serveHealth, test } from
 const down = { status: "down", mode: "unknown", db: "down" };
 
 test("goes offline and recovers by itself", async ({ page }) => {
-  await page.clock.install();
+  // The page's clock stands still from before the load, so only the test moves it: an installed clock that
+  // kept running would let a slow machine reach the interval before the "not yet" check. fastForward, not
+  // runFor: runFor would also play every animation frame of the brain (about 1800 software-WebGL renders).
+  const start = new Date("2026-01-01T00:00:00Z").getTime();
+  await page.clock.install({ time: start });
+  await page.clock.pauseAt(start + 1_000);
   await serveHealth(page, 503, down);
   await page.goto("/");
   await expect(page.locator("#q")).toBeDisabled();
@@ -14,9 +19,9 @@ test("goes offline and recovers by itself", async ({ page }) => {
   await expect(page.locator("#askExamples")).toBeHidden();
 
   await serveHealth(page, 200, healthy);
-  await page.clock.runFor(29_000);
+  await page.clock.fastForward(29_000);
   await expect(page.locator("#q")).toBeDisabled();   // not before the interval
-  await page.clock.runFor(1_500);
+  await page.clock.fastForward(1_500);
   await expect(page.locator("#q")).toBeEnabled();
   await expect(page.locator("#askNote")).toBeHidden();
   await expect(page.locator("#askExamples")).toBeVisible();
