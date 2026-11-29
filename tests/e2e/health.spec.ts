@@ -12,16 +12,31 @@ test("goes offline and recovers by itself", async ({ page }) => {
   const start = new Date("2026-01-01T00:00:00Z").getTime();
   await page.clock.install({ time: start });
   await page.clock.pauseAt(start + 1_000);
+  // Health checks counted in the page, when fetch is called: a check the timer starts inside fastForward has
+  // already counted when fastForward returns, so "no check yet" is a fact, not a race with the request.
+  await page.addInitScript(() => {
+    const w = window as typeof window & { __healthChecks: number };
+    const original = w.fetch.bind(w);
+    w.__healthChecks = 0;
+    w.fetch = (input, init) => {
+      if (new URL(input instanceof Request ? input.url : String(input), location.href).pathname === "/api/healthz") w.__healthChecks++;
+      return original(input, init);
+    };
+  });
+  const checks = () => page.evaluate(() => (window as typeof window & { __healthChecks: number }).__healthChecks);
   await serveHealth(page, 503, down);
   await page.goto("/");
   await expect(page.locator("#q")).toBeDisabled();
   await expect(page.locator("#askNote")).toHaveText("The backend is unreachable. The box comes back by itself when it returns.");
   await expect(page.locator("#askExamples")).toBeHidden();
+  expect(await checks()).toBe(1);   // the check on load
 
   await serveHealth(page, 200, healthy);
   await page.clock.fastForward(29_000);
-  await expect(page.locator("#q")).toBeDisabled();   // not before the interval
+  expect(await checks()).toBe(1);   // not before the interval
+  await expect(page.locator("#q")).toBeDisabled();
   await page.clock.fastForward(1_500);
+  expect(await checks()).toBe(2);   // the interval's check
   await expect(page.locator("#q")).toBeEnabled();
   await expect(page.locator("#askNote")).toBeHidden();
   await expect(page.locator("#askExamples")).toBeVisible();
