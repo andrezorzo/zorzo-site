@@ -227,8 +227,9 @@ narrative on the site". How it does it:
 
 - **Input:** `--domain DIR` (default `../zorzo-api/domains/zorzo/src/domain_zorzo`): `domain.yaml`
   (`link_hosts` only) and `corpus/faq-<lang>.md`, `corpus/narrative-<lang>.md` for `en` and `pt`. The front
-  matter is split as the ingest splits it; any refused file stops the run before the page is written, with an
-  error naming the file and the rule.
+  matter is split as the ingest splits it, and the tool checks only that `reviewed_by_owner` is `true` and
+  `lang` is the file's language; the ingest gate stays the authority on everything else. A missing, unreadable
+  or refused file stops the run before the page is written (exit 2), with an error naming the file and the rule.
 - **Output:** between `<!-- corpus:faq -->` and `<!-- /corpus:faq -->` (and the same for `narrative`), a
   comment saying the block is generated, then `<div class="doc en" lang="en">` and
   `<div class="doc pt" lang="pt-BR">`, which the page's `html[data-lang]` rule shows or hides (with JavaScript
@@ -236,7 +237,7 @@ narrative on the site". How it does it:
   `h6`). No ids inside the generated HTML, so the two languages never repeat one.
 - **Filter:** markdown-it-py with the `commonmark` preset, `html` off and the `table` rule on, so raw HTML stays
   text and is escaped. Before rendering, the tool walks the token stream and keeps only headings, paragraphs,
-  lists, `strong`, `em`, tables and links, with no attributes but a checked `href`; an image keeps its alt
+  lists, `strong`, `em`, tables and links, with no attributes but a checked `href` and an ordered list's `start` (a positive integer); an image keeps its alt
   text, code its content as a paragraph, a blockquote its inner blocks, and a rule is dropped. A link stays
   only when it is `http`/`https` to a `link_hosts` entry or a subdomain of one.
 - **Check:** `--check` exits 1 and names the stale sections (`faq`, `narrative`) when the page differs from

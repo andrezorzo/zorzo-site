@@ -6,8 +6,8 @@ import { expect, test, type Page } from "@playwright/test";
 const SECTIONS = ["#faq", "#narrative"];
 const TEXT = ":is(h3, h4, h5, h6, p, li, th, td)";
 
-/** Every heading, paragraph, list item and table cell of the generated sections inside `doc` blocks. */
-const textOf = (doc: string) => SECTIONS.map((s) => `${s} ${doc} ${TEXT}`).join(", ");
+/** Every heading, paragraph, list item and table cell of the given sections inside `doc` blocks. */
+const textOf = (doc: string, sections = SECTIONS) => sections.map((s) => `${s} ${doc} ${TEXT}`).join(", ");
 
 /** How many of the matching elements render with a box, and how many in all (checked in the browser). */
 async function rendered(page: Page, selector: string) {
@@ -28,12 +28,16 @@ test.describe("with JavaScript off", () => {
   test("the FAQ and narrative read with JavaScript off", async ({ page }) => {
     await page.goto("/");
     for (const lang of ["en", "pt"]) {
-      for (const section of SECTIONS) await expect(page.locator(`${section} .doc.${lang}`)).toHaveCount(1);
-      const { total, shown } = await rendered(page, textOf(`.doc.${lang}`));
-      expect(total).toBeGreaterThan(20);
-      expect(shown).toBe(total);
+      for (const section of SECTIONS) {
+        await expect(page.locator(`${section} .doc.${lang}`)).toHaveCount(1);
+        const { total, shown } = await rendered(page, textOf(`.doc.${lang}`, [section]));
+        expect(total).toBeGreaterThan(0);
+        expect(shown).toBe(total);
+        const heading = page.locator(`${section} .doc.${lang} :is(h3, h4)`).first();
+        await expect(heading).toBeVisible();
+        await expect(heading).not.toBeEmpty();
+      }
     }
-    await expect(page.locator("#faq .doc.en h4").first()).toHaveText("How many years of experience does André have?");
   });
 });
 

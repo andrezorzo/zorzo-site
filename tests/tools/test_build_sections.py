@@ -152,10 +152,33 @@ def test_keeps_only_the_allowed_tags(site):
     for kept in ("A quoted line.", "inline code", "indented code", "fenced code", "a brain picture",
                  "Line one", "line two.", "Left", "Right"):
         assert kept in text
-    # the only attributes are the language block's class and lang, and a link's href
+    # the only attributes are the language block's class and lang, a link's href and an ordered list's start
     assert {(tag, name) for tag, attrs in parsed.attrs for name, _ in attrs} <= {
-        ("div", "class"), ("div", "lang"), ("a", "href"),
+        ("div", "class"), ("div", "lang"), ("a", "href"), ("ol", "start"),
     }
+
+
+def test_an_ordered_list_keeps_its_start(site):
+    html, parsed, _ = write_faq_en(site, "# FAQ\n\n3. third\n4. fourth\n")
+
+    assert "<ol start=\"3\">" in html
+    assert {(tag, name) for tag, attrs in parsed.attrs for name, _ in attrs} <= {
+        ("div", "class"), ("div", "lang"), ("ol", "start"),
+    }
+
+
+def test_refuses_a_corpus_file_it_cannot_read(site):
+    path = site / "domain" / "corpus" / "faq-pt.md"
+    path.unlink()
+    path.mkdir()
+    before = page(site)
+
+    result = run(site)
+
+    assert result.returncode == EXIT_REFUSED, result.stderr
+    assert "faq-pt.md" in result.stderr
+    assert "Traceback" not in result.stderr
+    assert page(site) == before
 
 
 def test_drops_links_to_hosts_outside_the_link_hosts(site):

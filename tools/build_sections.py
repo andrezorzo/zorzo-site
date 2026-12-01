@@ -38,7 +38,8 @@ HEADING_SHIFT = 2  # `#` sits under the section's h2, so it becomes h3
 MAX_HEADING = 6
 
 # The constructs that stay as tags: headings, paragraphs, lists, tables, emphasis and links (zorzo-api LLD,
-# "Published data"). Hidden paragraphs (inside tight list items) render no tag.
+# "Published data"), with no attribute but a checked href and an ordered list's start. Hidden paragraphs
+# (inside tight list items) render no tag.
 BLOCK_KEPT = {
     "heading_open", "heading_close", "paragraph_open", "paragraph_close",
     "bullet_list_open", "bullet_list_close", "ordered_list_open", "ordered_list_close",
@@ -128,7 +129,8 @@ def _filter(tokens: list[Token], md: MarkdownIt, link_hosts: tuple[str, ...]) ->
         elif token.type in BLOCK_KEPT:
             if token.type.startswith("heading_"):
                 token.tag = _shift(token.tag)
-            token.attrs = {}
+            start = token.attrGet("start") if token.type == "ordered_list_open" else None
+            token.attrs = {"start": start} if str(start).isdigit() and int(start) > 1 else {}
             kept.append(token)
         elif token.type in ("code_block", "fence"):
             kept.extend(_paragraph(token.content.rstrip("\n")))
@@ -145,14 +147,17 @@ def render(markdown: str, link_hosts: tuple[str, ...]) -> str:
 def read_document(path: Path, lang: str) -> str:
     """The Markdown body of a corpus file, after the front matter check.
 
-    The split follows zorzo-api's rag_core/ingest/frontmatter.py::parse, the source of truth: the tool accepts
-    the files the ingest accepts.
+    The front matter is split as zorzo-api's rag_core/ingest/frontmatter.py::parse splits it, and only two
+    fields are checked: reviewed_by_owner is true and lang is the file's language. The ingest gate stays the
+    authority on everything else in a corpus file.
     """
     name = path.name
     try:
         text = path.read_bytes().decode("utf-8-sig").replace("\r\n", "\n")
     except FileNotFoundError:
         raise RefusedError(f"{name}: the file is missing") from None
+    except OSError:
+        raise RefusedError(f"{name}: the file can't be read") from None
     except UnicodeDecodeError:
         raise RefusedError(f"{name}: the file is not UTF-8") from None
     if not text.startswith("---\n"):
@@ -255,7 +260,11 @@ def main(argv: list[str] | None = None) -> int:
         print(f"build_sections: {exc}", file=sys.stderr)
         return EXIT_REFUSED
     if new != page:
-        args.page.write_text(new, encoding="utf-8")
+        try:
+            args.page.write_text(new, encoding="utf-8")
+        except OSError:
+            print(f"build_sections: {args.page.name}: the page can't be written", file=sys.stderr)
+            return EXIT_REFUSED
     return EXIT_OK
 
 
