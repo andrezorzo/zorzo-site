@@ -130,6 +130,6 @@ test("an answered outcome with no claims after a draft is not the contact reply"
   await expect(page.locator("#ansText")).toHaveText(/Something went wrong|Algo deu errado/);
   await expect(page.locator("#ansText")).not.toContainText(/Lambda|Search-only|Modo só busca/);
   await expect(page.locator("#ansText")).toHaveClass(/warn/);   // a failure like any other
-  await expect(page.locator("#answer a[href='/dash/t/0c3d4e5f-6a7b-4c8d-8e9f-1a2b3c4d5e6f']")).toHaveCount(1);
+  await expect(page.locator("#answer a[href='/dash/t/0c3d4e5f-6a7b-4c8d-8e9f-1a2b3c4d5e6f?lang=en']")).toHaveCount(1);
   await expect(page.locator("#answer .ans-contact")).toHaveCount(0);
 });

@@ -30,6 +30,7 @@ export function startAsk({ scene: brain, stage, ask, published, health, bot }) {
   const below = $("askBelow"), note = $("askNote"), exList = $("askExamples");   // under the box
   const inputError = $("askError");   // what to fix in the question (422), right under the box
   let current = null;            // AbortController of the question in flight
+  let traceLink = null;          // the shown answer's trace link, rewritten on a language switch
   let teleOn = false, teleAnchor = [], citeFrom = null, citeK = -1;
   const flights = [];
 
@@ -126,6 +127,7 @@ export function startAsk({ scene: brain, stage, ask, published, health, bot }) {
     ans.querySelectorAll(".ans-note, .ans-examples, .ans-contact, .ans-suggestion").forEach((el) => el.remove());   // left by a previous answer
     ansText.replaceChildren(); ansSrc.replaceChildren();
     ansText.className = "ans-text";
+    traceLink = null;
   }
   /** Opens the panel for a question; `renewed`: the idle limit started a new conversation, which it says. */
   function startPanel(question, renewed) {
@@ -155,10 +157,22 @@ export function startAsk({ scene: brain, stage, ask, published, health, bot }) {
     const reason = { offline: t().offline, dropped: t().connectionLost, bot: t().botCheck, limited: t().tryAgainIn(retryAfter) };
     ansText.textContent = reason[kind] ?? t().error;
     ansText.className = "ans-text warn";
-    if (!traceId) return;
-    const note = document.createElement("p"), link = document.createElement("a");
-    note.className = "ans-note"; link.href = `/dash/t/${encodeURIComponent(traceId)}`; link.textContent = t().trace;
-    note.append(link); ansText.after(note);
+    if (traceId) ansText.after(traceNote(traceId));
+  }
+  /**
+   * The link to the answer's public trace, in the interface language (zorzo-api LLD "Front against the API",
+   * "Interface language"); a language switch rewrites it, so the trace opens in the language the site is read in.
+   */
+  function traceNote(traceId) {
+    const note = document.createElement("p"); note.className = "ans-note ans-trace";
+    traceLink = document.createElement("a"); traceLink.dataset.trace = traceId;
+    setTraceLink(); note.append(traceLink);
+    return note;
+  }
+  function setTraceLink() {
+    if (!traceLink) return;
+    traceLink.href = `/dash/t/${encodeURIComponent(traceLink.dataset.trace)}?lang=${currentLang()}`;
+    traceLink.textContent = t().trace;
   }
   /** A reply with no answer to show, and the example questions to try instead. */
   function showWithExamples(text) {
@@ -408,6 +422,8 @@ export function startAsk({ scene: brain, stage, ask, published, health, bot }) {
       if (!failure && !blocked) ansSrc.after(contactLinks(done?.contact));
       // answered in the domain's first language: one line above the answer names the languages the site answers in
       if (!failure && !blocked && done?.notice === "other_language") ansText.before(noteLine("ans-language", t().otherLanguage));
+      // every reply that names its trace links to it; a failure already did, under its reason
+      if (!failure && done?.trace_id) ans.append(traceNote(done.trace_id));
     };
     // the answer is on screen first; a brain effect that throws then ends the brain, not the answer
     const holdBrain = (impulse) => {
@@ -475,6 +491,7 @@ export function startAsk({ scene: brain, stage, ask, published, health, bot }) {
     $("askGo").title = t().send; $("ansClose").title = t().close; $("teleClose").title = t().close;
     $("ansNew").textContent = t().newConversation;
     $("teleTitle").textContent = t().tele;
+    setTraceLink();
     rotatePlaceholder();
     fillExamples(exList);
     setHealth(health.state);
