@@ -34,6 +34,9 @@ Run from the repository root. The site has no build: what is in the repository i
 | Refresh the recorded streams | with that database, run the API with `EMBEDDER=fake RERANKER=fake APP_ENV=local` (a `LIMITS_FILE` copy with a short `ping_interval` puts `: ping` comments in the streams), then `python3 tools/record_streams.py http://127.0.0.1:<port>`; the error stream stays as written |
 | Rebuild the brain data | download the mesh (see `tools/build_brain.py`), then `uv run tools/build_brain.py` |
 | Rebuild the still image | `npm run serve`, then `uv run tools/make_poster.py` |
+| Rebuild the FAQ and narrative sections | `uv run tools/build_sections.py` (reads `../zorzo-api/domains/zorzo/src/domain_zorzo`; `--domain DIR` for another checkout), then commit `index.html` |
+| Check the FAQ and narrative sections | `uv run tools/build_sections.py --check` (exit 1 names the stale sections) |
+| Tests of the sections tool | `uv run --with pytest==9.1.1 pytest tests/tools` |
 
 ## Code practices
 

@@ -26,6 +26,7 @@ Status labels used below: **existing**, **planned**, **to detail**.
 | Three.js 0.170.0, vendored in `assets/vendor/three/` | The brain. Served from this site (zorzo-api ADR 0003, single origin): no request to a CDN on page load |
 | JetBrains Mono 400 and 500 (latin, latin-ext), vendored in `assets/fonts/` | The only typeface. From `@fontsource/jetbrains-mono` 5.3.0, OFL-1.1 |
 | Playwright, through npm, for tests only | Browser tests against recorded data, with no backend (zorzo-api spec F01, seam 2) |
+| markdown-it-py 4.3.0 and PyYAML 6.0.3, in `tools/build_sections.py` only | The FAQ and narrative sections, generated from the corpus Markdown (section 6). Pinned in the script's header (PEP 723, run with `uv run`), never loaded by the page |
 | Cloudflare Turnstile, loaded from `challenges.cloudflare.com` | The bot check every question carries (zorzo-api LLD "Security"). Cloudflare forbids serving the script from anywhere else, so it is the one exception below |
 
 The page loads nothing from another origin except Turnstile's script, and that only on the first interaction with
@@ -213,14 +214,46 @@ Situation: existing.
   `declined.sse`, which need models, with ids from the same fixture corpus. Every event of every stream validates against
   the copy of zorzo-api's `contracts/sse-v1.schema.json` next to them (`streams.spec.ts`, with Ajv).
 
-## 6. Assets and licenses
+## 6. Corpus sections
+
+Situation: existing (F02-T02).
+
+The FAQ (`#faq`, its own section between "projects" and "contact") and the career narrative (`#narrative`,
+inside `#career`, after the roles list) are generated from zorzo-api's corpus files by
+`tools/build_sections.py`, run by hand and committed, so the site keeps its no-build rule. The rules the tool
+keeps (review flag, escaped text and allowed tags, links only to the domain's `link_hosts`, the check against
+zorzo-api's `main`, the `?lang=` anchors) are in zorzo-api `docs/lld.md`, "Published data", "FAQ and career
+narrative on the site". How it does it:
+
+- **Input:** `--domain DIR` (default `../zorzo-api/domains/zorzo/src/domain_zorzo`): `domain.yaml`
+  (`link_hosts` only) and `corpus/faq-<lang>.md`, `corpus/narrative-<lang>.md` for `en` and `pt`. The front
+  matter is split as the ingest splits it; any refused file stops the run before the page is written, with an
+  error naming the file and the rule.
+- **Output:** between `<!-- corpus:faq -->` and `<!-- /corpus:faq -->` (and the same for `narrative`), a
+  comment saying the block is generated, then `<div class="doc en" lang="en">` and
+  `<div class="doc pt" lang="pt-BR">`, which the page's `html[data-lang]` rule shows or hides (with JavaScript
+  off both show, like the rest of the content). Headings shift down two levels (`#` becomes `h3`, capped at
+  `h6`). No ids inside the generated HTML, so the two languages never repeat one.
+- **Filter:** markdown-it-py with the `commonmark` preset, `html` off and the `table` rule on, so raw HTML stays
+  text and is escaped. Before rendering, the tool walks the token stream and keeps only headings, paragraphs,
+  lists, `strong`, `em`, tables and links, with no attributes but a checked `href`; an image keeps its alt
+  text, code its content as a paragraph, a blockquote its inner blocks, and a rule is dropped. A link stays
+  only when it is `http`/`https` to a `link_hosts` entry or a subdomain of one.
+- **Check:** `--check` exits 1 and names the stale sections (`faq`, `narrative`) when the page differs from
+  what the corpus gives, without writing. Exit codes: 0 written or up to date, 1 stale, 2 refused input or
+  missing markers. It runs in `.github/workflows/corpus-sections.yml` (pull requests, pushes to `main`, daily
+  and by hand), with the tool's tests, against a sparse checkout of zorzo-api's `main`.
+- **Styles:** `.doc` and `.narrative` in `assets/styles.css`; the table's cells wrap, so it fits a 360 px
+  screen.
+
+## 7. Assets and licenses
 
 - The repository is MIT. `assets/data/brain.json` is CC BY-SA 4.0, derived from "Brain Model" by Nevit
   Dilmen (NIH 3D, 3DPX-003455); the credit shows next to the brain and in `assets/data/LICENSE`.
 - The fonts are OFL-1.1 (`assets/fonts/LICENSE`); Three.js is MIT (`assets/vendor/three/LICENSE`).
 - The source mesh (43 MB) is not committed: `tools/build_brain.py` says where to download it.
 
-## 7. Open questions
+## 8. Open questions
 
 - Deploy (S3 sync excluding `demo-data/`, `tests/`, `tools/`, `node_modules/`, and the `index.html`
   invalidation) is planned with the deploy feature. The modules have no version in their names, so the deploy

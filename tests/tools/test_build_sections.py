@@ -1,0 +1,202 @@
+"""Integration tests of tools/build_sections.py, run as a subprocess (F02-T02, AC1 and AC2).
+
+Run with: uv run --with pytest==9.1.1 pytest tests/tools
+"""
+
+import shutil
+import subprocess
+from html.parser import HTMLParser
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+TOOL = ROOT / "tools" / "build_sections.py"
+FIXTURES = ROOT / "tests" / "fixtures" / "sections"
+
+EXIT_OK = 0
+EXIT_STALE = 1
+EXIT_REFUSED = 2
+
+ALLOWED_TAGS = {
+    "h3", "h4", "h5", "h6", "p", "ul", "ol", "li", "strong", "em",
+    "table", "thead", "tbody", "tr", "th", "td", "a", "div",
+}
+
+
+@pytest.fixture
+def site(tmp_path):
+    """A copy of the fixture domain folder and page, which a test may change."""
+    shutil.copytree(FIXTURES / "domain", tmp_path / "domain")
+    shutil.copy(FIXTURES / "page.html", tmp_path / "page.html")
+    return tmp_path
+
+
+def run(site, *args):
+    return subprocess.run(
+        ["uv", "run", "--quiet", str(TOOL),
+         "--domain", str(site / "domain"), "--page", str(site / "page.html"), *args],
+        capture_output=True, text=True, check=False,
+    )
+
+
+def page(site):
+    return (site / "page.html").read_text(encoding="utf-8")
+
+
+def set_body(site, name, body):
+    """Replace a corpus file's Markdown body, keeping its front matter."""
+    path = site / "domain" / "corpus" / name
+    head, _, _ = path.read_text(encoding="utf-8").partition("\n---\n")
+    path.write_text(f"{head}\n---\n{body}", encoding="utf-8")
+
+
+def section(text, name):
+    start, end = f"<!-- corpus:{name} -->", f"<!-- /corpus:{name} -->"
+    return text[text.index(start) + len(start):text.index(end)]
+
+
+class Tags(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.tags, self.attrs, self.text = set(), [], []
+
+    def handle_starttag(self, tag, attrs):
+        self.tags.add(tag)
+        self.attrs.append((tag, attrs))
+
+    def handle_data(self, data):
+        self.text.append(data)
+
+
+def parse(fragment):
+    parser = Tags()
+    parser.feed(fragment)
+    return parser
+
+
+def test_writes_the_expected_en_and_pt_sections_between_the_markers(site):
+    result = run(site)
+
+    assert result.returncode == EXIT_OK, result.stderr
+    assert page(site) == (FIXTURES / "expected.html").read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("flag", ["reviewed_by_owner: false\n", ""], ids=["false", "missing"])
+def test_refuses_a_file_not_reviewed_by_the_owner(site, flag):
+    path = site / "domain" / "corpus" / "narrative-pt.md"
+    text = path.read_text(encoding="utf-8").replace("reviewed_by_owner: true\n", flag)
+    path.write_text(text, encoding="utf-8")
+    before = page(site)
+
+    result = run(site)
+
+    assert result.returncode == EXIT_REFUSED
+    assert "narrative-pt.md" in result.stderr
+    assert "reviewed_by_owner" in result.stderr
+    assert page(site) == before
+
+
+def test_escapes_html_in_the_text(site):
+    set_body(site, "faq-en.md", (
+        "# FAQ\n\n"
+        "<script>alert(1)</script>\n\n"
+        "A picture <img src=x onerror=alert(1)> inline.\n\n"
+        "<div>raw block</div>\n"
+    ))
+
+    assert run(site).returncode == EXIT_OK
+    out = section(page(site), "faq")
+    parsed = parse(out)
+
+    assert not parsed.tags & {"script", "img"}
+    assert [tag for tag, _ in parsed.attrs].count("div") == 2  # only the two language blocks
+    assert "&lt;script&gt;alert(1)&lt;/script&gt;" in out
+    assert "&lt;img src=x onerror=alert(1)&gt;" in out
+    assert "&lt;div&gt;raw block&lt;/div&gt;" in out
+
+
+def test_keeps_only_the_allowed_tags(site):
+    set_body(site, "faq-en.md", (
+        "# FAQ\n\n"
+        "> A quoted line.\n\n"
+        "Some `inline code` here.\n\n"
+        "    indented code\n\n"
+        "```\nfenced code\n```\n\n"
+        "![a brain picture](https://github.com/brain.png)\n\n"
+        "---\n\n"
+        "Line one  \nline two.\n\n"
+        "| Left | Right |\n| :--- | ---: |\n| a | b |\n"
+    ))
+
+    assert run(site).returncode == EXIT_OK
+    out = section(page(site), "faq")
+    parsed = parse(out)
+    text = "".join(parsed.text)
+
+    assert parsed.tags <= ALLOWED_TAGS, parsed.tags - ALLOWED_TAGS
+    for kept in ("A quoted line.", "inline code", "indented code", "fenced code", "a brain picture",
+                 "Line one", "line two.", "Left", "Right"):
+        assert kept in text
+    # the only attributes are the language blocks' class and lang, and a link's href
+    assert {(tag, name) for tag, attrs in parsed.attrs for name, _ in attrs} <= {
+        ("div", "class"), ("div", "lang"), ("a", "href"),
+    }
+
+
+def test_drops_links_to_hosts_outside_the_link_hosts(site):
+    links = {
+        "code": "https://github.com/andrezorzo",
+        "profile": "https://www.linkedin.com/in/andrezorzo",
+        "evil": "https://evil.com/x",
+        "lookalike": "https://zorzo.dev.br.evil.com/",
+        "script": "javascript:alert(1)",
+        "mail": "mailto:someone@example.com",
+        "anchor": "/#faq",
+    }
+    items = "\n".join(f"- [{label}]({href})" for label, href in links.items())
+    set_body(site, "faq-en.md", f"# FAQ\n\n{items}\n")
+
+    assert run(site).returncode == EXIT_OK
+    english = section(page(site), "faq").partition('<div class="doc pt"')[0]
+    parsed = parse(english)
+    text = "".join(parsed.text)
+
+    hrefs = [dict(attrs)["href"] for tag, attrs in parsed.attrs if tag == "a"]
+    assert hrefs == [links["code"], links["profile"]]
+    for label in links:
+        assert label in text
+
+
+def test_the_check_passes_when_the_sections_match(site):
+    assert run(site).returncode == EXIT_OK
+
+    result = run(site, "--check")
+
+    assert result.returncode == EXIT_OK, result.stderr
+
+
+def test_the_check_fails_when_a_corpus_file_changed(site):
+    assert run(site).returncode == EXIT_OK
+    set_body(site, "narrative-en.md", "# Career narrative\n\nA new paragraph.\n")
+    before = page(site)
+
+    result = run(site, "--check")
+
+    assert result.returncode == EXIT_STALE
+    assert "narrative" in result.stderr
+    assert "faq" not in result.stderr
+    assert page(site) == before
+
+
+def test_the_check_fails_when_a_section_was_edited_by_hand(site):
+    assert run(site).returncode == EXIT_OK
+    edited = page(site).replace("<h4>Which languages does he use?</h4>", "<h4>Which languages?</h4>")
+    (site / "page.html").write_text(edited, encoding="utf-8")
+
+    result = run(site, "--check")
+
+    assert result.returncode == EXIT_STALE
+    assert "faq" in result.stderr
+    assert "narrative" not in result.stderr
+    assert page(site) == edited
