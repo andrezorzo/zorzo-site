@@ -36,6 +36,8 @@ jobs:
       - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
         with:
           version: "0.12.7"
+          enable-cache: true
+          cache-dependency-glob: tools/build_sections.py
       - name: test the tool
         run: uv run --with pytest==9.1.1 pytest tests/tools -q
       - name: check the corpus sections

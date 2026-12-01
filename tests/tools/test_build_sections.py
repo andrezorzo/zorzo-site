@@ -75,6 +75,16 @@ def parse(fragment):
     return parser
 
 
+def write_faq_en(site, body):
+    """Run the tool with this English FAQ body: the English FAQ block's HTML, parsed, and its text."""
+    set_body(site, "faq-en.md", body)
+    result = run(site)
+    assert result.returncode == EXIT_OK, result.stderr
+    html = section(page(site), "faq").partition('<div class="doc pt"')[0]
+    parsed = parse(html)
+    return html, parsed, "".join(parsed.text)
+
+
 def test_writes_the_expected_en_and_pt_sections_between_the_markers(site):
     result = run(site)
 
@@ -97,27 +107,36 @@ def test_refuses_a_file_not_reviewed_by_the_owner(site, flag):
     assert page(site) == before
 
 
+def test_reads_front_matter_closed_on_the_last_line_as_the_ingest_does(site):
+    # rag_core.ingest.frontmatter.parse accepts a document that is only front matter, its closing `---` with
+    # no newline after it; the tool accepts it too, with an empty body
+    path = site / "domain" / "corpus" / "narrative-en.md"
+    head, _, _ = path.read_text(encoding="utf-8").partition("\n---\n")
+    path.write_text(f"{head}\n---", encoding="utf-8")
+
+    result = run(site)
+
+    assert result.returncode == EXIT_OK, result.stderr
+    assert '<div class="doc en" lang="en">\n</div>' in section(page(site), "narrative")
+
+
 def test_escapes_html_in_the_text(site):
-    set_body(site, "faq-en.md", (
+    html, parsed, _ = write_faq_en(site, (
         "# FAQ\n\n"
         "<script>alert(1)</script>\n\n"
         "A picture <img src=x onerror=alert(1)> inline.\n\n"
         "<div>raw block</div>\n"
     ))
 
-    assert run(site).returncode == EXIT_OK
-    out = section(page(site), "faq")
-    parsed = parse(out)
-
     assert not parsed.tags & {"script", "img"}
-    assert [tag for tag, _ in parsed.attrs].count("div") == 2  # only the two language blocks
-    assert "&lt;script&gt;alert(1)&lt;/script&gt;" in out
-    assert "&lt;img src=x onerror=alert(1)&gt;" in out
-    assert "&lt;div&gt;raw block&lt;/div&gt;" in out
+    assert [tag for tag, _ in parsed.attrs].count("div") == 1  # only the language block
+    assert "&lt;script&gt;alert(1)&lt;/script&gt;" in html
+    assert "&lt;img src=x onerror=alert(1)&gt;" in html
+    assert "&lt;div&gt;raw block&lt;/div&gt;" in html
 
 
 def test_keeps_only_the_allowed_tags(site):
-    set_body(site, "faq-en.md", (
+    _, parsed, text = write_faq_en(site, (
         "# FAQ\n\n"
         "> A quoted line.\n\n"
         "Some `inline code` here.\n\n"
@@ -129,16 +148,11 @@ def test_keeps_only_the_allowed_tags(site):
         "| Left | Right |\n| :--- | ---: |\n| a | b |\n"
     ))
 
-    assert run(site).returncode == EXIT_OK
-    out = section(page(site), "faq")
-    parsed = parse(out)
-    text = "".join(parsed.text)
-
     assert parsed.tags <= ALLOWED_TAGS, parsed.tags - ALLOWED_TAGS
     for kept in ("A quoted line.", "inline code", "indented code", "fenced code", "a brain picture",
                  "Line one", "line two.", "Left", "Right"):
         assert kept in text
-    # the only attributes are the language blocks' class and lang, and a link's href
+    # the only attributes are the language block's class and lang, and a link's href
     assert {(tag, name) for tag, attrs in parsed.attrs for name, _ in attrs} <= {
         ("div", "class"), ("div", "lang"), ("a", "href"),
     }
@@ -155,12 +169,7 @@ def test_drops_links_to_hosts_outside_the_link_hosts(site):
         "anchor": "/#faq",
     }
     items = "\n".join(f"- [{label}]({href})" for label, href in links.items())
-    set_body(site, "faq-en.md", f"# FAQ\n\n{items}\n")
-
-    assert run(site).returncode == EXIT_OK
-    english = section(page(site), "faq").partition('<div class="doc pt"')[0]
-    parsed = parse(english)
-    text = "".join(parsed.text)
+    _, parsed, text = write_faq_en(site, f"# FAQ\n\n{items}\n")
 
     hrefs = [dict(attrs)["href"] for tag, attrs in parsed.attrs if tag == "a"]
     assert hrefs == [links["code"], links["profile"]]
@@ -168,35 +177,35 @@ def test_drops_links_to_hosts_outside_the_link_hosts(site):
         assert label in text
 
 
-def test_the_check_passes_when_the_sections_match(site):
-    assert run(site).returncode == EXIT_OK
-
-    result = run(site, "--check")
-
-    assert result.returncode == EXIT_OK, result.stderr
+def change_nothing(site):
+    pass
 
 
-def test_the_check_fails_when_a_corpus_file_changed(site):
-    assert run(site).returncode == EXIT_OK
+def change_a_corpus_file(site):
     set_body(site, "narrative-en.md", "# Career narrative\n\nA new paragraph.\n")
+
+
+def edit_a_section_by_hand(site):
+    edited = page(site).replace("<h4>Which languages does he use?</h4>", "<h4>Which languages?</h4>")
+    (site / "page.html").write_text(edited, encoding="utf-8")
+
+
+@pytest.mark.parametrize(("change", "code", "stale"), [
+    pytest.param(change_nothing, EXIT_OK, None, id="the check passes when the sections match"),
+    pytest.param(change_a_corpus_file, EXIT_STALE, "narrative",
+                 id="the check fails when a corpus file changed"),
+    pytest.param(edit_a_section_by_hand, EXIT_STALE, "faq",
+                 id="the check fails when a section was edited by hand"),
+])
+def test_the_check(site, change, code, stale):
+    # the page as the tool writes it from the fixture folder (the first test proves it)
+    shutil.copy(FIXTURES / "expected.html", site / "page.html")
+    change(site)
     before = page(site)
 
     result = run(site, "--check")
 
-    assert result.returncode == EXIT_STALE
-    assert "narrative" in result.stderr
-    assert "faq" not in result.stderr
+    assert result.returncode == code, result.stderr
+    for name in ("faq", "narrative"):
+        assert (name in result.stderr) == (name == stale)
     assert page(site) == before
-
-
-def test_the_check_fails_when_a_section_was_edited_by_hand(site):
-    assert run(site).returncode == EXIT_OK
-    edited = page(site).replace("<h4>Which languages does he use?</h4>", "<h4>Which languages?</h4>")
-    (site / "page.html").write_text(edited, encoding="utf-8")
-
-    result = run(site, "--check")
-
-    assert result.returncode == EXIT_STALE
-    assert "faq" in result.stderr
-    assert "narrative" not in result.stderr
-    assert page(site) == edited

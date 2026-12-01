@@ -40,10 +40,11 @@ MAX_HEADING = 6
 # The constructs that stay as tags: headings, paragraphs, lists, tables, emphasis and links (zorzo-api LLD,
 # "Published data"). Hidden paragraphs (inside tight list items) render no tag.
 BLOCK_KEPT = {
-    f"{name}_{side}"
-    for name in ("heading", "paragraph", "bullet_list", "ordered_list", "list_item",
-                 "table", "thead", "tbody", "tr", "th", "td")
-    for side in ("open", "close")
+    "heading_open", "heading_close", "paragraph_open", "paragraph_close",
+    "bullet_list_open", "bullet_list_close", "ordered_list_open", "ordered_list_close",
+    "list_item_open", "list_item_close",
+    "table_open", "table_close", "thead_open", "thead_close", "tbody_open", "tbody_close",
+    "tr_open", "tr_close", "th_open", "th_close", "td_open", "td_close",
 }
 INLINE_KEPT = {"text", "strong_open", "strong_close", "em_open", "em_close"}
 
@@ -77,7 +78,11 @@ def _paragraph(content: str) -> list[Token]:
 
 
 def _allowed_link(href: str, link_hosts: tuple[str, ...]) -> bool:
-    """http or https to a link host or a subdomain of one, as an answer's links (zorzo-api LLD, "6.4")."""
+    """http or https to a link host or a subdomain of one (zorzo-api LLD, "6.4").
+
+    The same rule as zorzo-api's rag_core/services/guard.py::_link_allowed, applied to a parsed href
+    instead of free text.
+    """
     try:
         url = urlsplit(href)
         host = (url.hostname or "").lower()
@@ -125,7 +130,7 @@ def _filter(tokens: list[Token], md: MarkdownIt, link_hosts: tuple[str, ...]) ->
                 token.tag = _shift(token.tag)
             token.attrs = {}
             kept.append(token)
-        elif token.type in ("code_block", "fence", "html_block"):
+        elif token.type in ("code_block", "fence"):
             kept.extend(_paragraph(token.content.rstrip("\n")))
         # a blockquote's markers and a rule go; the blockquote's inner blocks stay
     return kept
@@ -138,7 +143,11 @@ def render(markdown: str, link_hosts: tuple[str, ...]) -> str:
 
 
 def read_document(path: Path, lang: str) -> str:
-    """The Markdown body of a corpus file, after the front matter check (split as the ingest does)."""
+    """The Markdown body of a corpus file, after the front matter check.
+
+    The split follows zorzo-api's rag_core/ingest/frontmatter.py::parse, the source of truth: the tool accepts
+    the files the ingest accepts.
+    """
     name = path.name
     try:
         text = path.read_bytes().decode("utf-8-sig").replace("\r\n", "\n")
@@ -150,7 +159,9 @@ def read_document(path: Path, lang: str) -> str:
         raise RefusedError(f"{name}: the front matter is missing")
     head, sep, body = text[len("---\n"):].partition("\n---\n")
     if not sep:
-        raise RefusedError(f"{name}: the front matter is not closed")
+        if not text.rstrip("\n").endswith("\n---"):
+            raise RefusedError(f"{name}: the front matter is not closed")
+        head, body = text[len("---\n"):].rstrip("\n")[: -len("\n---")], ""
     try:
         meta = yaml.safe_load(head)
     except Exception:  # bad YAML, an impossible date (PyYAML builds dates), nesting too deep
@@ -165,13 +176,16 @@ def read_document(path: Path, lang: str) -> str:
 
 
 def _read_link_hosts(domain: Path) -> tuple[str, ...]:
+    path = domain / "domain.yaml"
+    if not path.is_file():
+        hint = "; pass --domain DIR, the domain package folder" if domain == DEFAULT_DOMAIN else ""
+        raise RefusedError(f"domain.yaml: not found in {domain}{hint}")
     try:
-        config = yaml.safe_load((domain / "domain.yaml").read_text(encoding="utf-8"))
-        hosts = config["link_hosts"]
+        hosts = yaml.safe_load(path.read_text(encoding="utf-8"))["link_hosts"]
+        if not isinstance(hosts, list) or not all(isinstance(host, str) and host for host in hosts):
+            raise TypeError
     except Exception:
-        raise RefusedError("domain.yaml: link_hosts is missing or unreadable") from None
-    if not isinstance(hosts, list) or not all(isinstance(host, str) and host for host in hosts):
-        raise RefusedError("domain.yaml: link_hosts must be a list of host names")
+        raise RefusedError("domain.yaml: link_hosts must be a list of host names") from None
     return tuple(host.lower() for host in hosts)
 
 
@@ -192,36 +206,28 @@ def _markers(name: str) -> tuple[str, str]:
     return f"<!-- corpus:{name} -->", f"<!-- /corpus:{name} -->"
 
 
-def _span(page: str, name: str) -> tuple[int, int, str]:
-    """Where a section's content starts, where its end marker is, and that marker's indent."""
+def _span(page: str, name: str) -> tuple[int, int]:
+    """Where a section's content starts and where its end marker is."""
     start_marker, end_marker = _markers(name)
     if page.count(start_marker) != 1 or page.count(end_marker) != 1:
         raise RefusedError(f"page: section {name} needs exactly one pair of markers")
     start, end = page.index(start_marker) + len(start_marker), page.index(end_marker)
     if end < start:
         raise RefusedError(f"page: section {name} has its markers in the wrong order")
-    prefix = page[page.rfind("\n", 0, end) + 1:end]
-    return start, end, prefix if not prefix.strip() else ""
-
-
-def _content(block: str, indent: str) -> str:
-    return f"\n{block}\n{indent}"
+    return start, end
 
 
 def replace(page: str, name: str, block: str) -> str:
-    """The page with a section's block between its markers."""
-    start, end, indent = _span(page, name)
-    return page[:start] + _content(block, indent) + page[end:]
+    """The page with a section's block between its markers; the end marker keeps its indent."""
+    start, end = _span(page, name)
+    prefix = page[page.rfind("\n", 0, end) + 1:end]
+    indent = prefix if not prefix.strip() else ""
+    return f"{page[:start]}\n{block}\n{indent}{page[end:]}"
 
 
 def stale(page: str, blocks: dict[str, str]) -> list[str]:
     """The sections whose content on the page is not the block the corpus gives."""
-    names = []
-    for name, block in blocks.items():
-        start, end, indent = _span(page, name)
-        if page[start:end] != _content(block, indent):
-            names.append(name)
-    return names
+    return [name for name, block in blocks.items() if replace(page, name, block) != page]
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -241,8 +247,7 @@ def main(argv: list[str] | None = None) -> int:
             if names:
                 print(f"build_sections: stale sections: {', '.join(names)}"
                       "; regenerate them with uv run tools/build_sections.py", file=sys.stderr)
-                return EXIT_STALE
-            return EXIT_OK
+            return EXIT_STALE if names else EXIT_OK
         new = page
         for name, block in blocks.items():
             new = replace(new, name, block)
