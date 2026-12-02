@@ -240,8 +240,10 @@ def stale(page: str, blocks: dict[str, str]) -> list[str]:
 
 
 def _read_page(path: Path) -> str:
+    """The page's text as it is on disk (newline="": no line ending is translated)."""
     try:
-        return path.read_text(encoding="utf-8")
+        with path.open(encoding="utf-8", newline="") as file:
+            return file.read()
     except FileNotFoundError:
         raise RefusedError(f"{path.name}: the page is missing") from None
     except OSError:
@@ -251,18 +253,29 @@ def _read_page(path: Path) -> str:
 
 
 def _write_page(path: Path, text: str) -> None:
-    """Write through a temporary file in the same folder, so a failed write leaves the old page."""
+    """Write through a temporary file in the target's folder, so a failed write leaves the old page.
+
+    A link is followed (the real file is replaced) and the mode is kept; ownership and extended attributes
+    are not.
+    """
+    name, target = path.name, path.resolve()
+    if not os.access(target, os.W_OK):
+        raise RefusedError(f"{name}: the page can't be written")
     tmp = None
     try:
-        fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".tmp")
+        fd, tmp = tempfile.mkstemp(dir=target.parent, prefix=f".{target.name}.", suffix=".tmp")
         with os.fdopen(fd, "w", encoding="utf-8", newline="") as file:
             file.write(text)
-        os.chmod(tmp, stat.S_IMODE(path.stat().st_mode))
-        os.replace(tmp, path)
+            file.flush()
+            os.fsync(file.fileno())
+        os.chmod(tmp, stat.S_IMODE(target.stat().st_mode))
+        os.replace(tmp, target)
+        tmp = None
     except OSError:
+        raise RefusedError(f"{name}: the page can't be written") from None
+    finally:
         if tmp is not None:
             Path(tmp).unlink(missing_ok=True)
-        raise RefusedError(f"{path.name}: the page can't be written") from None
 
 
 def main(argv: list[str] | None = None) -> int:

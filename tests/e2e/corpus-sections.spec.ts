@@ -7,6 +7,7 @@ const SECTIONS = ["#faq", "#narrative"];
 const TEXT = ":is(h3, h4, h5, h6, p, li, th, td)";
 const MIN_QUESTIONS = 3;
 const MIN_PARAGRAPHS = 2;
+const MIN_HEADINGS = 1;
 
 /** Every heading, paragraph, list item and table cell of the given sections inside `doc` blocks. */
 const textOf = (doc: string, sections = SECTIONS) => sections.map((s) => `${s} ${doc} ${TEXT}`).join(", ");
@@ -35,8 +36,12 @@ test.describe("with JavaScript off", () => {
         const { total, shown } = await rendered(page, textOf(`.doc.${lang}`, [section]));
         expect(shown).toBe(total);
       }
-      // a floor that holds whatever the owner writes: the FAQ is questions, the narrative is paragraphs
-      for (const [selector, floor] of [[`#faq .doc.${lang} h4`, MIN_QUESTIONS], [`#narrative .doc.${lang} p`, MIN_PARAGRAPHS]] as const) {
+      // a floor that holds whatever the owner writes: the FAQ is questions, the narrative is paragraphs under a heading
+      for (const [selector, floor] of [
+        [`#faq .doc.${lang} h4`, MIN_QUESTIONS],
+        [`#narrative .doc.${lang} p`, MIN_PARAGRAPHS],
+        [`#narrative .doc.${lang} :is(h3, h4, h5, h6)`, MIN_HEADINGS],
+      ] as const) {
         const { total, shown } = await rendered(page, selector);
         expect(total).toBeGreaterThanOrEqual(floor);
         expect(shown).toBe(total);

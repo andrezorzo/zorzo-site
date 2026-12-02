@@ -242,8 +242,10 @@ narrative on the site". How it does it:
   only when it is `http`/`https` to a `link_hosts` entry or a subdomain of one.
 - **Check:** `--check` exits 1 and names the stale sections (`faq`, `narrative`) when the page differs from
   what the corpus gives, without writing. Exit codes: 0 written or up to date, 1 stale, 2 refused input,
-  missing markers, or a page that can't be read or written. The page is written through a temporary file in its
-  folder and renamed, so a failed write leaves the old page. It runs in `.github/workflows/corpus-sections.yml` (pull requests, pushes to `main`, daily
+  missing markers, or a page that can't be read or written. The page is read and written byte for byte (no line ending
+  is translated), through a temporary file in its folder, synced and renamed, so a failed write leaves the old
+  page; a link is followed to the real file, and a page that isn't writable is refused. The rewrite keeps the
+  file's mode, not its ownership or extended attributes. It runs in `.github/workflows/corpus-sections.yml` (pull requests, pushes to `main`, daily
   and by hand), with the tool's tests, against a sparse checkout of zorzo-api's `main`.
 - **Styles:** `.doc` and `.narrative` in `assets/styles.css`; the table's cells wrap, so it fits a 360 px
   screen.

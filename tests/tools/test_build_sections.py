@@ -203,6 +203,63 @@ def test_refuses_when_the_page_cannot_be_written(site):
     assert page(site) == before
 
 
+@pytest.mark.skipif(os.geteuid() == 0, reason="root writes through any permission")
+def test_refuses_a_page_that_is_not_writable(site):
+    set_body(site, "narrative-en.md", "# Career narrative\n\nA new paragraph.\n")
+    before = page(site)
+    (site / "page.html").chmod(0o444)
+
+    result = run(site)
+
+    assert result.returncode == EXIT_REFUSED, result.stderr
+    assert "page.html: the page can't be written" in result.stderr
+    assert "Traceback" not in result.stderr
+    assert page(site) == before
+
+
+def page_missing(path):
+    path.unlink()
+
+
+def page_is_a_folder(path):
+    path.unlink()
+    path.mkdir()
+
+
+def page_not_utf8(path):
+    path.write_bytes(b"<!-- corpus:faq --> \xff\xfe")
+
+
+@pytest.mark.parametrize(("break_page", "message"), [
+    (page_missing, "page.html: the page is missing"),
+    (page_is_a_folder, "page.html: the page can't be read"),
+    (page_not_utf8, "page.html: the page is not UTF-8"),
+], ids=["missing", "folder", "not UTF-8"])
+def test_refuses_a_page_it_cannot_read(site, break_page, message):
+    break_page(site / "page.html")
+
+    result = run(site)
+
+    assert result.returncode == EXIT_REFUSED, result.stderr
+    assert message in result.stderr
+    assert "Traceback" not in result.stderr
+
+
+def test_keeps_the_page_line_endings_and_writes_through_a_link(site):
+    target = site / "real.html"
+    target.write_bytes((FIXTURES / "expected.html").read_bytes().replace(b"\n", b"\r\n"))
+    (site / "page.html").unlink()
+    (site / "page.html").symlink_to(target)
+
+    check = run(site, "--check")
+    write = run(site)
+
+    assert check.returncode == EXIT_STALE  # CRLF is not what the tool writes, and the check sees it
+    assert write.returncode == EXIT_OK, write.stderr
+    assert (site / "page.html").is_symlink()
+    assert run(site, "--check").returncode == EXIT_OK
+
+
 def test_drops_links_to_hosts_outside_the_link_hosts(site):
     links = {
         "code": "https://github.com/andrezorzo",
