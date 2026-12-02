@@ -26,7 +26,7 @@ Run from the repository root. The site has no build: what is in the repository i
 
 | What | Command |
 | --- | --- |
-| Serve the site locally | `npm run serve`, then open http://127.0.0.1:4173; `/api/*` goes to the API at `API_URL` (default http://127.0.0.1:8000, zorzo-api's compose or `uv run python -m rag_api`) |
+| Serve the site locally | `npm run serve`, then open http://127.0.0.1:4173; `/api/*` goes to the API at `API_URL` (default http://127.0.0.1:8000, zorzo-api's compose or `uv run python -m rag_api`) and `/dash/*` to the dashboard at `DASH_URL` (default http://127.0.0.1:8001, zorzo-api's compose `dashboard` service) |
 | Use the API's published data instead of the demo copy | `cp -r ../zorzo-api/var/data ./data` (after an ingest with `--activate`; see zorzo-api `apps/ingest/AGENTS.md`) |
 | Install the test tools | `npm ci && npx playwright install chromium` |
 | Browser tests | `npm test` |

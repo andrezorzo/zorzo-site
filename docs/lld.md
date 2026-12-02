@@ -1,6 +1,6 @@
 # LLD — zorzo.dev.br (zorzo-site)
 
-2026-11-28 · André de Castro Zorzo · Status: draft
+2026-12-01 · André de Castro Zorzo · Status: draft
 
 Scope: how the static front is built and how it renders, including the 3D brain. What the system does, the
 API contract and how the front behaves against the API live in zorzo-api: `docs/lld.md`, section "8. Client",
@@ -128,6 +128,8 @@ LLD "Front against the API"; how this code does it:
   touch:", with the contact options of `done` right under it.
 - A drafted answer whose `done` says `answered` with no claim is drawn as a failure: the "something went
   wrong" message in warn style, the trace link from `done.trace_id`, and no contact options.
+- Every reply whose `done` names a trace ends with the link to it, `/dash/t/<id>?lang=<en|pt>` in the interface
+  language (a failure puts it under its reason); a language switch rewrites the link.
 - Every text from the stream goes into the page as text nodes (`textContent`, `append`), never as HTML.
 
 **Example questions.** A list under the question box, in the interface language, hidden while an answer is
@@ -196,8 +198,9 @@ Situation: existing.
   Without it (before the first publish, or a failed request) the corpus is empty: the brain has no chunk
   points and every question finds no sources, but the page works.
 - **Locally:** `tools/serve.py` serves the repository and forwards `/api/*` to the API (`API_URL`, by default
-  `http://127.0.0.1:8000`), streaming the response, so the page has one origin as in production. Without the
-  API the page is offline; the brain still draws. `data/` is a copy of the API's `DATA_DIR` (git-ignored). When its manifest is missing (404),
+  `http://127.0.0.1:8000`), streaming the response, and `/dash/*` to the dashboard (`DASH_URL`, by default
+  `http://127.0.0.1:8001`, zorzo-api's compose `dashboard` service), so the page and the trace link have one
+  origin as in production. Without the API the page is offline; the brain still draws. `data/` is a copy of the API's `DATA_DIR` (git-ignored). When its manifest is missing (404),
   and only on a local host,
   the front reads `demo-data/`: the prototype's corpus (127 chunks of the résumé, the Prosa README, the
   GitHub profile and the first site spec) converted to the published format by

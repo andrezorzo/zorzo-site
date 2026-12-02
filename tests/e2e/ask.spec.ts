@@ -98,7 +98,7 @@ test.describe("says when the stream fails", () => {
     await expect(page.locator("#stage")).toHaveClass(/ready/);
     await askQuestion(page, "Which cloud services does he use?");
     await expect(page.locator("#ansText")).toHaveText("Something went wrong. Ask again.");
-    await expect(page.getByRole("link", { name: "See the trace of this question" })).toHaveAttribute("href", "/dash/t/3f1c2b9a-8d4e-4f6a-b2c1-9e7d5a3b1c0f");
+    await expect(page.getByRole("link", { name: "See the trace of this question" })).toHaveAttribute("href", "/dash/t/3f1c2b9a-8d4e-4f6a-b2c1-9e7d5a3b1c0f?lang=en");
   });
 
   test("a stream cut before done says the connection dropped", async ({ page }) => {

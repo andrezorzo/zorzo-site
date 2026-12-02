@@ -1,11 +1,13 @@
 """Serve the site locally with one origin, as CloudFront does in production (zorzo-api ADR 0003).
 
-Static files from the repository root, as `python3 -m http.server` would, and `/api/*` forwarded to the API,
-with the response streamed as it arrives so the question's events show live.
+Static files from the repository root, as `python3 -m http.server` would; `/api/*` forwarded to the API, with
+the response streamed as it arrives so the question's events show live, and `/dash/*` to the dashboard, so the
+trace link opens on the same origin.
 
   python3 tools/serve.py [PORT]      (or: npm run serve)
 
-PORT defaults to 4173; the API address comes from API_URL (default http://127.0.0.1:8000). Binds to 127.0.0.1.
+PORT defaults to 4173; the API address comes from API_URL (default http://127.0.0.1:8000) and the dashboard's from
+DASH_URL (default http://127.0.0.1:8001, zorzo-api's compose `dashboard` service). Binds to 127.0.0.1.
 """
 import http.client, os, sys
 from functools import partial
@@ -15,29 +17,34 @@ from urllib.parse import urlsplit
 
 ROOT = Path(__file__).resolve().parent.parent
 API = urlsplit(os.environ.get("API_URL", "http://127.0.0.1:8000"))
-FORWARDED = ("Content-Type", "Accept")                                    # request headers the API reads
+DASH = urlsplit(os.environ.get("DASH_URL", "http://127.0.0.1:8001"))
+UPSTREAMS = {"/api/": API, "/dash/": DASH}                                # path prefix → where it goes
+FORWARDED = ("Content-Type", "Accept")                                    # request headers the upstreams read
 HOP_BY_HOP = {"connection", "keep-alive", "transfer-encoding", "upgrade"}   # never copied back
 
 
 class Handler(SimpleHTTPRequestHandler):
+    def upstream(self):
+        return next((url for prefix, url in UPSTREAMS.items() if self.path.startswith(prefix)), None)
+
     def do_GET(self):
-        if self.path.startswith("/api/"): self.forward()
+        if (url := self.upstream()): self.forward(url)
         else: super().do_GET()
 
     def do_POST(self):
-        if self.path.startswith("/api/"): self.forward()
+        if (url := self.upstream()): self.forward(url)
         else: self.send_error(405)
 
-    def forward(self):
+    def forward(self, upstream):
         body = self.rfile.read(int(self.headers.get("Content-Length") or 0))
         headers = {k: self.headers[k] for k in FORWARDED if self.headers[k]}
-        api = http.client.HTTPConnection(API.hostname, API.port or 80, timeout=60)
+        conn = http.client.HTTPConnection(upstream.hostname, upstream.port or 80, timeout=60)
         try:
-            api.request(self.command, self.path, body or None, headers)
-            res = api.getresponse()
+            conn.request(self.command, self.path, body or None, headers)
+            res = conn.getresponse()
         except (OSError, http.client.HTTPException):
-            api.close()
-            self.send_error(503, "API unreachable")   # what the page reads as offline (zorzo-api LLD, "Front against the API")
+            conn.close()
+            self.send_error(503, "upstream unreachable")   # the page reads an unreachable API as offline (zorzo-api LLD, "Front against the API")
             return
         try:
             self.send_response(res.status, res.reason)
@@ -48,7 +55,7 @@ class Handler(SimpleHTTPRequestHandler):
                 try:
                     chunk = res.read1(65536)
                 except (OSError, http.client.HTTPException) as exc:
-                    self.log_error("API stream ended early: %r", exc)
+                    self.log_error("upstream stream ended early: %r", exc)
                     return
                 if not chunk:
                     return
@@ -57,11 +64,11 @@ class Handler(SimpleHTTPRequestHandler):
         except OSError:
             pass   # the visitor left (a new question cancels the current one)
         finally:
-            api.close()
+            conn.close()
 
 
 if __name__ == "__main__":
     port = int(sys.argv[1]) if len(sys.argv) > 1 else 4173
     server = ThreadingHTTPServer(("127.0.0.1", port), partial(Handler, directory=str(ROOT)))
-    print(f"http://127.0.0.1:{port}  (/api/* → {API.geturl()})", flush=True)
+    print(f"http://127.0.0.1:{port}  (/api/* → {API.geturl()}, /dash/* → {DASH.geturl()})", flush=True)
     server.serve_forever()
