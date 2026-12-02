@@ -1,0 +1,5 @@
+name: fixture
+languages:
+  en: english
+  pt: portuguese
+link_hosts: [zorzo.dev.br, github.com, linkedin.com]
