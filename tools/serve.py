@@ -38,12 +38,12 @@ class Handler(SimpleHTTPRequestHandler):
     def forward(self, upstream):
         body = self.rfile.read(int(self.headers.get("Content-Length") or 0))
         headers = {k: self.headers[k] for k in FORWARDED if self.headers[k]}
-        api = http.client.HTTPConnection(upstream.hostname, upstream.port or 80, timeout=60)
+        conn = http.client.HTTPConnection(upstream.hostname, upstream.port or 80, timeout=60)
         try:
-            api.request(self.command, self.path, body or None, headers)
-            res = api.getresponse()
+            conn.request(self.command, self.path, body or None, headers)
+            res = conn.getresponse()
         except (OSError, http.client.HTTPException):
-            api.close()
+            conn.close()
             self.send_error(503, "upstream unreachable")   # the page reads an unreachable API as offline (zorzo-api LLD, "Front against the API")
             return
         try:
@@ -64,7 +64,7 @@ class Handler(SimpleHTTPRequestHandler):
         except OSError:
             pass   # the visitor left (a new question cancels the current one)
         finally:
-            api.close()
+            conn.close()
 
 
 if __name__ == "__main__":

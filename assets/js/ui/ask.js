@@ -30,7 +30,6 @@ export function startAsk({ scene: brain, stage, ask, published, health, bot }) {
   const below = $("askBelow"), note = $("askNote"), exList = $("askExamples");   // under the box
   const inputError = $("askError");   // what to fix in the question (422), right under the box
   let current = null;            // AbortController of the question in flight
-  let traceLink = null;          // the shown answer's trace link, rewritten on a language switch
   let teleOn = false, teleAnchor = [], citeFrom = null, citeK = -1;
   const flights = [];
 
@@ -127,7 +126,6 @@ export function startAsk({ scene: brain, stage, ask, published, health, bot }) {
     ans.querySelectorAll(".ans-note, .ans-examples, .ans-contact, .ans-suggestion").forEach((el) => el.remove());   // left by a previous answer
     ansText.replaceChildren(); ansSrc.replaceChildren();
     ansText.className = "ans-text";
-    traceLink = null;
   }
   /** Opens the panel for a question; `renewed`: the idle limit started a new conversation, which it says. */
   function startPanel(question, renewed) {
@@ -164,15 +162,14 @@ export function startAsk({ scene: brain, stage, ask, published, health, bot }) {
    * "Interface language"); a language switch rewrites it, so the trace opens in the language the site is read in.
    */
   function traceNote(traceId) {
-    const note = document.createElement("p"); note.className = "ans-note ans-trace";
-    traceLink = document.createElement("a"); traceLink.dataset.trace = traceId;
-    setTraceLink(); note.append(traceLink);
+    const note = document.createElement("p"), link = document.createElement("a");
+    note.className = "ans-note ans-trace"; link.dataset.trace = traceId;
+    setTraceLink(link); note.append(link);
     return note;
   }
-  function setTraceLink() {
-    if (!traceLink) return;
-    traceLink.href = `/dash/t/${encodeURIComponent(traceLink.dataset.trace)}?lang=${currentLang()}`;
-    traceLink.textContent = t().trace;
+  function setTraceLink(link) {
+    link.href = `/dash/t/${encodeURIComponent(link.dataset.trace)}?lang=${currentLang()}`;
+    link.textContent = t().trace;
   }
   /** A reply with no answer to show, and the example questions to try instead. */
   function showWithExamples(text) {
@@ -491,7 +488,7 @@ export function startAsk({ scene: brain, stage, ask, published, health, bot }) {
     $("askGo").title = t().send; $("ansClose").title = t().close; $("teleClose").title = t().close;
     $("ansNew").textContent = t().newConversation;
     $("teleTitle").textContent = t().tele;
-    setTraceLink();
+    ans.querySelectorAll(".ans-trace a").forEach(setTraceLink);
     rotatePlaceholder();
     fillExamples(exList);
     setHealth(health.state);
