@@ -237,12 +237,13 @@ narrative on the site". How it does it:
   `h6`). No ids inside the generated HTML, so the two languages never repeat one.
 - **Filter:** markdown-it-py with the `commonmark` preset, `html` off and the `table` rule on, so raw HTML stays
   text and is escaped. Before rendering, the tool walks the token stream and keeps only headings, paragraphs,
-  lists, `strong`, `em`, tables and links, with no attributes but a checked `href` and an ordered list's `start` (a positive integer); an image keeps its alt
+  lists, `strong`, `em`, tables and links, with no attributes but a checked `href` and an ordered list's `start` when it is a non-negative integer other than 1; an image keeps its alt
   text, code its content as a paragraph, a blockquote its inner blocks, and a rule is dropped. A link stays
   only when it is `http`/`https` to a `link_hosts` entry or a subdomain of one.
 - **Check:** `--check` exits 1 and names the stale sections (`faq`, `narrative`) when the page differs from
-  what the corpus gives, without writing. Exit codes: 0 written or up to date, 1 stale, 2 refused input or
-  missing markers. It runs in `.github/workflows/corpus-sections.yml` (pull requests, pushes to `main`, daily
+  what the corpus gives, without writing. Exit codes: 0 written or up to date, 1 stale, 2 refused input,
+  missing markers, or a page that can't be read or written. The page is written through a temporary file in its
+  folder and renamed, so a failed write leaves the old page. It runs in `.github/workflows/corpus-sections.yml` (pull requests, pushes to `main`, daily
   and by hand), with the tool's tests, against a sparse checkout of zorzo-api's `main`.
 - **Styles:** `.doc` and `.narrative` in `assets/styles.css`; the table's cells wrap, so it fits a 360 px
   screen.

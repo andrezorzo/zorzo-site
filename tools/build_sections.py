@@ -13,11 +13,15 @@ zorzo-api LLD, "5. Interfaces", "Published data".
 
   uv run tools/build_sections.py [--domain DIR] [--page FILE] [--check]
 
-Exit codes: 0 written or up to date, 1 stale (check mode), 2 refused input or missing markers.
+Exit codes: 0 written or up to date, 1 stale (check mode), 2 refused input, missing markers, or a page that
+can't be read or written.
 """
 
 import argparse
+import os
+import stat
 import sys
+import tempfile
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -38,8 +42,8 @@ HEADING_SHIFT = 2  # `#` sits under the section's h2, so it becomes h3
 MAX_HEADING = 6
 
 # The constructs that stay as tags: headings, paragraphs, lists, tables, emphasis and links (zorzo-api LLD,
-# "Published data"), with no attribute but a checked href and an ordered list's start. Hidden paragraphs
-# (inside tight list items) render no tag.
+# "Published data"), with no attribute but a checked href and an ordered list's start when it is a
+# non-negative integer other than 1. Hidden paragraphs (inside tight list items) render no tag.
 BLOCK_KEPT = {
     "heading_open", "heading_close", "paragraph_open", "paragraph_close",
     "bullet_list_open", "bullet_list_close", "ordered_list_open", "ordered_list_close",
@@ -130,7 +134,7 @@ def _filter(tokens: list[Token], md: MarkdownIt, link_hosts: tuple[str, ...]) ->
             if token.type.startswith("heading_"):
                 token.tag = _shift(token.tag)
             start = token.attrGet("start") if token.type == "ordered_list_open" else None
-            token.attrs = {"start": start} if str(start).isdigit() and int(start) > 1 else {}
+            token.attrs = {"start": start} if str(start).isdigit() and int(start) != 1 else {}
             kept.append(token)
         elif token.type in ("code_block", "fence"):
             kept.extend(_paragraph(token.content.rstrip("\n")))
@@ -235,6 +239,32 @@ def stale(page: str, blocks: dict[str, str]) -> list[str]:
     return [name for name, block in blocks.items() if replace(page, name, block) != page]
 
 
+def _read_page(path: Path) -> str:
+    try:
+        return path.read_text(encoding="utf-8")
+    except FileNotFoundError:
+        raise RefusedError(f"{path.name}: the page is missing") from None
+    except OSError:
+        raise RefusedError(f"{path.name}: the page can't be read") from None
+    except UnicodeDecodeError:
+        raise RefusedError(f"{path.name}: the page is not UTF-8") from None
+
+
+def _write_page(path: Path, text: str) -> None:
+    """Write through a temporary file in the same folder, so a failed write leaves the old page."""
+    tmp = None
+    try:
+        fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".tmp")
+        with os.fdopen(fd, "w", encoding="utf-8", newline="") as file:
+            file.write(text)
+        os.chmod(tmp, stat.S_IMODE(path.stat().st_mode))
+        os.replace(tmp, path)
+    except OSError:
+        if tmp is not None:
+            Path(tmp).unlink(missing_ok=True)
+        raise RefusedError(f"{path.name}: the page can't be written") from None
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--domain", type=Path, default=DEFAULT_DOMAIN)
@@ -243,10 +273,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     try:
         blocks = build_blocks(args.domain)
-        try:
-            page = args.page.read_text(encoding="utf-8")
-        except (OSError, UnicodeDecodeError):
-            raise RefusedError(f"{args.page.name}: the page is missing or not UTF-8") from None
+        page = _read_page(args.page)
         if args.check:
             names = stale(page, blocks)
             if names:
@@ -256,15 +283,11 @@ def main(argv: list[str] | None = None) -> int:
         new = page
         for name, block in blocks.items():
             new = replace(new, name, block)
+        if new != page:
+            _write_page(args.page, new)
     except RefusedError as exc:
         print(f"build_sections: {exc}", file=sys.stderr)
         return EXIT_REFUSED
-    if new != page:
-        try:
-            args.page.write_text(new, encoding="utf-8")
-        except OSError:
-            print(f"build_sections: {args.page.name}: the page can't be written", file=sys.stderr)
-            return EXIT_REFUSED
     return EXIT_OK
 
 

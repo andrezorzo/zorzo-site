@@ -3,6 +3,7 @@
 Run with: uv run --with pytest==9.1.1 pytest tests/tools
 """
 
+import os
 import shutil
 import subprocess
 from html.parser import HTMLParser
@@ -158,10 +159,15 @@ def test_keeps_only_the_allowed_tags(site):
     }
 
 
-def test_an_ordered_list_keeps_its_start(site):
-    html, parsed, _ = write_faq_en(site, "# FAQ\n\n3. third\n4. fourth\n")
+@pytest.mark.parametrize(("items", "tag"), [
+    ("3. third\n4. fourth\n", '<ol start="3">'),
+    ("0. zero\n1. one\n", '<ol start="0">'),
+    ("1. one\n2. two\n", "<ol>"),
+], ids=["3", "0", "1"])
+def test_an_ordered_list_keeps_its_start(site, items, tag):
+    html, parsed, _ = write_faq_en(site, f"# FAQ\n\n{items}")
 
-    assert "<ol start=\"3\">" in html
+    assert tag in html
     assert {(tag, name) for tag, attrs in parsed.attrs for name, _ in attrs} <= {
         ("div", "class"), ("div", "lang"), ("ol", "start"),
     }
@@ -177,6 +183,22 @@ def test_refuses_a_corpus_file_it_cannot_read(site):
 
     assert result.returncode == EXIT_REFUSED, result.stderr
     assert "faq-pt.md" in result.stderr
+    assert "Traceback" not in result.stderr
+    assert page(site) == before
+
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="root writes through any permission")
+def test_refuses_when_the_page_cannot_be_written(site):
+    set_body(site, "narrative-en.md", "# Career narrative\n\nA new paragraph.\n")
+    before = page(site)
+    site.chmod(0o555)  # the page's folder: no new file and no rename in it
+    try:
+        result = run(site)
+    finally:
+        site.chmod(0o755)
+
+    assert result.returncode == EXIT_REFUSED, result.stderr
+    assert "page.html" in result.stderr
     assert "Traceback" not in result.stderr
     assert page(site) == before
 
