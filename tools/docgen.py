@@ -10,6 +10,7 @@ metadata (markdown-it-py 4.3.0, pyyaml 6.0.3): Python puts a script's folder fir
 - reading and writing a page byte for byte, the write atomic.
 """
 
+import functools
 import os
 import stat
 import tempfile
@@ -19,6 +20,9 @@ from urllib.parse import urlsplit
 import yaml
 from markdown_it import MarkdownIt
 from markdown_it.token import Token
+
+# zorzo-api's domain package next to this repository, where both tools read the corpus and the link hosts
+DEFAULT_DOMAIN = Path(__file__).resolve().parents[2] / "zorzo-api" / "domains" / "zorzo" / "src" / "domain_zorzo"
 
 # language code -> the lang attribute of its block
 LANGS = {"en": "en", "pt": "pt-BR"}
@@ -47,6 +51,7 @@ class RefusedError(Exception):
     """An input the tool won't use; the message names the file and the rule, never a value."""
 
 
+@functools.cache
 def _parser() -> MarkdownIt:
     return MarkdownIt("commonmark", {"html": False}).enable("table")
 
@@ -127,7 +132,7 @@ def _filter(tokens: list[Token], md: MarkdownIt, link_hosts: tuple[str, ...], he
     return kept
 
 
-def render(markdown: str, link_hosts: tuple[str, ...], heading_shift: int) -> str:
+def render(markdown: str, link_hosts: tuple[str, ...], *, heading_shift: int) -> str:
     """The filtered HTML of one document; `#` becomes h(1 + heading_shift), capped at h6."""
     md = _parser()
     return md.renderer.render(_filter(md.parse(markdown), md, link_hosts, heading_shift), md.options, {})
@@ -169,10 +174,11 @@ def read_reviewed(path: Path, lang: str) -> tuple[dict, str]:
     return meta, body
 
 
-def read_link_hosts(domain: Path, hint: str = "") -> tuple[str, ...]:
-    """The domain's link_hosts (domain.yaml), lowercased; `hint` ends the error when the file is not found."""
+def read_link_hosts(domain: Path) -> tuple[str, ...]:
+    """The domain's link_hosts (domain.yaml), lowercased."""
     path = domain / "domain.yaml"
     if not path.is_file():
+        hint = "; pass --domain DIR, the domain package folder" if domain == DEFAULT_DOMAIN else ""
         raise RefusedError(f"domain.yaml: not found in {domain}{hint}")
     try:
         hosts = yaml.safe_load(path.read_text(encoding="utf-8"))["link_hosts"]

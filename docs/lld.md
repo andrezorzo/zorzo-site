@@ -297,7 +297,8 @@ no-build rule. It uses the same filter as "Corpus sections" (`tools/docgen.py`).
   "latest" link, sorted inputs. Adding a round rewrites only the index and writes the new page; a page whose
   text is unchanged is not touched.
 - **Check:** `--check` exits 1 and names each stale page, each missing one and each round page with no round
-  folder, without writing. Writes are atomic (`tools/docgen.py`). It runs in
+  folder, without writing; a build names those orphan pages on stderr and leaves them for a hand removal. Writes
+  are atomic (`tools/docgen.py`). It runs in
   `.github/workflows/corpus-sections.yml`, after the sections check, with the same sparse checkout of
   zorzo-api's domain folder for the link hosts.
 - **Hub:** the brain's `blog` hub card and the hub list without 3D link to `blog/index.html`.

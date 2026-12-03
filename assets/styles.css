@@ -369,8 +369,8 @@ html[data-lang="en"] .pt, html[data-lang="pt"] .en { display: none !important; }
 
 /* FAQ and career narrative, generated from the corpus by tools/build_sections.py (LLD, "Corpus sections");
    the table's cells wrap, so it fits a 360 px screen */
-.narrative { margin-top: clamp(48px, 7vw, 80px); padding-top: clamp(32px, 5vw, 48px); border-top: 1px solid var(--rule); }
-.doc { max-width: var(--measure); overflow-wrap: break-word; }
+/* the blog's measurements section (below) shares the narrative's separation */
+.narrative, .doc { max-width: var(--measure); overflow-wrap: break-word; }
 .doc th, .doc td { overflow-wrap: anywhere; }
 .doc h3 { margin: 0 0 20px; font-size: 19px; }
 .doc h4, .doc h5, .doc h6 { margin: 36px 0 0; font-weight: 500; font-size: 16px; line-height: 1.4; color: var(--mint-hi); }
@@ -419,7 +419,6 @@ html[data-lang="en"] .pt, html[data-lang="pt"] .en { display: none !important; }
 .post .doc { margin-top: 24px; }
 .post .doc h2, .post-results h2 { margin: 40px 0 0; font-weight: 500; font-size: 19px; line-height: 1.35; color: var(--mint-hi); }
 .post .doc h3, .post-results h3 { margin: 28px 0 0; font-weight: 500; font-size: 16px; line-height: 1.4; color: var(--mint-hi); }
-.post-results { margin-top: clamp(48px, 7vw, 80px); padding-top: clamp(32px, 5vw, 48px); border-top: 1px solid var(--rule); }
 .post-results h2 { margin-top: 0; }
 .provenance { max-width: var(--measure); margin: 12px 0 0; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
 .table-scroll { max-width: 100%; margin-top: 12px; overflow-x: auto; scrollbar-width: thin; scrollbar-color: rgba(192, 192, 224, .26) transparent; }
