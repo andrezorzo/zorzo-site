@@ -46,6 +46,7 @@ AUTHOR = "André de Castro Zorzo"
 HEADING_SHIFT = 1  # `#` sits under the post's h1, so it becomes h2
 DECIMALS = 3  # a metric's value and target, rounded for the table
 MAX_DECIMALS = 6  # more digits only while a value and its target, different, would print the same
+MAX_RUN_DAYS_AFTER = 1  # a run's UTC date may be a day past the owner's local post date (UTC-3)
 HASH_SHOWN = 12  # the first characters of a commit or hash on the page
 
 STAGES = ("route", "answer", "judge")
@@ -187,7 +188,7 @@ def _no_constant(constant):
 
 
 def read_results(path: Path, round_date: str) -> dict:
-    """One results file, checked field by field; its round (the run's date) is on or before the folder's date."""
+    """One results file, checked field by field; its round (the run's date) is at most a day after the folder's."""
     name = path.name
     try:
         data = json.loads(path.read_bytes().decode("utf-8"),
@@ -197,9 +198,13 @@ def read_results(path: Path, round_date: str) -> dict:
     except (UnicodeDecodeError, ValueError):  # JSONDecodeError is a ValueError
         raise RefusedError(f"{name}: the file is not readable JSON") from None
     _validate(data, RESULTS, name, "")
-    # `round` is the UTC date of the file's run; a round's runs may span several days before the post's date
-    if not _is_date(data["round"]) or data["round"] > round_date:
-        raise RefusedError(f"{name}: round must be a date on or before the folder's date ({round_date})")
+    # `round` is the UTC date of the file's run, and a round's runs may span several days before the post. The
+    # folder's date is the owner's local date (Brazil, UTC-3), so a run late in his evening is already the next
+    # day in UTC: a run date up to one day after the folder's is the same evening, not a later run.
+    latest = (datetime.date.fromisoformat(round_date) + datetime.timedelta(days=MAX_RUN_DAYS_AFTER)).isoformat()
+    if not _is_date(data["round"]) or data["round"] > latest:
+        raise RefusedError(f"{name}: round must be a date at most {MAX_RUN_DAYS_AFTER} day after the folder's "
+                           f"date ({round_date})")
     if not data["probe"]["passed"] and data["metrics"]:
         raise RefusedError(f"{name}: a failed probe has no metrics")
     if any((metric["target"] is None) != (metric["passed"] is None) for metric in data["metrics"]):

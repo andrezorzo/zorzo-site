@@ -278,13 +278,14 @@ no-build rule. It uses the same filter as "Corpus sections" (`tools/docgen.py`).
   its schema field for field (an unknown or missing field, a wrong type, a `bool` where a number goes, a negative
   count, a `stage` other than `route`, `answer` or `judge`, an `eval_set` that is not `<domain>@<12 hex>` (the
   eval set's version), a `model_config_version` that is not a 64-hex sha256, a `round` that is not a
-  `YYYY-MM-DD` date on or before the folder's date, metrics
+  `YYYY-MM-DD` date at most one day after the folder's date, metrics
   after a failed probe, a metric with a target and no verdict or the reverse, a metric repeated for one
   language); when two files of a round have the same stage and candidate; when a round has no results file or
   a folder name is not `<YYYY-MM-DD>-<slug>`. A result's `tokens_out` and `seconds` (a probe call), `value`,
   `target` and `passed` (a metric, `target` and `passed` null for a reported metric) and `p50_ms` / `p95_ms`
   may be null; `value` and `target` are floats, `p50_ms` and `p95_ms` ints. A file's `round` is the UTC date of
-  its run: a round's runs may span several days, and the folder's date is the post's date.
+  its run: a round's runs may span several days, and the folder's date is the post's date, in the owner's local
+  time (Brazil, UTC-3), so a run late in his evening carries the next UTC day, which the one day of slack allows.
 - **Output:** `blog/<YYYY-MM-DD>-<slug>.html`, one flat page per round (the edge needs no directory index),
   and `blog/index.html`, the posts newest first, or "First post coming soon" / "Primeiro post em breve" when
   there is no round. Both languages are on one page, `<article class="post en" lang="en">` and

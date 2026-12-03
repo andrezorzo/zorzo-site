@@ -188,7 +188,7 @@ def _set(*path_and_value):
     _drop("failed_to_measure"),
     _set("question", "what is it?"),
     _set("stage", "rerank"),
-    _set("round", "2026-12-05"),
+    _set("round", "2026-12-06"),
     _set("round", "2026-12-4"),
     _set("eval_set", "9f2c" * 16),
     _set("model_config_version", "abc1234"),
@@ -203,7 +203,7 @@ def _set(*path_and_value):
     _set("probe", "passed", False),  # a failed probe has no metrics
     _set("probe", "calls", [{"call": "route", "lang": "en", "answered": True, "valid": True, "tokens_out": 1,
                              "seconds": 0.1, "answer": "the text"}]),
-], ids=["missing-field", "unknown-field", "unknown-stage", "round-after-the-post", "round-not-a-date",
+], ids=["missing-field", "unknown-field", "unknown-stage", "round-two-days-after-the-post", "round-not-a-date",
         "eval-set-not-a-version", "config-not-a-sha256", "latency-not-an-int", "value-not-a-float", "bool-as-int",
         "unknown-failure",
         "negative-count", "metric-missing-n", "metric-unknown-lang", "passed-without-target",
@@ -272,3 +272,14 @@ def test_a_value_that_misses_its_target_never_prints_as_the_target(blog):
     assert result.returncode == EXIT_OK, result.stderr
     cells = parse((blog / f"{FIRST}.html").read_text(encoding="utf-8")).cells
     assert "0.9996 · target 1 · failed" in cells
+
+
+def test_a_run_whose_utc_date_is_a_day_past_the_post_builds(blog):
+    # the folder's date is the owner's local date (UTC-3): a run at 21:30 there is already the next day in UTC
+    folder = add_round(blog, FIRST)
+    edit_results(folder / "route-flash-lite.json", _set("round", "2026-12-05"))
+
+    result = run(blog)
+
+    assert result.returncode == EXIT_OK, result.stderr
+    assert "2026-12-05" in parse((blog / f"{FIRST}.html").read_text(encoding="utf-8")).cells
