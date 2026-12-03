@@ -276,12 +276,15 @@ no-build rule. It uses the same filter as "Corpus sections" (`tools/docgen.py`).
   never a value, when a text's front matter is not exactly `title` (non-empty), `date` (the folder's date),
   `lang` (the file's language) and `reviewed_by_owner: true`; when a results file is not JSON or does not match
   its schema field for field (an unknown or missing field, a wrong type, a `bool` where a number goes, a negative
-  count, a `stage` other than `route`, `answer` or `judge`, a `round` other than the folder's date, metrics
+  count, a `stage` other than `route`, `answer` or `judge`, an `eval_set` that is not `<domain>@<12 hex>` (the
+  eval set's version), a `model_config_version` that is not a 64-hex sha256, a `round` that is not a
+  `YYYY-MM-DD` date on or before the folder's date, metrics
   after a failed probe, a metric with a target and no verdict or the reverse, a metric repeated for one
   language); when two files of a round have the same stage and candidate; when a round has no results file or
   a folder name is not `<YYYY-MM-DD>-<slug>`. A result's `tokens_out` and `seconds` (a probe call), `value`,
   `target` and `passed` (a metric, `target` and `passed` null for a reported metric) and `p50_ms` / `p95_ms`
-  may be null.
+  may be null; `value` and `target` are floats, `p50_ms` and `p95_ms` ints. A file's `round` is the UTC date of
+  its run: a round's runs may span several days, and the folder's date is the post's date.
 - **Output:** `blog/<YYYY-MM-DD>-<slug>.html`, one flat page per round (the edge needs no directory index),
   and `blog/index.html`, the posts newest first, or "First post coming soon" / "Primeiro post em breve" when
   there is no round. Both languages are on one page, `<article class="post en" lang="en">` and
@@ -289,10 +292,12 @@ no-build rule. It uses the same filter as "Corpus sections" (`tools/docgen.py`).
   (language before first paint, vendored fonts, no module) and a small inline script runs the PT · EN switch,
   saving the choice in `localStorage` like the main page. With JavaScript off both languages show and the switch
   hides. Each article has the date, the title, the prose (the Markdown through the filter, `#` becoming `h2`)
-  and, per stage in the order route, answer, judge, a table with one row per candidate (sorted by name): probe
-  verdict, each metric per language (value, target and verdict, or "reported"), requests and successes,
+  and, per stage in the order route, answer, judge, a table with one row per candidate (sorted by name): run
+  date, probe verdict, each metric per language (value, target and verdict, or "reported"), requests and successes,
   p50 / p95 ms, failures by kind and failed-to-measure cases. Every string from a results file is escaped;
-  numbers are rounded to three decimals, with the language's decimal mark.
+  numbers are rounded to three decimals, with the language's decimal mark, and a value that misses a different
+  target gets more digits (up to six) until the two don't print the same. The provenance line shows the eval
+  set's version in full and the commit and models config cut to 12 characters.
 - **Byte stability:** a round's page depends only on its own folder and the link hosts: no build time, no
   "latest" link, sorted inputs. Adding a round rewrites only the index and writes the new page; a page whose
   text is unchanged is not touched.

@@ -189,6 +189,11 @@ def _set(*path_and_value):
     _set("question", "what is it?"),
     _set("stage", "rerank"),
     _set("round", "2026-12-05"),
+    _set("round", "2026-12-4"),
+    _set("eval_set", "9f2c" * 16),
+    _set("model_config_version", "abc1234"),
+    _set("calls", "p50_ms", 800.5),
+    _set("metrics", [{"name": "abstention", "lang": "en", "value": 1, "target": 0.9, "passed": True, "n": 1}]),
     _set("corpus_version", True),
     _set("calls", "failures", "unknown", 1),
     _set("calls", "requests", -1),
@@ -198,7 +203,9 @@ def _set(*path_and_value):
     _set("probe", "passed", False),  # a failed probe has no metrics
     _set("probe", "calls", [{"call": "route", "lang": "en", "answered": True, "valid": True, "tokens_out": 1,
                              "seconds": 0.1, "answer": "the text"}]),
-], ids=["missing-field", "unknown-field", "unknown-stage", "other-round", "bool-as-int", "unknown-failure",
+], ids=["missing-field", "unknown-field", "unknown-stage", "round-after-the-post", "round-not-a-date",
+        "eval-set-not-a-version", "config-not-a-sha256", "latency-not-an-int", "value-not-a-float", "bool-as-int",
+        "unknown-failure",
         "negative-count", "metric-missing-n", "metric-unknown-lang", "passed-without-target",
         "failed-probe-with-metrics", "probe-call-with-text"])
 def test_refuses_an_invalid_results_file(blog, change):
@@ -241,3 +248,27 @@ def test_check_names_a_stale_page(blog):
     assert f"{FIRST}.html" in result.stderr and f"{SECOND}.html" in result.stderr
     assert "index.html" not in result.stderr
     assert built(blog) == before
+
+
+def test_a_round_whose_runs_span_earlier_days_builds_and_shows_each_run_date(blog):
+    folder = add_round(blog, FIRST)
+    edit_results(folder / "route-flash-lite.json", _set("round", "2026-11-30"))
+    edit_results(folder / "answer-llama.json", _set("round", "2026-12-02"))
+
+    result = run(blog)
+
+    assert result.returncode == EXIT_OK, result.stderr
+    cells = parse((blog / f"{FIRST}.html").read_text(encoding="utf-8")).cells
+    assert "2026-11-30" in cells and "2026-12-02" in cells
+
+
+def test_a_value_that_misses_its_target_never_prints_as_the_target(blog):
+    folder = add_round(blog, FIRST)
+    metric = {"name": "abstention", "lang": "en", "value": 0.9996, "target": 1.0, "passed": False, "n": 20}
+    edit_results(folder / "route-flash-lite.json", _set("metrics", [metric]))
+
+    result = run(blog)
+
+    assert result.returncode == EXIT_OK, result.stderr
+    cells = parse((blog / f"{FIRST}.html").read_text(encoding="utf-8")).cells
+    assert "0.9996 · target 1 · failed" in cells

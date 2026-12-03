@@ -1,9 +1,9 @@
 {
-  "round": "2026-12-04",
+  "round": "2026-12-02",
   "stage": "route",
   "candidate": "example/tiny-<b>model</b>",
   "commit": "abc1234",
-  "eval_set": "9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c",
+  "eval_set": "zorzo@3f2a9c1b7d04",
   "corpus_version": 2,
   "model_config_version": "1b7e1b7e1b7e1b7e1b7e1b7e1b7e1b7e1b7e1b7e1b7e1b7e1b7e1b7e1b7e1b7e",
   "probe": {

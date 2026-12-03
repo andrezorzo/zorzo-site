@@ -1,9 +1,9 @@
 {
-  "round": "2026-12-18",
+  "round": "2026-12-17",
   "stage": "judge",
   "candidate": "groq/qwen3.8-27b",
   "commit": "abc1234",
-  "eval_set": "9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c",
+  "eval_set": "zorzo@3f2a9c1b7d04",
   "corpus_version": 2,
   "model_config_version": "1b7e1b7e1b7e1b7e1b7e1b7e1b7e1b7e1b7e1b7e1b7e1b7e1b7e1b7e1b7e1b7e",
   "probe": {
