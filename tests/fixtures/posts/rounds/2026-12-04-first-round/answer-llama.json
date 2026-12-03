@@ -1,0 +1,62 @@
+{
+  "round": "2026-12-04",
+  "stage": "answer",
+  "candidate": "meta/llama-5-70b",
+  "commit": "abc1234",
+  "eval_set": "9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c",
+  "corpus_version": 2,
+  "model_config_version": "1b7e1b7e1b7e1b7e1b7e1b7e1b7e1b7e1b7e1b7e1b7e1b7e1b7e1b7e1b7e1b7e",
+  "probe": {
+    "passed": true,
+    "calls": [
+      {
+        "call": "answer",
+        "lang": "en",
+        "answered": true,
+        "valid": true,
+        "tokens_out": 12,
+        "seconds": 0.8
+      },
+      {
+        "call": "answer",
+        "lang": "pt",
+        "answered": true,
+        "valid": true,
+        "tokens_out": 14,
+        "seconds": 0.9
+      }
+    ]
+  },
+  "metrics": [
+    {
+      "name": "faithfulness",
+      "lang": "en",
+      "value": 0.92,
+      "target": 0.85,
+      "passed": true,
+      "n": 20
+    },
+    {
+      "name": "faithfulness",
+      "lang": "pt",
+      "value": null,
+      "target": 0.85,
+      "passed": false,
+      "n": 0
+    }
+  ],
+  "calls": {
+    "requests": 120,
+    "successes": 115,
+    "p50_ms": 800,
+    "p95_ms": 2100,
+    "failures": {
+      "rate_limited": 3,
+      "timeout": 1,
+      "empty": 1,
+      "schema_miss": 0,
+      "other": 0
+    }
+  },
+  "failed_to_measure": 3
+}
