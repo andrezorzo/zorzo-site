@@ -39,6 +39,15 @@ for (const { locale, lang } of [{ locale: "en-US", lang: "en" }, { locale: "pt-B
       await expectContactLinks(page);   // "this was a mistake?" points to the contact options
       await expect(page.locator("#ansSources .src")).toHaveCount(0);
     });
+
+    test("a language switch rewrites the defenses link", async ({ page }) => {
+      const other = lang === "en" ? "pt" : "en";
+      await ask(page, "blocked");
+      await expect(page.locator(`#answer a[href='/dash/defenses?lang=${lang}']`)).toHaveCount(1);
+      await page.locator(`.lang button[data-lang='${other}']`).click();
+      await expect(page.locator(`#answer a[href='/dash/defenses?lang=${other}']`)).toHaveCount(1);
+      await expect(page.locator(`#answer a[href='/dash/defenses?lang=${lang}']`)).toHaveCount(0);
+    });
   });
 }
 

@@ -146,9 +146,14 @@ export function startAsk({ scene: brain, stage, ask, published, health, bot }) {
     ansText.textContent = t().blockedBy(block.layer, block.category);
     ansText.className = "ans-text warn";
     const note = noteLine("", ""), defenses = document.createElement("a");
-    defenses.href = `/dash/defenses?lang=${currentLang()}`; defenses.textContent = t().defensesLink;
+    defenses.className = "ans-defenses"; setDefensesLink(defenses);
     note.append(defenses, " · ", t().blockMistake);
     ansText.after(note, contactLinks(contact));
+  }
+  /** The defenses page in the interface language; a language switch rewrites it, like the trace link. */
+  function setDefensesLink(link) {
+    link.href = `/dash/defenses?lang=${currentLang()}`;
+    link.textContent = t().defensesLink;
   }
   /** A question that got no answer: the reason, and the public trace when the API sent one. */
   function showFailure({ kind, traceId, retryAfter }) {
@@ -489,6 +494,7 @@ export function startAsk({ scene: brain, stage, ask, published, health, bot }) {
     $("ansNew").textContent = t().newConversation;
     $("teleTitle").textContent = t().tele;
     ans.querySelectorAll(".ans-trace a").forEach(setTraceLink);
+    ans.querySelectorAll("a.ans-defenses").forEach(setDefensesLink);
     rotatePlaceholder();
     fillExamples(exList);
     setHealth(health.state);
