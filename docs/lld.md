@@ -126,7 +126,8 @@ LLD "Front against the API"; how this code does it:
   note. `done.notice: no_context` replaces the abstention with its message and the example questions;
   `done.notice: other_language` adds its line as a note right above the answer text.
 - A block shows its layer and reason in warn style, then one note, "See the defenses page · A mistake? Get in
-  touch:", with the contact options of `done` right under it.
+  touch:", with the contact options of `done` right under it; the defenses link is `/dash/defenses?lang=<en|pt>`
+  in the interface language, like the trace link (zorzo-api F04-T08).
 - A drafted answer whose `done` says `answered` with no claim is drawn as a failure: the "something went
   wrong" message in warn style, the trace link from `done.trace_id`, and no contact options.
 - Every reply whose `done` names a trace ends with the link to it, `/dash/t/<id>?lang=<en|pt>` in the interface
