@@ -47,6 +47,16 @@ for (const { locale, lang } of [{ locale: "en-US", lang: "en" }, { locale: "pt-B
       await page.locator(`.lang button[data-lang='${other}']`).click();
       await expect(page.locator(`#answer a[href='/dash/defenses?lang=${other}']`)).toHaveCount(1);
       await expect(page.locator(`#answer a[href='/dash/defenses?lang=${lang}']`)).toHaveCount(0);
+      // The whole block note follows: the reason, the link's text and the mistake line, shown once.
+      const now = other === "en"
+        ? { reason: /layer L2/, link: "See the defenses page", mistake: "A mistake? Get in touch:", old: /camada|engano/ }
+        : { reason: /camada L2/, link: "Ver o painel de defesas", mistake: "Foi um engano? Fale comigo:", old: /layer|mistake/ };
+      await expect(page.locator("#ansText")).toHaveText(now.reason);
+      await expect(page.locator("#answer a[href^='/dash/defenses']")).toHaveText(now.link);
+      await expect(page.locator("#answer")).toContainText(now.mistake);
+      await expect(page.locator("#answer")).not.toContainText(now.old);
+      await expect(page.locator("#answer .ans-contact")).toHaveCount(1);
+      await expectContactLinks(page);
     });
   });
 }
