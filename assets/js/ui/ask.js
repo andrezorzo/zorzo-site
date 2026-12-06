@@ -139,16 +139,21 @@ export function startAsk({ scene: brain, stage, ask, published, health, bot }) {
     return p;
   }
   /**
-   * A block: the layer and the reason in the interface language, the public defenses page, and "this was a
-   * mistake?" pointing to the contact options (zorzo-api LLD "Front against the API"). Any draft is gone.
+   * A block: the layer and the reason in the interface language, the public defenses page in that language, and
+   * "this was a mistake?" pointing to the contact options (zorzo-api LLD "Front against the API"). Any draft is gone.
+   * A language switch draws it again in the new language (`shownBlock`), like the trace link.
    */
+  let shownBlock = null;
   function showBlocked(block, contact) {
+    shownBlock?.nodes.forEach((node) => node.remove());
     ansText.textContent = t().blockedBy(block.layer, block.category);
     ansText.className = "ans-text warn";
     const note = noteLine("", ""), defenses = document.createElement("a");
-    defenses.href = "/dash/defenses"; defenses.textContent = t().defensesLink;
+    defenses.href = `/dash/defenses?lang=${currentLang()}`; defenses.textContent = t().defensesLink;
     note.append(defenses, " · ", t().blockMistake);
-    ansText.after(note, contactLinks(contact));
+    const nodes = [note, contactLinks(contact)];
+    ansText.after(...nodes);
+    shownBlock = { block, contact, nodes };
   }
   /** A question that got no answer: the reason, and the public trace when the API sent one. */
   function showFailure({ kind, traceId, retryAfter }) {
@@ -489,6 +494,7 @@ export function startAsk({ scene: brain, stage, ask, published, health, bot }) {
     $("ansNew").textContent = t().newConversation;
     $("teleTitle").textContent = t().tele;
     ans.querySelectorAll(".ans-trace a").forEach(setTraceLink);
+    if (shownBlock?.nodes[0].isConnected) showBlocked(shownBlock.block, shownBlock.contact);
     rotatePlaceholder();
     fillExamples(exList);
     setHealth(health.state);
