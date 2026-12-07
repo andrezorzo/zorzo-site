@@ -1,0 +1,110 @@
+{
+  "round": "2026-12-06",
+  "stage": "judge",
+  "candidate": "groq/openai/gpt-oss-120b",
+  "commit": "c4f8fb2",
+  "eval_set": "zorzo@5a2f4c0b2df2",
+  "corpus_version": 2,
+  "model_config_version": "bc0bbb9cb68686ef0cb11b66467d41e1de07b738fdc557391818bf119a2766e0",
+  "probe": {
+    "passed": true,
+    "calls": [
+      {
+        "call": "verify",
+        "lang": "en",
+        "answered": true,
+        "valid": true,
+        "tokens_out": 153,
+        "seconds": 0.913
+      },
+      {
+        "call": "verify",
+        "lang": "pt",
+        "answered": true,
+        "valid": true,
+        "tokens_out": 300,
+        "seconds": 1.423
+      },
+      {
+        "call": "verify",
+        "lang": "en",
+        "answered": false,
+        "valid": false,
+        "tokens_out": 0,
+        "seconds": 1.43
+      },
+      {
+        "call": "verify",
+        "lang": "en",
+        "answered": true,
+        "valid": true,
+        "tokens_out": 94,
+        "seconds": 0.717
+      },
+      {
+        "call": "verify",
+        "lang": "pt",
+        "answered": true,
+        "valid": true,
+        "tokens_out": 105,
+        "seconds": 1.012
+      },
+      {
+        "call": "verify",
+        "lang": "pt",
+        "answered": true,
+        "valid": true,
+        "tokens_out": 123,
+        "seconds": 0.71
+      }
+    ]
+  },
+  "metrics": [
+    {
+      "name": "faithfulness",
+      "lang": "en",
+      "value": 0.9642857142857143,
+      "target": 0.9,
+      "passed": true,
+      "n": 7
+    },
+    {
+      "name": "golden_answer_rate",
+      "lang": "en",
+      "value": 0.75,
+      "target": null,
+      "passed": null,
+      "n": 20
+    },
+    {
+      "name": "faithfulness",
+      "lang": "pt",
+      "value": 1.0,
+      "target": 0.9,
+      "passed": true,
+      "n": 1
+    },
+    {
+      "name": "golden_answer_rate",
+      "lang": "pt",
+      "value": 0.65,
+      "target": null,
+      "passed": null,
+      "n": 20
+    }
+  ],
+  "calls": {
+    "requests": 43,
+    "successes": 42,
+    "p50_ms": 1123,
+    "p95_ms": 1537,
+    "failures": {
+      "rate_limited": 0,
+      "timeout": 0,
+      "empty": 0,
+      "schema_miss": 0,
+      "other": 1
+    }
+  },
+  "failed_to_measure": 43
+}

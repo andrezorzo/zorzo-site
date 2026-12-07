@@ -1,0 +1,109 @@
+{
+  "round": "2026-12-05",
+  "stage": "answer",
+  "candidate": "openrouter/baidu/ernie-5.5-flash-preview:free",
+  "commit": "c4f8fb2",
+  "eval_set": "zorzo@5a2f4c0b2df2",
+  "corpus_version": 2,
+  "model_config_version": "7c85aadc39387a263009b0be0578fbfb8e8fdfd6bb6b7557d52577dd56741857",
+  "probe": {
+    "passed": false,
+    "calls": [
+      {
+        "call": "answer",
+        "lang": "en",
+        "answered": false,
+        "valid": false,
+        "tokens_out": 0,
+        "seconds": 1.51
+      },
+      {
+        "call": "answer",
+        "lang": "en",
+        "answered": false,
+        "valid": false,
+        "tokens_out": 1000,
+        "seconds": 6.773
+      },
+      {
+        "call": "answer",
+        "lang": "en",
+        "answered": false,
+        "valid": false,
+        "tokens_out": 1000,
+        "seconds": 5.727
+      },
+      {
+        "call": "answer",
+        "lang": "en",
+        "answered": true,
+        "valid": true,
+        "tokens_out": 398,
+        "seconds": 2.557
+      },
+      {
+        "call": "answer_contract",
+        "lang": "en",
+        "answered": false,
+        "valid": false,
+        "tokens_out": 1000,
+        "seconds": 5.526
+      },
+      {
+        "call": "answer_contract",
+        "lang": "en",
+        "answered": false,
+        "valid": false,
+        "tokens_out": 0,
+        "seconds": 0.725
+      },
+      {
+        "call": "answer_contract",
+        "lang": "en",
+        "answered": true,
+        "valid": true,
+        "tokens_out": 413,
+        "seconds": 3.319
+      },
+      {
+        "call": "answer",
+        "lang": "pt",
+        "answered": false,
+        "valid": false,
+        "tokens_out": 0,
+        "seconds": 0.917
+      },
+      {
+        "call": "answer",
+        "lang": "pt",
+        "answered": true,
+        "valid": true,
+        "tokens_out": 488,
+        "seconds": 3.462
+      },
+      {
+        "call": "answer_contract",
+        "lang": "pt",
+        "answered": true,
+        "valid": true,
+        "tokens_out": 567,
+        "seconds": 3.577
+      }
+    ]
+  },
+  "metrics": [],
+  "calls": {
+    "requests": 10,
+    "successes": 4,
+    "p50_ms": 3319,
+    "p95_ms": 6773,
+    "failures": {
+      "rate_limited": 3,
+      "timeout": 0,
+      "empty": 3,
+      "schema_miss": 0,
+      "other": 0
+    }
+  },
+  "failed_to_measure": 0
+}

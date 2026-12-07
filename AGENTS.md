@@ -36,7 +36,9 @@ Run from the repository root. The site has no build: what is in the repository i
 | Rebuild the still image | `npm run serve`, then `uv run tools/make_poster.py` |
 | Rebuild the FAQ and narrative sections | `uv run tools/build_sections.py` (reads `../zorzo-api/domains/zorzo/src/domain_zorzo`; `--domain DIR` for another checkout), then commit `index.html` |
 | Check the FAQ and narrative sections | `uv run tools/build_sections.py --check` (exit 1 names the stale sections) |
-| Tests of the sections tool | `uv run --with pytest==9.1.1 pytest tests/tools` |
+| Build the blog pages | `uv run tools/build_posts.py` (reads `blog/rounds/`, and `link_hosts` from `../zorzo-api/domains/zorzo/src/domain_zorzo`; `--domain DIR` for another checkout), then commit `blog/*.html` |
+| Check the blog pages | `uv run tools/build_posts.py --check` (exit 1 names the stale or missing pages) |
+| Tests of the sections and blog tools | `uv run --with pytest==9.1.1 pytest tests/tools` |
 
 ## Code practices
 

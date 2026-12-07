@@ -1,0 +1,101 @@
+{
+  "round": "2026-12-05",
+  "stage": "answer",
+  "candidate": "openrouter/google/gemma-4-31b-it:free",
+  "commit": "c4f8fb2",
+  "eval_set": "zorzo@5a2f4c0b2df2",
+  "corpus_version": 2,
+  "model_config_version": "d9611b9820395a0566862e05e54e4a61eb10063678689059115153b8d8f83b82",
+  "probe": {
+    "passed": false,
+    "calls": [
+      {
+        "call": "answer",
+        "lang": "en",
+        "answered": true,
+        "valid": true,
+        "tokens_out": 158,
+        "seconds": 5.226
+      },
+      {
+        "call": "answer",
+        "lang": "pt",
+        "answered": false,
+        "valid": false,
+        "tokens_out": 0,
+        "seconds": 0.417
+      },
+      {
+        "call": "answer",
+        "lang": "pt",
+        "answered": false,
+        "valid": false,
+        "tokens_out": 0,
+        "seconds": 0.423
+      },
+      {
+        "call": "answer_contract",
+        "lang": "en",
+        "answered": false,
+        "valid": false,
+        "tokens_out": 0,
+        "seconds": 0.598
+      },
+      {
+        "call": "answer_contract",
+        "lang": "en",
+        "answered": false,
+        "valid": false,
+        "tokens_out": 0,
+        "seconds": 0.651
+      },
+      {
+        "call": "answer_contract",
+        "lang": "en",
+        "answered": false,
+        "valid": false,
+        "tokens_out": 0,
+        "seconds": 0.46
+      },
+      {
+        "call": "answer",
+        "lang": "pt",
+        "answered": false,
+        "valid": false,
+        "tokens_out": 0,
+        "seconds": 0.494
+      },
+      {
+        "call": "answer",
+        "lang": "pt",
+        "answered": false,
+        "valid": false,
+        "tokens_out": 0,
+        "seconds": 0.478
+      },
+      {
+        "call": "answer",
+        "lang": "pt",
+        "answered": false,
+        "valid": false,
+        "tokens_out": 0,
+        "seconds": 0.509
+      }
+    ]
+  },
+  "metrics": [],
+  "calls": {
+    "requests": 9,
+    "successes": 1,
+    "p50_ms": 494,
+    "p95_ms": 5226,
+    "failures": {
+      "rate_limited": 8,
+      "timeout": 0,
+      "empty": 0,
+      "schema_miss": 0,
+      "other": 0
+    }
+  },
+  "failed_to_measure": 0
+}

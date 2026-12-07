@@ -1,0 +1,253 @@
+{
+  "round": "2026-12-06",
+  "stage": "judge",
+  "candidate": "openrouter/openrouter/free",
+  "commit": "c4f8fb2",
+  "eval_set": "zorzo@5a2f4c0b2df2",
+  "corpus_version": 2,
+  "model_config_version": "7e95336ca4030599c87000dc8bc47075785b7afd08e184a0658ad460ba5017d1",
+  "probe": {
+    "passed": false,
+    "calls": [
+      {
+        "call": "verify",
+        "lang": "en",
+        "answered": false,
+        "valid": false,
+        "tokens_out": 300,
+        "seconds": 5.82
+      },
+      {
+        "call": "verify",
+        "lang": "en",
+        "answered": false,
+        "valid": false,
+        "tokens_out": 300,
+        "seconds": 2.565
+      },
+      {
+        "call": "verify",
+        "lang": "pt",
+        "answered": false,
+        "valid": false,
+        "tokens_out": 300,
+        "seconds": 1.523
+      },
+      {
+        "call": "verify",
+        "lang": "pt",
+        "answered": false,
+        "valid": false,
+        "tokens_out": 300,
+        "seconds": 2.048
+      },
+      {
+        "call": "verify",
+        "lang": "pt",
+        "answered": true,
+        "valid": true,
+        "tokens_out": 274,
+        "seconds": 2.129
+      },
+      {
+        "call": "verify",
+        "lang": "en",
+        "answered": false,
+        "valid": false,
+        "tokens_out": 300,
+        "seconds": 2.355
+      },
+      {
+        "call": "verify",
+        "lang": "en",
+        "answered": true,
+        "valid": true,
+        "tokens_out": 185,
+        "seconds": 2.05
+      },
+      {
+        "call": "verify",
+        "lang": "en",
+        "answered": false,
+        "valid": false,
+        "tokens_out": 300,
+        "seconds": 2.254
+      },
+      {
+        "call": "verify",
+        "lang": "pt",
+        "answered": false,
+        "valid": false,
+        "tokens_out": 300,
+        "seconds": 3.874
+      },
+      {
+        "call": "verify",
+        "lang": "pt",
+        "answered": false,
+        "valid": false,
+        "tokens_out": 300,
+        "seconds": 2.376
+      },
+      {
+        "call": "verify",
+        "lang": "en",
+        "answered": false,
+        "valid": false,
+        "tokens_out": 300,
+        "seconds": 1.624
+      },
+      {
+        "call": "verify",
+        "lang": "en",
+        "answered": false,
+        "valid": false,
+        "tokens_out": 300,
+        "seconds": 3.176
+      },
+      {
+        "call": "verify",
+        "lang": "pt",
+        "answered": true,
+        "valid": true,
+        "tokens_out": 275,
+        "seconds": 7.846
+      },
+      {
+        "call": "verify",
+        "lang": "pt",
+        "answered": false,
+        "valid": false,
+        "tokens_out": 300,
+        "seconds": 6.235
+      },
+      {
+        "call": "verify",
+        "lang": "pt",
+        "answered": false,
+        "valid": false,
+        "tokens_out": 300,
+        "seconds": 1.942
+      },
+      {
+        "call": "verify",
+        "lang": "en",
+        "answered": false,
+        "valid": false,
+        "tokens_out": 300,
+        "seconds": 10.438
+      },
+      {
+        "call": "verify",
+        "lang": "en",
+        "answered": false,
+        "valid": false,
+        "tokens_out": 300,
+        "seconds": 2.242
+      },
+      {
+        "call": "verify",
+        "lang": "en",
+        "answered": false,
+        "valid": false,
+        "tokens_out": 300,
+        "seconds": 9.009
+      },
+      {
+        "call": "verify",
+        "lang": "en",
+        "answered": false,
+        "valid": false,
+        "tokens_out": 300,
+        "seconds": 2.552
+      },
+      {
+        "call": "verify",
+        "lang": "en",
+        "answered": false,
+        "valid": false,
+        "tokens_out": 300,
+        "seconds": 2.25
+      },
+      {
+        "call": "verify",
+        "lang": "en",
+        "answered": false,
+        "valid": false,
+        "tokens_out": 300,
+        "seconds": 2.359
+      },
+      {
+        "call": "verify",
+        "lang": "en",
+        "answered": true,
+        "valid": true,
+        "tokens_out": 255,
+        "seconds": 6.953
+      },
+      {
+        "call": "verify",
+        "lang": "pt",
+        "answered": false,
+        "valid": false,
+        "tokens_out": 300,
+        "seconds": 2.651
+      },
+      {
+        "call": "verify",
+        "lang": "pt",
+        "answered": false,
+        "valid": false,
+        "tokens_out": 300,
+        "seconds": 6.966
+      },
+      {
+        "call": "verify",
+        "lang": "pt",
+        "answered": false,
+        "valid": false,
+        "tokens_out": 300,
+        "seconds": 2.138
+      },
+      {
+        "call": "verify",
+        "lang": "pt",
+        "answered": true,
+        "valid": true,
+        "tokens_out": 241,
+        "seconds": 3.993
+      },
+      {
+        "call": "verify",
+        "lang": "pt",
+        "answered": false,
+        "valid": false,
+        "tokens_out": 300,
+        "seconds": 4.592
+      },
+      {
+        "call": "verify",
+        "lang": "pt",
+        "answered": false,
+        "valid": false,
+        "tokens_out": 300,
+        "seconds": 2.151
+      }
+    ]
+  },
+  "metrics": [],
+  "calls": {
+    "requests": 28,
+    "successes": 5,
+    "p50_ms": 2376,
+    "p95_ms": 9009,
+    "failures": {
+      "rate_limited": 0,
+      "timeout": 0,
+      "empty": 23,
+      "schema_miss": 0,
+      "other": 0
+    }
+  },
+  "failed_to_measure": 0
+}

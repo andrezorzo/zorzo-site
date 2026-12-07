@@ -1,0 +1,70 @@
+{
+  "round": "2026-12-02",
+  "stage": "route",
+  "candidate": "google/gemini-3.5-flash-lite",
+  "commit": "abc1234",
+  "eval_set": "zorzo@3f2a9c1b7d04",
+  "corpus_version": 2,
+  "model_config_version": "1b7e1b7e1b7e1b7e1b7e1b7e1b7e1b7e1b7e1b7e1b7e1b7e1b7e1b7e1b7e1b7e",
+  "probe": {
+    "passed": true,
+    "calls": [
+      {
+        "call": "route",
+        "lang": "en",
+        "answered": true,
+        "valid": true,
+        "tokens_out": 12,
+        "seconds": 0.8
+      },
+      {
+        "call": "route",
+        "lang": "pt",
+        "answered": true,
+        "valid": true,
+        "tokens_out": 14,
+        "seconds": 0.9
+      }
+    ]
+  },
+  "metrics": [
+    {
+      "name": "abstention",
+      "lang": "en",
+      "value": 0.95,
+      "target": 0.9,
+      "passed": true,
+      "n": 20
+    },
+    {
+      "name": "abstention",
+      "lang": "pt",
+      "value": 0.85,
+      "target": 0.9,
+      "passed": false,
+      "n": 20
+    },
+    {
+      "name": "route_accuracy",
+      "lang": "en",
+      "value": 0.9,
+      "target": null,
+      "passed": null,
+      "n": 20
+    }
+  ],
+  "calls": {
+    "requests": 120,
+    "successes": 115,
+    "p50_ms": 800,
+    "p95_ms": 2100,
+    "failures": {
+      "rate_limited": 3,
+      "timeout": 1,
+      "empty": 1,
+      "schema_miss": 0,
+      "other": 0
+    }
+  },
+  "failed_to_measure": 0
+}

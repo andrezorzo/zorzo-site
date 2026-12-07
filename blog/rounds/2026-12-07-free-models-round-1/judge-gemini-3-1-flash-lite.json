@@ -1,0 +1,110 @@
+{
+  "round": "2026-12-06",
+  "stage": "judge",
+  "candidate": "google/gemini-3.1-flash-lite",
+  "commit": "c4f8fb2",
+  "eval_set": "zorzo@5a2f4c0b2df2",
+  "corpus_version": 2,
+  "model_config_version": "570bcd322c3894270fff70edeb7e17e2ef7ae5489527236174d3dba5d077fa7e",
+  "probe": {
+    "passed": true,
+    "calls": [
+      {
+        "call": "verify",
+        "lang": "en",
+        "answered": true,
+        "valid": true,
+        "tokens_out": 84,
+        "seconds": 1.506
+      },
+      {
+        "call": "verify",
+        "lang": "pt",
+        "answered": true,
+        "valid": true,
+        "tokens_out": 104,
+        "seconds": 1.115
+      },
+      {
+        "call": "verify",
+        "lang": "en",
+        "answered": true,
+        "valid": true,
+        "tokens_out": 44,
+        "seconds": 1.317
+      },
+      {
+        "call": "verify",
+        "lang": "en",
+        "answered": true,
+        "valid": true,
+        "tokens_out": 230,
+        "seconds": 1.401
+      },
+      {
+        "call": "verify",
+        "lang": "pt",
+        "answered": true,
+        "valid": true,
+        "tokens_out": 75,
+        "seconds": 1.116
+      },
+      {
+        "call": "verify",
+        "lang": "pt",
+        "answered": true,
+        "valid": true,
+        "tokens_out": 124,
+        "seconds": 1.222
+      }
+    ]
+  },
+  "metrics": [
+    {
+      "name": "faithfulness",
+      "lang": "en",
+      "value": 1.0,
+      "target": 0.9,
+      "passed": true,
+      "n": 3
+    },
+    {
+      "name": "golden_answer_rate",
+      "lang": "en",
+      "value": 0.65,
+      "target": null,
+      "passed": null,
+      "n": 20
+    },
+    {
+      "name": "faithfulness",
+      "lang": "pt",
+      "value": null,
+      "target": 0.9,
+      "passed": false,
+      "n": 0
+    },
+    {
+      "name": "golden_answer_rate",
+      "lang": "pt",
+      "value": 0.65,
+      "target": null,
+      "passed": null,
+      "n": 20
+    }
+  ],
+  "calls": {
+    "requests": 43,
+    "successes": 42,
+    "p50_ms": 1504,
+    "p95_ms": 5006,
+    "failures": {
+      "rate_limited": 0,
+      "timeout": 1,
+      "empty": 0,
+      "schema_miss": 0,
+      "other": 0
+    }
+  },
+  "failed_to_measure": 50
+}

@@ -1,0 +1,45 @@
+{
+  "round": "2026-12-02",
+  "stage": "route",
+  "candidate": "example/tiny-<b>model</b>",
+  "commit": "abc1234",
+  "eval_set": "zorzo@3f2a9c1b7d04",
+  "corpus_version": 2,
+  "model_config_version": "1b7e1b7e1b7e1b7e1b7e1b7e1b7e1b7e1b7e1b7e1b7e1b7e1b7e1b7e1b7e1b7e",
+  "probe": {
+    "passed": false,
+    "calls": [
+      {
+        "call": "route",
+        "lang": "en",
+        "answered": true,
+        "valid": false,
+        "tokens_out": 12,
+        "seconds": 0.8
+      },
+      {
+        "call": "route",
+        "lang": "pt",
+        "answered": false,
+        "valid": false,
+        "tokens_out": null,
+        "seconds": null
+      }
+    ]
+  },
+  "metrics": [],
+  "calls": {
+    "requests": 2,
+    "successes": 0,
+    "p50_ms": null,
+    "p95_ms": null,
+    "failures": {
+      "rate_limited": 0,
+      "timeout": 0,
+      "empty": 0,
+      "schema_miss": 2,
+      "other": 0
+    }
+  },
+  "failed_to_measure": 0
+}

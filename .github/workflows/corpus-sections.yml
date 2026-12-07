@@ -3,6 +3,8 @@ name: Corpus sections
 # The FAQ and the career narrative in index.html are generated from zorzo-api's corpus by
 # tools/build_sections.py (docs/lld.md, "Corpus sections"). This checks them against zorzo-api's main, so a
 # corpus change merged there fails the next site PR and the daily run until the sections are regenerated.
+# It also checks the blog's pages against their rounds (tools/build_posts.py, docs/lld.md, "Blog"), with the
+# same domain's link hosts.
 on:
   pull_request:
   push:
@@ -37,8 +39,13 @@ jobs:
         with:
           version: "0.12.7"
           enable-cache: true
-          cache-dependency-glob: tools/build_sections.py
+          cache-dependency-glob: |
+            tools/docgen.py
+            tools/build_sections.py
+            tools/build_posts.py
       - name: test the tool
         run: uv run --with pytest==9.1.1 pytest tests/tools -q
       - name: check the corpus sections
         run: uv run tools/build_sections.py --check --domain zorzo-api/domains/zorzo/src/domain_zorzo
+      - name: check the blog pages
+        run: uv run tools/build_posts.py --check --domain zorzo-api/domains/zorzo/src/domain_zorzo

@@ -1,0 +1,62 @@
+{
+  "round": "2026-12-17",
+  "stage": "judge",
+  "candidate": "groq/qwen3.8-27b",
+  "commit": "abc1234",
+  "eval_set": "zorzo@3f2a9c1b7d04",
+  "corpus_version": 2,
+  "model_config_version": "1b7e1b7e1b7e1b7e1b7e1b7e1b7e1b7e1b7e1b7e1b7e1b7e1b7e1b7e1b7e1b7e",
+  "probe": {
+    "passed": true,
+    "calls": [
+      {
+        "call": "judge",
+        "lang": "en",
+        "answered": true,
+        "valid": true,
+        "tokens_out": 12,
+        "seconds": 0.8
+      },
+      {
+        "call": "judge",
+        "lang": "pt",
+        "answered": true,
+        "valid": true,
+        "tokens_out": 14,
+        "seconds": 0.9
+      }
+    ]
+  },
+  "metrics": [
+    {
+      "name": "agreement",
+      "lang": "en",
+      "value": 0.88,
+      "target": 0.8,
+      "passed": true,
+      "n": 20
+    },
+    {
+      "name": "agreement",
+      "lang": "pt",
+      "value": 0.81,
+      "target": 0.8,
+      "passed": true,
+      "n": 20
+    }
+  ],
+  "calls": {
+    "requests": 120,
+    "successes": 115,
+    "p50_ms": 400,
+    "p95_ms": 900,
+    "failures": {
+      "rate_limited": 3,
+      "timeout": 1,
+      "empty": 1,
+      "schema_miss": 0,
+      "other": 0
+    }
+  },
+  "failed_to_measure": 0
+}

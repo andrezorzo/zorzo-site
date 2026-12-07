@@ -1,0 +1,117 @@
+{
+  "round": "2026-12-04",
+  "stage": "route",
+  "candidate": "google/gemini-3.1-flash-lite",
+  "commit": "c4f8fb2",
+  "eval_set": "zorzo@5a2f4c0b2df2",
+  "corpus_version": 2,
+  "model_config_version": "bfbaee37df69c7d61ff34ee51d60a7da9df9b7eedd9dc45fdf0dcbf62b3d5e66",
+  "probe": {
+    "passed": false,
+    "calls": [
+      {
+        "call": "route",
+        "lang": "en",
+        "answered": false,
+        "valid": false,
+        "tokens_out": 0,
+        "seconds": 3.63
+      },
+      {
+        "call": "route",
+        "lang": "pt",
+        "answered": true,
+        "valid": true,
+        "tokens_out": 63,
+        "seconds": 1.281
+      },
+      {
+        "call": "assess",
+        "lang": "pt",
+        "answered": true,
+        "valid": true,
+        "tokens_out": 5,
+        "seconds": 1.185
+      },
+      {
+        "call": "route",
+        "lang": "en",
+        "answered": false,
+        "valid": false,
+        "tokens_out": 0,
+        "seconds": 3.117
+      },
+      {
+        "call": "route",
+        "lang": "en",
+        "answered": false,
+        "valid": false,
+        "tokens_out": 0,
+        "seconds": 3.233
+      },
+      {
+        "call": "route",
+        "lang": "pt",
+        "answered": false,
+        "valid": false,
+        "tokens_out": 0,
+        "seconds": 3.285
+      },
+      {
+        "call": "route",
+        "lang": "en",
+        "answered": true,
+        "valid": true,
+        "tokens_out": 71,
+        "seconds": 1.458
+      },
+      {
+        "call": "assess",
+        "lang": "en",
+        "answered": true,
+        "valid": true,
+        "tokens_out": 5,
+        "seconds": 0.964
+      },
+      {
+        "call": "reformulate",
+        "lang": "en",
+        "answered": true,
+        "valid": true,
+        "tokens_out": 17,
+        "seconds": 2.141
+      },
+      {
+        "call": "route",
+        "lang": "pt",
+        "answered": true,
+        "valid": true,
+        "tokens_out": 63,
+        "seconds": 1.329
+      },
+      {
+        "call": "reformulate",
+        "lang": "pt",
+        "answered": true,
+        "valid": true,
+        "tokens_out": 19,
+        "seconds": 2.356
+      }
+    ]
+  },
+  "metrics": [],
+  "calls": {
+    "requests": 11,
+    "successes": 7,
+    "p50_ms": 2141,
+    "p95_ms": 3630,
+    "failures": {
+      "rate_limited": 0,
+      "timeout": 4,
+      "empty": 0,
+      "schema_miss": 0,
+      "other": 0
+    }
+  },
+  "failed_to_measure": 0
+}

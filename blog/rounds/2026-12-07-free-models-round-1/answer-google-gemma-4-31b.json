@@ -1,0 +1,101 @@
+{
+  "round": "2026-12-05",
+  "stage": "answer",
+  "candidate": "google/gemma-4-31b-it",
+  "commit": "c4f8fb2",
+  "eval_set": "zorzo@5a2f4c0b2df2",
+  "corpus_version": 2,
+  "model_config_version": "2ca30a49f6d126db03c5c925c5243c12e2cc02ebb3da8681587e929a3a52ce83",
+  "probe": {
+    "passed": false,
+    "calls": [
+      {
+        "call": "answer",
+        "lang": "pt",
+        "answered": false,
+        "valid": false,
+        "tokens_out": 0,
+        "seconds": 0.824
+      },
+      {
+        "call": "answer",
+        "lang": "en",
+        "answered": false,
+        "valid": false,
+        "tokens_out": 0,
+        "seconds": 0.458
+      },
+      {
+        "call": "answer",
+        "lang": "pt",
+        "answered": false,
+        "valid": false,
+        "tokens_out": 0,
+        "seconds": 0.615
+      },
+      {
+        "call": "answer",
+        "lang": "pt",
+        "answered": false,
+        "valid": false,
+        "tokens_out": 0,
+        "seconds": 12.024
+      },
+      {
+        "call": "answer",
+        "lang": "en",
+        "answered": false,
+        "valid": false,
+        "tokens_out": 0,
+        "seconds": 0.797
+      },
+      {
+        "call": "answer",
+        "lang": "en",
+        "answered": false,
+        "valid": false,
+        "tokens_out": 0,
+        "seconds": 0.611
+      },
+      {
+        "call": "answer",
+        "lang": "en",
+        "answered": false,
+        "valid": false,
+        "tokens_out": 0,
+        "seconds": 0.823
+      },
+      {
+        "call": "answer",
+        "lang": "pt",
+        "answered": false,
+        "valid": false,
+        "tokens_out": 0,
+        "seconds": 12.18
+      },
+      {
+        "call": "answer",
+        "lang": "pt",
+        "answered": false,
+        "valid": false,
+        "tokens_out": 0,
+        "seconds": 12.274
+      }
+    ]
+  },
+  "metrics": [],
+  "calls": {
+    "requests": 9,
+    "successes": 0,
+    "p50_ms": 823,
+    "p95_ms": 12274,
+    "failures": {
+      "rate_limited": 0,
+      "timeout": 3,
+      "empty": 0,
+      "schema_miss": 0,
+      "other": 6
+    }
+  },
+  "failed_to_measure": 0
+}

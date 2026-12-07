@@ -1,0 +1,94 @@
+{
+  "round": "2026-12-06",
+  "stage": "judge",
+  "candidate": "groq/openai/gpt-oss-20b",
+  "commit": "c4f8fb2",
+  "eval_set": "zorzo@5a2f4c0b2df2",
+  "corpus_version": 2,
+  "model_config_version": "46cda85d270d416301c0fad6c4743a1e15d95e84fb29c34bd8fc5331f8a752f1",
+  "probe": {
+    "passed": true,
+    "calls": [
+      {
+        "call": "verify",
+        "lang": "en",
+        "answered": true,
+        "valid": true,
+        "tokens_out": 300,
+        "seconds": 1.118
+      },
+      {
+        "call": "verify",
+        "lang": "en",
+        "answered": true,
+        "valid": true,
+        "tokens_out": 300,
+        "seconds": 1.012
+      },
+      {
+        "call": "verify",
+        "lang": "en",
+        "answered": true,
+        "valid": true,
+        "tokens_out": 93,
+        "seconds": 0.601
+      },
+      {
+        "call": "verify",
+        "lang": "pt",
+        "answered": true,
+        "valid": true,
+        "tokens_out": 189,
+        "seconds": 0.808
+      }
+    ]
+  },
+  "metrics": [
+    {
+      "name": "faithfulness",
+      "lang": "en",
+      "value": 1.0,
+      "target": 0.9,
+      "passed": true,
+      "n": 7
+    },
+    {
+      "name": "golden_answer_rate",
+      "lang": "en",
+      "value": 0.75,
+      "target": null,
+      "passed": null,
+      "n": 20
+    },
+    {
+      "name": "faithfulness",
+      "lang": "pt",
+      "value": 1.0,
+      "target": 0.9,
+      "passed": true,
+      "n": 1
+    },
+    {
+      "name": "golden_answer_rate",
+      "lang": "pt",
+      "value": 0.55,
+      "target": null,
+      "passed": null,
+      "n": 20
+    }
+  ],
+  "calls": {
+    "requests": 41,
+    "successes": 40,
+    "p50_ms": 755,
+    "p95_ms": 922,
+    "failures": {
+      "rate_limited": 0,
+      "timeout": 0,
+      "empty": 0,
+      "schema_miss": 0,
+      "other": 1
+    }
+  },
+  "failed_to_measure": 39
+}
