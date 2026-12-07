@@ -9,6 +9,9 @@ function wait(s, lang) {
   return `${n} ${names[unit][n === 1 ? 0 : 1]}`;
 }
 
+/** The catalog's entry for a key sent by the API, or the key itself as sent (never a prototype member). */
+const pick = (catalog, key) => (Object.hasOwn(catalog, key) ? catalog[key] : key);
+
 const T = {
   pt: {
     typed: "construindo sistemas inteligentes", role: "Senior backend engineer · IA aplicada",
@@ -54,6 +57,20 @@ const T = {
     newConversationNotice: "Nova conversa: a anterior ficou parada tempo demais, e as perguntas dela não contam mais.",
     noContext: "Não tenho contexto anterior nesta conversa — sobre o que você está perguntando?",
     otherLanguage: "Este site responde em português e inglês.",
+    // a tool call's line in the steps list and a tool source's name: fixed text, filled only with registry
+    // values and corpus titles, never model text (zorzo-api LLD "Front against the API", `tool`)
+    kinds: { resume: "no currículo", narrative: "na narrativa de carreira", faq: "nas perguntas frequentes", repo: "nos repositórios",
+      project_doc: "nos documentos dos projetos", site_doc: "nos documentos do site", post: "nos posts" },
+    toolLabel(name, argument, docTitle) {
+      if (name === null) return "chamada de ferramenta recusada";
+      if (name === "get_document") return argument === null ? "abrindo um documento" : `abrindo “${docTitle ?? argument}”`;
+      if (name === "search_corpus") return argument === null ? "buscando nas fontes" : `buscando ${Object.hasOwn(this.kinds, argument) ? this.kinds[argument] : `em “${argument}”`}`;
+      if (name === "list_projects") return "listando os projetos";
+      if (name === "contact_options") return "buscando as opções de contato";
+      return `usando ${name}`;
+    },
+    toolStatus: (status, ms, cached) => pick({ ok: cached ? "reaproveitado" : `${ms} ms`, empty: "nada encontrado", unavailable: "indisponível", refused: "recusada", cut: "cortada" }, status),
+    toolSource: (name) => pick({ list_projects: "Lista de projetos", contact_options: "Opções de contato" }, name),
   },
   en: {
     typed: "building intelligent systems", role: "Senior backend engineer · Applied AI",
@@ -99,6 +116,18 @@ const T = {
     newConversationNotice: "New conversation: the last one was idle too long, so its questions no longer count.",
     noContext: "I don't have earlier context in this conversation — what are you asking about?",
     otherLanguage: "This site answers in English and Portuguese.",
+    kinds: { resume: "the résumé", narrative: "the career narrative", faq: "the FAQ", repo: "the repositories",
+      project_doc: "the project documents", site_doc: "the site documents", post: "the posts" },
+    toolLabel(name, argument, docTitle) {
+      if (name === null) return "refused tool call";
+      if (name === "get_document") return argument === null ? "opening a document" : `opening “${docTitle ?? argument}”`;
+      if (name === "search_corpus") return argument === null ? "searching the sources" : `searching ${Object.hasOwn(this.kinds, argument) ? this.kinds[argument] : `“${argument}”`}`;
+      if (name === "list_projects") return "listing the projects";
+      if (name === "contact_options") return "getting the contact options";
+      return `using ${name}`;
+    },
+    toolStatus: (status, ms, cached) => pick({ ok: cached ? "reused" : `${ms} ms`, empty: "nothing found", unavailable: "unavailable", refused: "refused", cut: "cut" }, status),
+    toolSource: (name) => pick({ list_projects: "Projects list", contact_options: "Contact options" }, name),
   },
 };
 

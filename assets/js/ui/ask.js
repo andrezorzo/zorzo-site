@@ -24,6 +24,7 @@ export function startAsk({ scene: brain, stage, ask, published, health, bot }) {
   let scene = brain;   // becomes null if the brain fails: from then on, the path without 3D
   const chunks = published.corpus.chunks;
   const byId = new Map(chunks.map((c, k) => [c.id, k]));
+  const docTitles = new Map(chunks.map((c) => [c.doc_key, c.title]));   // `get_document`'s line names the document
   const tele = $("telemetry"), teleList = tele.querySelector("ol");
   const ans = $("answer"), ansText = $("ansText"), ansSrc = $("ansSources");
   const citeLine = $("citeLine"), citeDot = $("citeDot"), citeSvg = $("cite");
@@ -34,7 +35,23 @@ export function startAsk({ scene: brain, stage, ask, published, health, bot }) {
   const flights = [];
 
   /* ---- steps panel, next to the region the answer comes from */
-  function teleLine(txt, cls) { const li = document.createElement("li"); li.textContent = txt; if (cls) li.className = cls; teleList.append(li); }
+  function teleLine(txt, cls) { const li = document.createElement("li"); li.textContent = txt; if (cls) li.className = cls; teleList.append(li); return li; }
+  /**
+   * A tool call's line: drawn on its `start` as "<label>…", completed in place by its end (same `i`) as
+   * "<label> · <status>", in the language it was drawn in. The label is the catalog's, filled only with registry
+   * values and corpus titles (zorzo-api LLD "Front against the API", `tool`).
+   */
+  function toolLine(ev, open) {
+    const line = open.get(ev.i) ?? { li: teleLine(""), text: t() };
+    line.label ??= line.text.toolLabel(ev.name, ev.argument, docTitles.get(ev.argument));
+    if (ev.status === "start") { line.li.textContent = `${line.label}…`; open.set(ev.i, line); return; }
+    open.delete(ev.i);
+    endToolLine(line, ev.status, ev.ms, ev.cached);
+  }
+  function endToolLine({ li, label, text }, status, ms, cached) {
+    li.textContent = `${label} · ${text.toolStatus(status, ms, cached)}`;
+    if (status === "refused" || status === "unavailable") li.className = "warn";
+  }
   function placeTele() {
     if (!scene || !teleOn || !teleAnchor.length) return;
     const { W, H, s, portrait } = scene.size();
@@ -217,6 +234,23 @@ export function startAsk({ scene: brain, stage, ask, published, health, bot }) {
     scene?.fire(k);
     return li;
   }
+  /**
+   * A tool source in the panel's list: its number, the tool's fixed label and, for a web link, the link. The
+   * stream carries no passage text, so there is nothing to open and no brain point.
+   */
+  function toolSourceItem(source, n) {
+    const li = document.createElement("li"), b = document.createElement("button");
+    li.dataset.id = source.id; b.type = "button"; b.className = "src src--tool";
+    const row = document.createElement("span"); row.className = "src-top";
+    const a = document.createElement("span"); a.textContent = `[${n}] ${t().toolSource(source.tool)}`;
+    row.append(a); b.append(row); li.append(b);
+    if (/^https?:\/\//i.test(source.url || "")) {   // only web links: never a javascript: URL from the data
+      const link = document.createElement("a"); link.className = "src-link"; link.href = source.url; link.textContent = source.url;
+      link.target = "_blank"; link.rel = "noopener"; li.append(link);
+    }
+    ansSrc.append(li);
+    return li;
+  }
   function sourcesHeading(text) {
     const head = document.createElement("h4"); head.textContent = text;
     ansSrc.append(head);
@@ -268,12 +302,15 @@ export function startAsk({ scene: brain, stage, ask, published, health, bot }) {
   /**
    * The checked claims: each with numbered citations (numbered in order of first use), an unsupported one
    * struck through as removed, the gap sentence as a plain note; the cited sources listed below, a citation
-   * opening its passage.
+   * opening its passage. Chunks and tool sources share the numbers; within a claim its chunks come first,
+   * then its tool sources (keys: a chunk id is a number, a passage id a string, so they never collide).
    */
   function showClaims(claims, hits) {
     clearDraft();
-    const order = [];   // chunk ids in citation order; a removed claim shows no citation, so it adds none
-    for (const c of claims) if (c.verdict !== "unsupported") for (const id of c.sources) if (!order.includes(id)) order.push(id);
+    const cited = (c) => [...c.sources, ...(c.tool_sources ?? []).map((s) => s.id)];
+    const toolSources = new Map(claims.flatMap((c) => c.tool_sources ?? []).map((s) => [s.id, s]));
+    const order = [];   // cited keys in citation order; a removed claim shows no citation, so it adds none
+    for (const c of claims) if (c.verdict !== "unsupported") for (const id of cited(c)) if (!order.includes(id)) order.push(id);
     const items = new Map();
     for (const c of claims) {
       const span = document.createElement("span"); span.className = `claim ${c.verdict}`;
@@ -283,7 +320,7 @@ export function startAsk({ scene: brain, stage, ask, published, health, bot }) {
         span.append(s, why);
       } else {
         span.append(c.text);
-        for (const id of c.sources) {
+        for (const id of cited(c)) {
           const n = order.indexOf(id) + 1, b = document.createElement("button");
           b.type = "button"; b.className = "cite"; b.textContent = `[${n}]`; b.setAttribute("aria-label", t().cite(n));
           b.addEventListener("click", () => openSource(items.get(id)));
@@ -295,7 +332,7 @@ export function startAsk({ scene: brain, stage, ask, published, health, bot }) {
     if (!order.length) return;
     sourcesHeading(t().sources(order.length));
     const titles = new Map(hits.map((h) => [h.id, h.title]));
-    order.forEach((id, i) => items.set(id, sourceItem(id, titles.get(id) ?? "", i + 1)));
+    order.forEach((id, i) => items.set(id, typeof id === "string" ? toolSourceItem(toolSources.get(id), i + 1) : sourceItem(id, titles.get(id) ?? "", i + 1)));
   }
   function openSource(li) {
     if (!li) return;
@@ -354,6 +391,7 @@ export function startAsk({ scene: brain, stage, ask, published, health, bot }) {
     let drafting = false, outcome = null, usage = null, guardAction = null, done = null;
     const renewed = questionSent();   // idle past SESSION_TTL: this question starts a new conversation
     const claims = [];
+    const openTools = new Map();   // tool calls started and not ended yet, by `i`
     try {
       let first = true;
       for await (const ev of gated(question, signal)) {
@@ -365,6 +403,8 @@ export function startAsk({ scene: brain, stage, ask, published, health, bot }) {
           if (ev.name === "guard") { if (guardAction !== "block") teleLine(guardAction === "error" ? t().guardError : t().guardOk); }
           else teleLine(t().stage(ev.name, ev.ms));
           if (ev.name === "guard" && named.length) teleLine(`graph · ${named.map((j) => published.entities[j].name).join(", ")}`);
+        } else if (ev.kind === "tool") {
+          toolLine(ev, openTools);
         } else if (ev.kind === "guard") {
           guardAction = ev.action;
         } else if (ev.kind === "blocked") {
@@ -396,6 +436,7 @@ export function startAsk({ scene: brain, stage, ask, published, health, bot }) {
       if (failure.kind === "offline") health.offline();
       console.error(err);
     }
+    for (const line of openTools.values()) endToolLine(line, "cut");   // a `start` with no end: the deadline cut it
     if (failure?.kind === "invalid") {   // nothing to show in the panel: the question itself needs fixing
       hideTele();
       inputError.textContent = t().invalidInput; inputError.hidden = false;
