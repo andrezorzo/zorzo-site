@@ -2,7 +2,7 @@
 title: "Quais modelos gratuitos respondem às perguntas: rodada 1"
 date: 2026-12-07
 lang: pt
-reviewed_by_owner: false
+reviewed_by_owner: true
 ---
 # O que eu medi
 
