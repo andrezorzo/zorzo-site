@@ -2,7 +2,7 @@
 title: "Which free models answer the questions: round 1"
 date: 2026-12-07
 lang: en
-reviewed_by_owner: false
+reviewed_by_owner: true
 ---
 # What I measured
 
