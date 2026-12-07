@@ -138,6 +138,8 @@ def test_builds_an_empty_index_with_no_rounds(blog):
     assert set(built(blog)) == {"index.html"}
     text = "".join(parse((blog / "index.html").read_text(encoding="utf-8")).text)
     assert "First post coming soon" in text and "Primeiro post em breve" in text
+    # the browser tests serve this page as the empty blog's index
+    assert (blog / "index.html").read_bytes() == (FIXTURES / "expected-empty" / "index.html").read_bytes()
 
 
 @pytest.mark.parametrize("flag", ["reviewed_by_owner: false\n", ""], ids=["false", "missing"])
