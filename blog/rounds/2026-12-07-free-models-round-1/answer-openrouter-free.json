@@ -1,0 +1,222 @@
+{
+  "round": "2026-12-05",
+  "stage": "answer",
+  "candidate": "openrouter/openrouter/free",
+  "commit": "c4f8fb2",
+  "eval_set": "zorzo@5a2f4c0b2df2",
+  "corpus_version": 2,
+  "model_config_version": "b1e54ca1be2b25a70fc5fc9392e4976fb2af7aa810868d2264ff2cad2ada5fe0",
+  "probe": {
+    "passed": true,
+    "calls": [
+      {
+        "call": "answer",
+        "lang": "en",
+        "answered": true,
+        "valid": true,
+        "tokens_out": 378,
+        "seconds": 7.905
+      },
+      {
+        "call": "answer",
+        "lang": "pt",
+        "answered": true,
+        "valid": true,
+        "tokens_out": 378,
+        "seconds": 2.357
+      },
+      {
+        "call": "answer_contract",
+        "lang": "en",
+        "answered": true,
+        "valid": true,
+        "tokens_out": 537,
+        "seconds": 4.779
+      },
+      {
+        "call": "answer_contract",
+        "lang": "pt",
+        "answered": true,
+        "valid": true,
+        "tokens_out": 357,
+        "seconds": 14.616
+      },
+      {
+        "call": "answer",
+        "lang": "en",
+        "answered": true,
+        "valid": true,
+        "tokens_out": 412,
+        "seconds": 8.916
+      },
+      {
+        "call": "answer",
+        "lang": "en",
+        "answered": true,
+        "valid": true,
+        "tokens_out": 229,
+        "seconds": 8.094
+      },
+      {
+        "call": "answer",
+        "lang": "pt",
+        "answered": true,
+        "valid": true,
+        "tokens_out": 427,
+        "seconds": 3.913
+      },
+      {
+        "call": "answer_contract",
+        "lang": "en",
+        "answered": true,
+        "valid": true,
+        "tokens_out": 511,
+        "seconds": 4.883
+      },
+      {
+        "call": "answer_contract",
+        "lang": "pt",
+        "answered": false,
+        "valid": false,
+        "tokens_out": 1000,
+        "seconds": 12.982
+      },
+      {
+        "call": "answer_contract",
+        "lang": "pt",
+        "answered": true,
+        "valid": true,
+        "tokens_out": 728,
+        "seconds": 6.77
+      },
+      {
+        "call": "answer",
+        "lang": "en",
+        "answered": true,
+        "valid": true,
+        "tokens_out": 289,
+        "seconds": 8.914
+      },
+      {
+        "call": "answer",
+        "lang": "en",
+        "answered": true,
+        "valid": true,
+        "tokens_out": 653,
+        "seconds": 6.389
+      },
+      {
+        "call": "answer_contract",
+        "lang": "en",
+        "answered": true,
+        "valid": true,
+        "tokens_out": 496,
+        "seconds": 13.432
+      },
+      {
+        "call": "answer",
+        "lang": "pt",
+        "answered": false,
+        "valid": false,
+        "tokens_out": 1000,
+        "seconds": 10.096
+      }
+    ]
+  },
+  "metrics": [
+    {
+      "name": "faithfulness",
+      "lang": "en",
+      "value": 1.0,
+      "target": 0.9,
+      "passed": true,
+      "n": 10
+    },
+    {
+      "name": "citation_validity",
+      "lang": "en",
+      "value": 1.0,
+      "target": 1.0,
+      "passed": true,
+      "n": 10
+    },
+    {
+      "name": "language_match",
+      "lang": "en",
+      "value": 1.0,
+      "target": 1.0,
+      "passed": true,
+      "n": 10
+    },
+    {
+      "name": "golden_answer_rate",
+      "lang": "en",
+      "value": 0.1,
+      "target": null,
+      "passed": null,
+      "n": 20
+    },
+    {
+      "name": "first_token_p95_ms",
+      "lang": "en",
+      "value": 16313.174509006785,
+      "target": null,
+      "passed": null,
+      "n": 17
+    },
+    {
+      "name": "faithfulness",
+      "lang": "pt",
+      "value": 1.0,
+      "target": 0.9,
+      "passed": true,
+      "n": 6
+    },
+    {
+      "name": "citation_validity",
+      "lang": "pt",
+      "value": 1.0,
+      "target": 1.0,
+      "passed": true,
+      "n": 10
+    },
+    {
+      "name": "language_match",
+      "lang": "pt",
+      "value": 1.0,
+      "target": 1.0,
+      "passed": true,
+      "n": 10
+    },
+    {
+      "name": "golden_answer_rate",
+      "lang": "pt",
+      "value": 0.2,
+      "target": null,
+      "passed": null,
+      "n": 20
+    },
+    {
+      "name": "first_token_p95_ms",
+      "lang": "pt",
+      "value": 18535.75637799804,
+      "target": null,
+      "passed": null,
+      "n": 15
+    }
+  ],
+  "calls": {
+    "requests": 55,
+    "successes": 33,
+    "p50_ms": 5566,
+    "p95_ms": 13116,
+    "failures": {
+      "rate_limited": 0,
+      "timeout": 0,
+      "empty": 21,
+      "schema_miss": 1,
+      "other": 0
+    }
+  },
+  "failed_to_measure": 39
+}

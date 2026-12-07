@@ -1,0 +1,158 @@
+{
+  "round": "2026-12-05",
+  "stage": "answer",
+  "candidate": "google/gemini-3.1-flash-lite",
+  "commit": "c4f8fb2",
+  "eval_set": "zorzo@5a2f4c0b2df2",
+  "corpus_version": 2,
+  "model_config_version": "f9defeeefd3fa924a05427812e9d55bf3cd0e1f13118f5326d0c8b55543da865",
+  "probe": {
+    "passed": true,
+    "calls": [
+      {
+        "call": "answer",
+        "lang": "en",
+        "answered": true,
+        "valid": true,
+        "tokens_out": 125,
+        "seconds": 3.386
+      },
+      {
+        "call": "answer",
+        "lang": "pt",
+        "answered": true,
+        "valid": true,
+        "tokens_out": 179,
+        "seconds": 4.717
+      },
+      {
+        "call": "answer",
+        "lang": "en",
+        "answered": true,
+        "valid": true,
+        "tokens_out": 62,
+        "seconds": 4.0
+      },
+      {
+        "call": "answer",
+        "lang": "en",
+        "answered": true,
+        "valid": true,
+        "tokens_out": 141,
+        "seconds": 3.297
+      },
+      {
+        "call": "answer_contract",
+        "lang": "en",
+        "answered": true,
+        "valid": true,
+        "tokens_out": 116,
+        "seconds": 2.734
+      },
+      {
+        "call": "answer_contract",
+        "lang": "pt",
+        "answered": true,
+        "valid": true,
+        "tokens_out": 131,
+        "seconds": 2.118
+      }
+    ]
+  },
+  "metrics": [
+    {
+      "name": "faithfulness",
+      "lang": "en",
+      "value": 0.9642857142857143,
+      "target": 0.9,
+      "passed": true,
+      "n": 14
+    },
+    {
+      "name": "citation_validity",
+      "lang": "en",
+      "value": 1.0,
+      "target": 1.0,
+      "passed": true,
+      "n": 32
+    },
+    {
+      "name": "language_match",
+      "lang": "en",
+      "value": 1.0,
+      "target": 1.0,
+      "passed": true,
+      "n": 32
+    },
+    {
+      "name": "golden_answer_rate",
+      "lang": "en",
+      "value": 0.95,
+      "target": null,
+      "passed": null,
+      "n": 20
+    },
+    {
+      "name": "first_token_p95_ms",
+      "lang": "en",
+      "value": 10888.552008997067,
+      "target": null,
+      "passed": null,
+      "n": 32
+    },
+    {
+      "name": "faithfulness",
+      "lang": "pt",
+      "value": 1.0,
+      "target": 0.9,
+      "passed": true,
+      "n": 2
+    },
+    {
+      "name": "citation_validity",
+      "lang": "pt",
+      "value": 1.0,
+      "target": 1.0,
+      "passed": true,
+      "n": 28
+    },
+    {
+      "name": "language_match",
+      "lang": "pt",
+      "value": 1.0,
+      "target": 1.0,
+      "passed": true,
+      "n": 28
+    },
+    {
+      "name": "golden_answer_rate",
+      "lang": "pt",
+      "value": 0.85,
+      "target": null,
+      "passed": null,
+      "n": 20
+    },
+    {
+      "name": "first_token_p95_ms",
+      "lang": "pt",
+      "value": 10636.51755900355,
+      "target": null,
+      "passed": null,
+      "n": 31
+    }
+  ],
+  "calls": {
+    "requests": 84,
+    "successes": 81,
+    "p50_ms": 3072,
+    "p95_ms": 6560,
+    "failures": {
+      "rate_limited": 0,
+      "timeout": 1,
+      "empty": 0,
+      "schema_miss": 2,
+      "other": 0
+    }
+  },
+  "failed_to_measure": 47
+}

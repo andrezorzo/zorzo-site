@@ -1,0 +1,94 @@
+{
+  "round": "2026-12-06",
+  "stage": "judge",
+  "candidate": "groq/qwen/qwen3.8-27b",
+  "commit": "c4f8fb2",
+  "eval_set": "zorzo@5a2f4c0b2df2",
+  "corpus_version": 2,
+  "model_config_version": "695fe527b8decc3820087fd040d1b621250295b0224f8a8424f52b89ad3ca481",
+  "probe": {
+    "passed": true,
+    "calls": [
+      {
+        "call": "verify",
+        "lang": "en",
+        "answered": true,
+        "valid": true,
+        "tokens_out": 64,
+        "seconds": 0.919
+      },
+      {
+        "call": "verify",
+        "lang": "pt",
+        "answered": true,
+        "valid": true,
+        "tokens_out": 64,
+        "seconds": 1.115
+      },
+      {
+        "call": "verify",
+        "lang": "pt",
+        "answered": true,
+        "valid": true,
+        "tokens_out": 83,
+        "seconds": 1.531
+      },
+      {
+        "call": "verify",
+        "lang": "pt",
+        "answered": true,
+        "valid": true,
+        "tokens_out": 88,
+        "seconds": 0.612
+      }
+    ]
+  },
+  "metrics": [
+    {
+      "name": "faithfulness",
+      "lang": "en",
+      "value": 1.0,
+      "target": 0.9,
+      "passed": true,
+      "n": 15
+    },
+    {
+      "name": "golden_answer_rate",
+      "lang": "en",
+      "value": 0.75,
+      "target": null,
+      "passed": null,
+      "n": 20
+    },
+    {
+      "name": "faithfulness",
+      "lang": "pt",
+      "value": 1.0,
+      "target": 0.9,
+      "passed": true,
+      "n": 2
+    },
+    {
+      "name": "golden_answer_rate",
+      "lang": "pt",
+      "value": 0.15,
+      "target": null,
+      "passed": null,
+      "n": 20
+    }
+  ],
+  "calls": {
+    "requests": 20,
+    "successes": 19,
+    "p50_ms": 982,
+    "p95_ms": 1653,
+    "failures": {
+      "rate_limited": 1,
+      "timeout": 0,
+      "empty": 0,
+      "schema_miss": 0,
+      "other": 0
+    }
+  },
+  "failed_to_measure": 9
+}

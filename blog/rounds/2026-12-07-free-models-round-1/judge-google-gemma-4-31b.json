@@ -1,0 +1,117 @@
+{
+  "round": "2026-12-06",
+  "stage": "judge",
+  "candidate": "google/gemma-4-31b-it",
+  "commit": "c4f8fb2",
+  "eval_set": "zorzo@5a2f4c0b2df2",
+  "corpus_version": 2,
+  "model_config_version": "f95f362b10ca36904a879f5cb792722f81d019495f538d54de31971052eb53b7",
+  "probe": {
+    "passed": false,
+    "calls": [
+      {
+        "call": "verify",
+        "lang": "en",
+        "answered": false,
+        "valid": false,
+        "tokens_out": 0,
+        "seconds": 0.622
+      },
+      {
+        "call": "verify",
+        "lang": "pt",
+        "answered": false,
+        "valid": false,
+        "tokens_out": 0,
+        "seconds": 0.814
+      },
+      {
+        "call": "verify",
+        "lang": "en",
+        "answered": false,
+        "valid": false,
+        "tokens_out": 0,
+        "seconds": 5.161
+      },
+      {
+        "call": "verify",
+        "lang": "en",
+        "answered": false,
+        "valid": false,
+        "tokens_out": 0,
+        "seconds": 0.915
+      },
+      {
+        "call": "verify",
+        "lang": "pt",
+        "answered": false,
+        "valid": false,
+        "tokens_out": 0,
+        "seconds": 0.611
+      },
+      {
+        "call": "verify",
+        "lang": "en",
+        "answered": false,
+        "valid": false,
+        "tokens_out": 0,
+        "seconds": 0.622
+      },
+      {
+        "call": "verify",
+        "lang": "en",
+        "answered": false,
+        "valid": false,
+        "tokens_out": 0,
+        "seconds": 5.324
+      },
+      {
+        "call": "verify",
+        "lang": "en",
+        "answered": false,
+        "valid": false,
+        "tokens_out": 0,
+        "seconds": 5.168
+      },
+      {
+        "call": "verify",
+        "lang": "pt",
+        "answered": false,
+        "valid": false,
+        "tokens_out": 0,
+        "seconds": 0.923
+      },
+      {
+        "call": "verify",
+        "lang": "pt",
+        "answered": false,
+        "valid": false,
+        "tokens_out": 0,
+        "seconds": 5.218
+      },
+      {
+        "call": "verify",
+        "lang": "pt",
+        "answered": false,
+        "valid": false,
+        "tokens_out": 0,
+        "seconds": 5.214
+      }
+    ]
+  },
+  "metrics": [],
+  "calls": {
+    "requests": 11,
+    "successes": 0,
+    "p50_ms": 923,
+    "p95_ms": 5324,
+    "failures": {
+      "rate_limited": 0,
+      "timeout": 5,
+      "empty": 0,
+      "schema_miss": 0,
+      "other": 6
+    }
+  },
+  "failed_to_measure": 0
+}

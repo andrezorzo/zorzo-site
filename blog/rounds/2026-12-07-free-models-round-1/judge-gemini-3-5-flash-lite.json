@@ -1,0 +1,93 @@
+{
+  "round": "2026-12-06",
+  "stage": "judge",
+  "candidate": "google/gemini-3.5-flash-lite",
+  "commit": "c4f8fb2",
+  "eval_set": "zorzo@5a2f4c0b2df2",
+  "corpus_version": 2,
+  "model_config_version": "956731a8b9292729fb2cbd1046b7e9302706a21eb9b7759d5b448b7d099d2a15",
+  "probe": {
+    "passed": false,
+    "calls": [
+      {
+        "call": "verify",
+        "lang": "pt",
+        "answered": false,
+        "valid": false,
+        "tokens_out": 0,
+        "seconds": 0.502
+      },
+      {
+        "call": "verify",
+        "lang": "pt",
+        "answered": false,
+        "valid": false,
+        "tokens_out": 0,
+        "seconds": 0.504
+      },
+      {
+        "call": "verify",
+        "lang": "en",
+        "answered": false,
+        "valid": false,
+        "tokens_out": 0,
+        "seconds": 0.475
+      },
+      {
+        "call": "verify",
+        "lang": "en",
+        "answered": false,
+        "valid": false,
+        "tokens_out": 0,
+        "seconds": 0.511
+      },
+      {
+        "call": "verify",
+        "lang": "en",
+        "answered": false,
+        "valid": false,
+        "tokens_out": 0,
+        "seconds": 0.504
+      },
+      {
+        "call": "verify",
+        "lang": "pt",
+        "answered": false,
+        "valid": false,
+        "tokens_out": 0,
+        "seconds": 0.51
+      },
+      {
+        "call": "verify",
+        "lang": "pt",
+        "answered": false,
+        "valid": false,
+        "tokens_out": 0,
+        "seconds": 0.604
+      },
+      {
+        "call": "verify",
+        "lang": "pt",
+        "answered": false,
+        "valid": false,
+        "tokens_out": 0,
+        "seconds": 0.599
+      }
+    ]
+  },
+  "metrics": [],
+  "calls": {
+    "requests": 8,
+    "successes": 0,
+    "p50_ms": 504,
+    "p95_ms": 604,
+    "failures": {
+      "rate_limited": 8,
+      "timeout": 0,
+      "empty": 0,
+      "schema_miss": 0,
+      "other": 0
+    }
+  },
+  "failed_to_measure": 0
+}

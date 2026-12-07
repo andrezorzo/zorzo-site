@@ -1,0 +1,150 @@
+{
+  "round": "2026-12-05",
+  "stage": "answer",
+  "candidate": "groq/openai/gpt-oss-20b",
+  "commit": "c4f8fb2",
+  "eval_set": "zorzo@5a2f4c0b2df2",
+  "corpus_version": 2,
+  "model_config_version": "9e93d84eb21e121a930cd37384cf4c2bbee7be64b1ee5da7a988135c9b0188ad",
+  "probe": {
+    "passed": true,
+    "calls": [
+      {
+        "call": "answer",
+        "lang": "pt",
+        "answered": true,
+        "valid": true,
+        "tokens_out": 99,
+        "seconds": 0.99
+      },
+      {
+        "call": "answer",
+        "lang": "en",
+        "answered": true,
+        "valid": true,
+        "tokens_out": 77,
+        "seconds": 0.829
+      },
+      {
+        "call": "answer_contract",
+        "lang": "en",
+        "answered": true,
+        "valid": true,
+        "tokens_out": 107,
+        "seconds": 0.486
+      },
+      {
+        "call": "answer",
+        "lang": "en",
+        "answered": true,
+        "valid": true,
+        "tokens_out": 175,
+        "seconds": 0.654
+      },
+      {
+        "call": "answer_contract",
+        "lang": "pt",
+        "answered": true,
+        "valid": true,
+        "tokens_out": 101,
+        "seconds": 0.729
+      }
+    ]
+  },
+  "metrics": [
+    {
+      "name": "faithfulness",
+      "lang": "en",
+      "value": 1.0,
+      "target": 0.9,
+      "passed": true,
+      "n": 9
+    },
+    {
+      "name": "citation_validity",
+      "lang": "en",
+      "value": 1.0,
+      "target": 1.0,
+      "passed": true,
+      "n": 22
+    },
+    {
+      "name": "language_match",
+      "lang": "en",
+      "value": 1.0,
+      "target": 1.0,
+      "passed": true,
+      "n": 22
+    },
+    {
+      "name": "golden_answer_rate",
+      "lang": "en",
+      "value": 0.8,
+      "target": null,
+      "passed": null,
+      "n": 20
+    },
+    {
+      "name": "first_token_p95_ms",
+      "lang": "en",
+      "value": 7046.861226001056,
+      "target": null,
+      "passed": null,
+      "n": 22
+    },
+    {
+      "name": "faithfulness",
+      "lang": "pt",
+      "value": 1.0,
+      "target": 0.9,
+      "passed": true,
+      "n": 6
+    },
+    {
+      "name": "citation_validity",
+      "lang": "pt",
+      "value": 1.0,
+      "target": 1.0,
+      "passed": true,
+      "n": 23
+    },
+    {
+      "name": "language_match",
+      "lang": "pt",
+      "value": 1.0,
+      "target": 1.0,
+      "passed": true,
+      "n": 23
+    },
+    {
+      "name": "golden_answer_rate",
+      "lang": "pt",
+      "value": 0.65,
+      "target": null,
+      "passed": null,
+      "n": 20
+    },
+    {
+      "name": "first_token_p95_ms",
+      "lang": "pt",
+      "value": 7545.277056997293,
+      "target": null,
+      "passed": null,
+      "n": 23
+    }
+  ],
+  "calls": {
+    "requests": 53,
+    "successes": 53,
+    "p50_ms": 723,
+    "p95_ms": 1308,
+    "failures": {
+      "rate_limited": 0,
+      "timeout": 0,
+      "empty": 0,
+      "schema_miss": 0,
+      "other": 0
+    }
+  },
+  "failed_to_measure": 47
+}

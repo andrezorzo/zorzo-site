@@ -1,0 +1,117 @@
+{
+  "round": "2026-12-06",
+  "stage": "judge",
+  "candidate": "openrouter/baidu/ernie-5.5-flash-preview:free",
+  "commit": "c4f8fb2",
+  "eval_set": "zorzo@5a2f4c0b2df2",
+  "corpus_version": 2,
+  "model_config_version": "2af6fc48aba3d7c48d3de135b7b5df31940125941c12e0ec5bc54574f9a35a47",
+  "probe": {
+    "passed": false,
+    "calls": [
+      {
+        "call": "verify",
+        "lang": "en",
+        "answered": false,
+        "valid": false,
+        "tokens_out": 300,
+        "seconds": 1.852
+      },
+      {
+        "call": "verify",
+        "lang": "en",
+        "answered": false,
+        "valid": false,
+        "tokens_out": 300,
+        "seconds": 2.556
+      },
+      {
+        "call": "verify",
+        "lang": "pt",
+        "answered": false,
+        "valid": false,
+        "tokens_out": 300,
+        "seconds": 2.225
+      },
+      {
+        "call": "verify",
+        "lang": "pt",
+        "answered": false,
+        "valid": false,
+        "tokens_out": 300,
+        "seconds": 1.785
+      },
+      {
+        "call": "verify",
+        "lang": "en",
+        "answered": true,
+        "valid": true,
+        "tokens_out": 293,
+        "seconds": 2.034
+      },
+      {
+        "call": "verify",
+        "lang": "en",
+        "answered": true,
+        "valid": true,
+        "tokens_out": 136,
+        "seconds": 2.039
+      },
+      {
+        "call": "verify",
+        "lang": "en",
+        "answered": true,
+        "valid": true,
+        "tokens_out": 163,
+        "seconds": 1.606
+      },
+      {
+        "call": "verify",
+        "lang": "pt",
+        "answered": false,
+        "valid": false,
+        "tokens_out": 300,
+        "seconds": 2.038
+      },
+      {
+        "call": "verify",
+        "lang": "pt",
+        "answered": false,
+        "valid": false,
+        "tokens_out": 300,
+        "seconds": 2.048
+      },
+      {
+        "call": "verify",
+        "lang": "pt",
+        "answered": true,
+        "valid": false,
+        "tokens_out": 300,
+        "seconds": 1.976
+      },
+      {
+        "call": "verify",
+        "lang": "pt",
+        "answered": true,
+        "valid": true,
+        "tokens_out": 300,
+        "seconds": 2.025
+      }
+    ]
+  },
+  "metrics": [],
+  "calls": {
+    "requests": 11,
+    "successes": 4,
+    "p50_ms": 2034,
+    "p95_ms": 2556,
+    "failures": {
+      "rate_limited": 0,
+      "timeout": 0,
+      "empty": 6,
+      "schema_miss": 1,
+      "other": 0
+    }
+  },
+  "failed_to_measure": 0
+}

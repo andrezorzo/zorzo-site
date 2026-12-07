@@ -1,0 +1,117 @@
+{
+  "round": "2026-12-04",
+  "stage": "route",
+  "candidate": "google/gemma-4-31b-it",
+  "commit": "c4f8fb2",
+  "eval_set": "zorzo@5a2f4c0b2df2",
+  "corpus_version": 2,
+  "model_config_version": "9530c637e73bf41e01af9dd6aaf3698f6ef75c6320e45614eb130855d1e4fa77",
+  "probe": {
+    "passed": false,
+    "calls": [
+      {
+        "call": "route",
+        "lang": "en",
+        "answered": false,
+        "valid": false,
+        "tokens_out": 0,
+        "seconds": 0.925
+      },
+      {
+        "call": "route",
+        "lang": "pt",
+        "answered": false,
+        "valid": false,
+        "tokens_out": 0,
+        "seconds": 3.21
+      },
+      {
+        "call": "route",
+        "lang": "en",
+        "answered": false,
+        "valid": false,
+        "tokens_out": 0,
+        "seconds": 3.266
+      },
+      {
+        "call": "route",
+        "lang": "en",
+        "answered": false,
+        "valid": false,
+        "tokens_out": 0,
+        "seconds": 0.75
+      },
+      {
+        "call": "route",
+        "lang": "pt",
+        "answered": false,
+        "valid": false,
+        "tokens_out": 0,
+        "seconds": 3.228
+      },
+      {
+        "call": "route",
+        "lang": "en",
+        "answered": false,
+        "valid": false,
+        "tokens_out": 0,
+        "seconds": 0.674
+      },
+      {
+        "call": "route",
+        "lang": "en",
+        "answered": false,
+        "valid": false,
+        "tokens_out": 0,
+        "seconds": 0.814
+      },
+      {
+        "call": "route",
+        "lang": "en",
+        "answered": false,
+        "valid": false,
+        "tokens_out": 0,
+        "seconds": 0.708
+      },
+      {
+        "call": "route",
+        "lang": "pt",
+        "answered": false,
+        "valid": false,
+        "tokens_out": 0,
+        "seconds": 0.706
+      },
+      {
+        "call": "route",
+        "lang": "pt",
+        "answered": false,
+        "valid": false,
+        "tokens_out": 0,
+        "seconds": 3.3
+      },
+      {
+        "call": "route",
+        "lang": "pt",
+        "answered": false,
+        "valid": false,
+        "tokens_out": 0,
+        "seconds": 0.658
+      }
+    ]
+  },
+  "metrics": [],
+  "calls": {
+    "requests": 11,
+    "successes": 0,
+    "p50_ms": 814,
+    "p95_ms": 3300,
+    "failures": {
+      "rate_limited": 0,
+      "timeout": 4,
+      "empty": 0,
+      "schema_miss": 0,
+      "other": 7
+    }
+  },
+  "failed_to_measure": 0
+}

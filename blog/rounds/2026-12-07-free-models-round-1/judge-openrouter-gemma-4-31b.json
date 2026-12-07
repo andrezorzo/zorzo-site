@@ -1,0 +1,93 @@
+{
+  "round": "2026-12-06",
+  "stage": "judge",
+  "candidate": "openrouter/google/gemma-4-31b-it:free",
+  "commit": "c4f8fb2",
+  "eval_set": "zorzo@5a2f4c0b2df2",
+  "corpus_version": 2,
+  "model_config_version": "cd830ff3a7d792dc4e1f4fe9508db57c24c8d29162c4c006b75323d6648dece3",
+  "probe": {
+    "passed": false,
+    "calls": [
+      {
+        "call": "verify",
+        "lang": "en",
+        "answered": false,
+        "valid": false,
+        "tokens_out": 0,
+        "seconds": 0.476
+      },
+      {
+        "call": "verify",
+        "lang": "en",
+        "answered": false,
+        "valid": false,
+        "tokens_out": 0,
+        "seconds": 0.415
+      },
+      {
+        "call": "verify",
+        "lang": "en",
+        "answered": false,
+        "valid": false,
+        "tokens_out": 0,
+        "seconds": 0.414
+      },
+      {
+        "call": "verify",
+        "lang": "en",
+        "answered": false,
+        "valid": false,
+        "tokens_out": 0,
+        "seconds": 0.602
+      },
+      {
+        "call": "verify",
+        "lang": "en",
+        "answered": false,
+        "valid": false,
+        "tokens_out": 0,
+        "seconds": 0.519
+      },
+      {
+        "call": "verify",
+        "lang": "pt",
+        "answered": false,
+        "valid": false,
+        "tokens_out": 0,
+        "seconds": 1.025
+      },
+      {
+        "call": "verify",
+        "lang": "pt",
+        "answered": false,
+        "valid": false,
+        "tokens_out": 0,
+        "seconds": 0.518
+      },
+      {
+        "call": "verify",
+        "lang": "pt",
+        "answered": false,
+        "valid": false,
+        "tokens_out": 0,
+        "seconds": 0.524
+      }
+    ]
+  },
+  "metrics": [],
+  "calls": {
+    "requests": 8,
+    "successes": 0,
+    "p50_ms": 518,
+    "p95_ms": 1025,
+    "failures": {
+      "rate_limited": 8,
+      "timeout": 0,
+      "empty": 0,
+      "schema_miss": 0,
+      "other": 0
+    }
+  },
+  "failed_to_measure": 0
+}

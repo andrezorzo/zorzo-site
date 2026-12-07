@@ -1,0 +1,165 @@
+{
+  "round": "2026-12-04",
+  "stage": "route",
+  "candidate": "openrouter/baidu/ernie-5.5-flash-preview:free",
+  "commit": "c4f8fb2",
+  "eval_set": "zorzo@5a2f4c0b2df2",
+  "corpus_version": 2,
+  "model_config_version": "c4f25be63a99ee1dd9985776b3a4dd6bb9bd8be668760de8c90c052dd998ba8b",
+  "probe": {
+    "passed": false,
+    "calls": [
+      {
+        "call": "route",
+        "lang": "en",
+        "answered": true,
+        "valid": true,
+        "tokens_out": 132,
+        "seconds": 2.849
+      },
+      {
+        "call": "assess",
+        "lang": "en",
+        "answered": true,
+        "valid": true,
+        "tokens_out": 124,
+        "seconds": 2.473
+      },
+      {
+        "call": "route",
+        "lang": "pt",
+        "answered": false,
+        "valid": false,
+        "tokens_out": 0,
+        "seconds": 3.205
+      },
+      {
+        "call": "route",
+        "lang": "en",
+        "answered": true,
+        "valid": true,
+        "tokens_out": 97,
+        "seconds": 1.844
+      },
+      {
+        "call": "assess",
+        "lang": "en",
+        "answered": true,
+        "valid": true,
+        "tokens_out": 95,
+        "seconds": 2.879
+      },
+      {
+        "call": "route",
+        "lang": "en",
+        "answered": false,
+        "valid": false,
+        "tokens_out": 0,
+        "seconds": 1.117
+      },
+      {
+        "call": "route",
+        "lang": "en",
+        "answered": true,
+        "valid": true,
+        "tokens_out": 122,
+        "seconds": 1.813
+      },
+      {
+        "call": "reformulate",
+        "lang": "en",
+        "answered": false,
+        "valid": false,
+        "tokens_out": 0,
+        "seconds": 3.019
+      },
+      {
+        "call": "route",
+        "lang": "en",
+        "answered": true,
+        "valid": true,
+        "tokens_out": 122,
+        "seconds": 1.875
+      },
+      {
+        "call": "reformulate",
+        "lang": "en",
+        "answered": true,
+        "valid": true,
+        "tokens_out": 178,
+        "seconds": 2.252
+      },
+      {
+        "call": "route",
+        "lang": "pt",
+        "answered": true,
+        "valid": true,
+        "tokens_out": 134,
+        "seconds": 2.156
+      },
+      {
+        "call": "assess",
+        "lang": "pt",
+        "answered": true,
+        "valid": true,
+        "tokens_out": 120,
+        "seconds": 2.443
+      },
+      {
+        "call": "reformulate",
+        "lang": "pt",
+        "answered": false,
+        "valid": false,
+        "tokens_out": 0,
+        "seconds": 2.268
+      },
+      {
+        "call": "route",
+        "lang": "pt",
+        "answered": true,
+        "valid": true,
+        "tokens_out": 132,
+        "seconds": 2.231
+      },
+      {
+        "call": "reformulate",
+        "lang": "pt",
+        "answered": false,
+        "valid": false,
+        "tokens_out": 200,
+        "seconds": 2.558
+      },
+      {
+        "call": "reformulate",
+        "lang": "pt",
+        "answered": false,
+        "valid": false,
+        "tokens_out": 200,
+        "seconds": 2.068
+      },
+      {
+        "call": "route",
+        "lang": "pt",
+        "answered": false,
+        "valid": false,
+        "tokens_out": 0,
+        "seconds": 0.857
+      }
+    ]
+  },
+  "metrics": [],
+  "calls": {
+    "requests": 17,
+    "successes": 10,
+    "p50_ms": 2252,
+    "p95_ms": 3205,
+    "failures": {
+      "rate_limited": 2,
+      "timeout": 3,
+      "empty": 2,
+      "schema_miss": 0,
+      "other": 0
+    }
+  },
+  "failed_to_measure": 0
+}
