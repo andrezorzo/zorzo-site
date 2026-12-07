@@ -111,6 +111,10 @@ def _text(value) -> bool:
     return isinstance(value, str) and value.strip() != ""
 
 
+def _date(value) -> bool:
+    return isinstance(value, str) and _is_date(value)
+
+
 def _boolean(value) -> bool:
     return isinstance(value, bool)
 
@@ -140,7 +144,7 @@ FAILURES = dict.fromkeys(FAILURE_KINDS, _count)
 CALLS = {"requests": _count, "successes": _count, "p50_ms": _optional(_count), "p95_ms": _optional(_count),
          "failures": FAILURES}
 PROBE = {"passed": _boolean, "calls": [PROBE_CALL]}
-RESULTS = {"round": _text, "stage": _one_of(*STAGES), "candidate": _text, "commit": _text,
+RESULTS = {"round": _date, "stage": _one_of(*STAGES), "candidate": _text, "commit": _text,
            "eval_set": _matches(EVAL_SET), "corpus_version": _count, "model_config_version": _matches(SHA256),
            "probe": PROBE, "metrics": [METRIC], "calls": CALLS, "failed_to_measure": _count}
 
@@ -202,7 +206,7 @@ def read_results(path: Path, round_date: str) -> dict:
     # folder's date is the owner's local date (Brazil, UTC-3), so a run late in his evening is already the next
     # day in UTC: a run date up to one day after the folder's is the same evening, not a later run.
     latest = (datetime.date.fromisoformat(round_date) + datetime.timedelta(days=MAX_RUN_DAYS_AFTER)).isoformat()
-    if not _is_date(data["round"]) or data["round"] > latest:
+    if data["round"] > latest:
         raise RefusedError(f"{name}: round must be a date at most {MAX_RUN_DAYS_AFTER} day after the folder's "
                            f"date ({round_date})")
     if not data["probe"]["passed"] and data["metrics"]:
@@ -237,10 +241,7 @@ def read_post(path: Path, lang: str, round_date: str) -> tuple[str, str]:
 def read_round(folder: Path, link_hosts: tuple[str, ...]) -> dict:
     """A round's dates, titles, rendered prose and results, refused as a whole if any file is."""
     match = ROUND_NAME.fullmatch(folder.name)
-    try:
-        date = match and datetime.date.fromisoformat(match[1]).isoformat()
-    except ValueError:
-        date = None
+    date = match[1] if match and _is_date(match[1]) else None
     if not date:
         raise RefusedError(f"{folder.name}: a round folder is named <YYYY-MM-DD>-<slug>, with a real date")
     posts = {}
@@ -453,8 +454,7 @@ def index_page(rounds: list[dict]) -> str:
 def build_pages(blog: Path, domain: Path) -> dict[str, str]:
     """Every page the rounds give, by file name; any refused input stops the run before a page is written."""
     link_hosts = read_link_hosts(domain)
-    folders = sorted(path for path in (blog / "rounds").glob("*") if path.is_dir()) if (blog / "rounds").is_dir() \
-        else []
+    folders = sorted(path for path in (blog / "rounds").glob("*") if path.is_dir())
     rounds = [read_round(folder, link_hosts) for folder in folders]
     pages = {f"{round_['name']}.html": post_page(round_) for round_ in rounds}
     pages["index.html"] = index_page(rounds)
