@@ -24,6 +24,7 @@ export function startAsk({ scene: brain, stage, ask, published, health, bot }) {
   let scene = brain;   // becomes null if the brain fails: from then on, the path without 3D
   const chunks = published.corpus.chunks;
   const byId = new Map(chunks.map((c, k) => [c.id, k]));
+  const docTitles = new Map(chunks.map((c) => [c.doc_key, c.title]));   // `get_document`'s line names the document
   const tele = $("telemetry"), teleList = tele.querySelector("ol");
   const ans = $("answer"), ansText = $("ansText"), ansSrc = $("ansSources");
   const citeLine = $("citeLine"), citeDot = $("citeDot"), citeSvg = $("cite");
@@ -34,7 +35,26 @@ export function startAsk({ scene: brain, stage, ask, published, health, bot }) {
   const flights = [];
 
   /* ---- steps panel, next to the region the answer comes from */
-  function teleLine(txt, cls) { const li = document.createElement("li"); li.textContent = txt; if (cls) li.className = cls; teleList.append(li); }
+  function teleLine(txt, cls) { const li = document.createElement("li"); li.textContent = txt; if (cls) li.className = cls; teleList.append(li); return li; }
+  /**
+   * A tool call's line: drawn on its `start` as "<label>…", completed in place by its end (same `i`) as
+   * "<label> · <status>", in the language it was drawn in. The label is the catalog's, filled only with registry
+   * values and corpus titles (zorzo-api LLD "Front against the API", `tool`).
+   */
+  function toolLine(ev, open) {
+    const newLine = () => {
+      const text = t();
+      return { li: teleLine(""), text, label: text.toolLabel(ev.name, ev.argument, docTitles.get(ev.argument)) };
+    };
+    if (ev.status === "start") { const line = newLine(); line.li.textContent = `${line.label}…`; open.set(ev.i, line); return; }
+    const line = open.get(ev.i) ?? newLine();   // an end with no `start` still gets its line
+    open.delete(ev.i);
+    endToolLine(line, ev.status, ev.ms, ev.cached);
+  }
+  function endToolLine({ li, label, text }, status, ms, cached) {
+    li.textContent = `${label} · ${text.toolStatus(status, ms, cached)}`;
+    if (status === "refused" || status === "unavailable") li.className = "warn";
+  }
   function placeTele() {
     if (!scene || !teleOn || !teleAnchor.length) return;
     const { W, H, s, portrait } = scene.size();
@@ -139,16 +159,21 @@ export function startAsk({ scene: brain, stage, ask, published, health, bot }) {
     return p;
   }
   /**
-   * A block: the layer and the reason in the interface language, the public defenses page, and "this was a
-   * mistake?" pointing to the contact options (zorzo-api LLD "Front against the API"). Any draft is gone.
+   * A block: the layer and the reason in the interface language, the public defenses page in that language, and
+   * "this was a mistake?" pointing to the contact options (zorzo-api LLD "Front against the API"). Any draft is gone.
+   * A language switch draws it again in the new language (`shownBlock`), like the trace link.
    */
+  let shownBlock = null;
   function showBlocked(block, contact) {
+    shownBlock?.nodes.forEach((node) => node.remove());
     ansText.textContent = t().blockedBy(block.layer, block.category);
     ansText.className = "ans-text warn";
     const note = noteLine("", ""), defenses = document.createElement("a");
-    defenses.href = "/dash/defenses"; defenses.textContent = t().defensesLink;
+    defenses.href = `/dash/defenses?lang=${currentLang()}`; defenses.textContent = t().defensesLink;
     note.append(defenses, " · ", t().blockMistake);
-    ansText.after(note, contactLinks(contact));
+    const nodes = [note, contactLinks(contact)];
+    ansText.after(...nodes);
+    shownBlock = { block, contact, nodes };
   }
   /** A question that got no answer: the reason, and the public trace when the API sent one. */
   function showFailure({ kind, traceId, retryAfter }) {
@@ -205,11 +230,28 @@ export function startAsk({ scene: brain, stage, ask, published, health, bot }) {
     b.addEventListener("mouseenter", () => hoverChunk(b, k));
     b.addEventListener("mouseleave", () => hoverChunk(null, -1));
     b.addEventListener("click", () => { li.classList.toggle("is-open"); scene?.impulse(k, 2, true); });
-    if (/^https?:\/\//i.test(ch.source_url || "")) {   // only web links: never a javascript: URL from the data
-      const link = document.createElement("a"); link.className = "src-link"; link.href = ch.source_url; link.textContent = ch.source_url;
-      link.target = "_blank"; link.rel = "noopener"; li.append(link);
-    }
+    appendLink(li, ch.source_url);
     scene?.fire(k);
+    return li;
+  }
+  /** A source's link under its item, in a new tab; only web links: never a javascript: URL from the data. */
+  function appendLink(li, url) {
+    if (!/^https?:\/\//i.test(url || "")) return;
+    const link = document.createElement("a"); link.className = "src-link"; link.href = url; link.textContent = url;
+    link.target = "_blank"; link.rel = "noopener"; li.append(link);
+  }
+  /**
+   * A tool source in the panel's list: its number, the tool's fixed label and, for a web link, the link. The
+   * stream carries no passage text, so there is nothing to open and no brain point.
+   */
+  function toolSourceItem(source, n) {
+    const li = document.createElement("li"), b = document.createElement("button");
+    li.dataset.id = source.id; b.type = "button"; b.className = "src src--tool";
+    const row = document.createElement("span"); row.className = "src-top";
+    const a = document.createElement("span"); a.textContent = `[${n}] ${t().toolSource(source.tool)}`;
+    row.append(a); b.append(row); li.append(b);
+    appendLink(li, source.url);
+    ansSrc.append(li);
     return li;
   }
   function sourcesHeading(text) {
@@ -263,12 +305,15 @@ export function startAsk({ scene: brain, stage, ask, published, health, bot }) {
   /**
    * The checked claims: each with numbered citations (numbered in order of first use), an unsupported one
    * struck through as removed, the gap sentence as a plain note; the cited sources listed below, a citation
-   * opening its passage.
+   * opening its passage. Chunks and tool sources share the numbers; within a claim its chunks come first,
+   * then its tool sources (keys: a chunk id is a number, a passage id a string, so they never collide).
    */
   function showClaims(claims, hits) {
     clearDraft();
-    const order = [];   // chunk ids in citation order; a removed claim shows no citation, so it adds none
-    for (const c of claims) if (c.verdict !== "unsupported") for (const id of c.sources) if (!order.includes(id)) order.push(id);
+    const cited = (c) => [...c.sources, ...(c.tool_sources ?? []).map((s) => s.id)];
+    const toolSources = new Map(claims.flatMap((c) => c.tool_sources ?? []).map((s) => [s.id, s]));
+    const order = [];   // cited keys in citation order; a removed claim shows no citation, so it adds none
+    for (const c of claims) if (c.verdict !== "unsupported") for (const id of cited(c)) if (!order.includes(id)) order.push(id);
     const items = new Map();
     for (const c of claims) {
       const span = document.createElement("span"); span.className = `claim ${c.verdict}`;
@@ -278,7 +323,7 @@ export function startAsk({ scene: brain, stage, ask, published, health, bot }) {
         span.append(s, why);
       } else {
         span.append(c.text);
-        for (const id of c.sources) {
+        for (const id of cited(c)) {
           const n = order.indexOf(id) + 1, b = document.createElement("button");
           b.type = "button"; b.className = "cite"; b.textContent = `[${n}]`; b.setAttribute("aria-label", t().cite(n));
           b.addEventListener("click", () => openSource(items.get(id)));
@@ -290,7 +335,7 @@ export function startAsk({ scene: brain, stage, ask, published, health, bot }) {
     if (!order.length) return;
     sourcesHeading(t().sources(order.length));
     const titles = new Map(hits.map((h) => [h.id, h.title]));
-    order.forEach((id, i) => items.set(id, sourceItem(id, titles.get(id) ?? "", i + 1)));
+    order.forEach((id, i) => items.set(id, typeof id === "string" ? toolSourceItem(toolSources.get(id), i + 1) : sourceItem(id, titles.get(id) ?? "", i + 1)));
   }
   function openSource(li) {
     if (!li) return;
@@ -349,6 +394,7 @@ export function startAsk({ scene: brain, stage, ask, published, health, bot }) {
     let drafting = false, outcome = null, usage = null, guardAction = null, done = null;
     const renewed = questionSent();   // idle past SESSION_TTL: this question starts a new conversation
     const claims = [];
+    const openTools = new Map();   // tool calls started and not ended yet, by `i`
     try {
       let first = true;
       for await (const ev of gated(question, signal)) {
@@ -360,6 +406,8 @@ export function startAsk({ scene: brain, stage, ask, published, health, bot }) {
           if (ev.name === "guard") { if (guardAction !== "block") teleLine(guardAction === "error" ? t().guardError : t().guardOk); }
           else teleLine(t().stage(ev.name, ev.ms));
           if (ev.name === "guard" && named.length) teleLine(`graph · ${named.map((j) => published.entities[j].name).join(", ")}`);
+        } else if (ev.kind === "tool") {
+          toolLine(ev, openTools);
         } else if (ev.kind === "guard") {
           guardAction = ev.action;
         } else if (ev.kind === "blocked") {
@@ -391,6 +439,7 @@ export function startAsk({ scene: brain, stage, ask, published, health, bot }) {
       if (failure.kind === "offline") health.offline();
       console.error(err);
     }
+    for (const line of openTools.values()) endToolLine(line, "cut");   // a `start` with no end: the deadline cut it
     if (failure?.kind === "invalid") {   // nothing to show in the panel: the question itself needs fixing
       hideTele();
       inputError.textContent = t().invalidInput; inputError.hidden = false;
@@ -489,6 +538,7 @@ export function startAsk({ scene: brain, stage, ask, published, health, bot }) {
     $("ansNew").textContent = t().newConversation;
     $("teleTitle").textContent = t().tele;
     ans.querySelectorAll(".ans-trace a").forEach(setTraceLink);
+    if (shownBlock?.nodes[0].isConnected) showBlocked(shownBlock.block, shownBlock.contact);
     rotatePlaceholder();
     fillExamples(exList);
     setHealth(health.state);

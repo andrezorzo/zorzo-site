@@ -1,0 +1,123 @@
+event: stage
+data: {"name":"guard","status":"start","ms":null}
+
+event: guard
+data: {"layer":"L2","label":"Injection classifier","action":"pass"}
+
+event: stage
+data: {"name":"guard","status":"end","ms":11}
+
+event: stage
+data: {"name":"route","status":"start","ms":null}
+
+event: stage
+data: {"name":"route","status":"end","ms":410}
+
+event: model
+data: {"stage":"route","model":"nvidia/nemotron-3.5-super-vl:free","provider":"openrouter","fallback_reason":null}
+
+event: stage
+data: {"name":"retrieve","status":"start","ms":null}
+
+event: stage
+data: {"name":"retrieve","status":"end","ms":12}
+
+event: stage
+data: {"name":"rerank","status":"start","ms":null}
+
+event: stage
+data: {"name":"rerank","status":"end","ms":840}
+
+event: retrieval
+data: {"hits":[{"id":6,"title":"How this site works","score":0.0331},{"id":7,"title":"How this site works","score":0.0162}],"corpus_version":1}
+
+event: stage
+data: {"name":"tools","status":"start","ms":null}
+
+event: model
+data: {"stage":"tools","model":"nvidia/nemotron-3.5-super-vl:free","provider":"openrouter","fallback_reason":null}
+
+event: tool
+data: {"i":0,"name":null,"argument":null,"status":"start","ms":null,"cached":null,"chunks":[]}
+
+event: tool
+data: {"i":0,"name":null,"argument":null,"status":"refused","ms":0,"cached":false,"chunks":[]}
+
+event: tool
+data: {"i":1,"name":"get_document","argument":"gone-en","status":"start","ms":null,"cached":null,"chunks":[]}
+
+event: tool
+data: {"i":1,"name":"get_document","argument":"gone-en","status":"unavailable","ms":2000,"cached":false,"chunks":[]}
+
+event: tool
+data: {"i":2,"name":"search_corpus","argument":null,"status":"start","ms":null,"cached":null,"chunks":[]}
+
+event: tool
+data: {"i":2,"name":"search_corpus","argument":null,"status":"empty","ms":50,"cached":false,"chunks":[]}
+
+event: tool
+data: {"i":3,"name":"other_tool","argument":null,"status":"start","ms":null,"cached":null,"chunks":[]}
+
+event: tool
+data: {"i":3,"name":"other_tool","argument":null,"status":"ok","ms":5,"cached":false,"chunks":[]}
+
+event: tool
+data: {"i":4,"name":"get_document","argument":"site-design","status":"start","ms":null,"cached":null,"chunks":[]}
+
+event: stage
+data: {"name":"tools","status":"end","ms":4000}
+
+event: stage
+data: {"name":"assess","status":"start","ms":null}
+
+event: stage
+data: {"name":"assess","status":"end","ms":380}
+
+event: model
+data: {"stage":"assess","model":"nvidia/nemotron-3.5-super-vl:free","provider":"openrouter","fallback_reason":null}
+
+event: stage
+data: {"name":"answer","status":"start","ms":null}
+
+event: token
+data: {"text":"Each "}
+
+event: token
+data: {"text":"question "}
+
+event: token
+data: {"text":"runs "}
+
+event: token
+data: {"text":"a "}
+
+event: token
+data: {"text":"hybrid "}
+
+event: token
+data: {"text":"search. "}
+
+event: model
+data: {"stage":"answer","model":"nvidia/nemotron-3.5-super-vl:free","provider":"openrouter","fallback_reason":null}
+
+event: stage
+data: {"name":"answer","status":"end","ms":3120}
+
+event: stage
+data: {"name":"verify","status":"start","ms":null}
+
+event: stage
+data: {"name":"verify","status":"end","ms":1450}
+
+event: model
+data: {"stage":"verify","model":"nvidia/nemotron-3.5-super-vl:free","provider":"openrouter","fallback_reason":null}
+
+event: claim
+data: {"i":0,"text":"Each question runs a hybrid search.","sources":[],"tool_sources":[{"id":"tool:other_tool::1","tool":"other_tool","argument":null,"url":null},{"id":"tool:other_tool::2","tool":"other_tool","argument":null,"url":"javascript:alert(1)"}],"verdict":"supported"}
+
+event: usage
+data: {"tokens_in":2140,"tokens_out":186,"cost_usd":0.0,"latency_ms":6420}
+
+event: done
+data: {"trace_id":"4c9f2a3b-5d6e-4f7a-8b8c-9d0e1f2a3b4c","outcome":"answered","cached":false,"suggestion":null,"contact":[{"label":"LinkedIn","url":"https://www.linkedin.com/in/andrezorzo"},{"label":"GitHub","url":"https://github.com/andrezorzo"},{"label":"Email","url":"mailto:andre_zorzo@yahoo.com"}]}
+

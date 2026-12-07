@@ -1,6 +1,6 @@
 # LLD — zorzo.dev.br (zorzo-site)
 
-2026-12-01 · André de Castro Zorzo · Status: draft
+2026-12-06 · André de Castro Zorzo · Status: draft
 
 Scope: how the static front is built and how it renders, including the 3D brain. What the system does, the
 API contract and how the front behaves against the API live in zorzo-api: `docs/lld.md`, section "8. Client",
@@ -117,6 +117,18 @@ LLD "Front against the API"; how this code does it:
   citations, and adds no number; the `gap` claim is a plain note on its own line.
 - Under the claims, the cited sources only, in citation order; a citation opens its source's item (the
   whole passage, its title and link from `corpus.json`), closing any other, and fires its brain point.
+- A claim's tool sources (`tool_sources`, zorzo-api F04-T04) share the citation numbers with the chunks, by
+  first use; within a claim its chunks come first, then its tool sources, since the event carries them as two
+  arrays. A tool source's item is "[n] <the tool's fixed label>" ("Projects list") and, when its URL is `http`
+  or `https`, the URL as a link in a new tab (`rel="noopener"`), the rule of a chunk's link; it has no text to
+  open and no brain point. A reused answer draws its tool sources the same way, since nothing is looked up.
+- Each `tool` event is one line of the steps list: drawn on `start` as "<label>…", completed in place by the
+  end with the same `i` as "<label> · <status>" (the time, "reused" for a cached result, "nothing found",
+  "unavailable", "refused"), and marked "cut" when the stream ends with it still open. The label is a fixed
+  catalog text per tool from `i18n.js`, filled only with the document's title from `corpus.json`
+  (`get_document`), a kind name from the catalog (`search_corpus`) or nothing; an unknown tool shows its
+  registry name and an unknown document or kind shows as sent, never model text. Refused and unavailable lines
+  take the `warn` class. Tool lines, like every other steps-list line, keep the language they were drawn in.
 - A reused answer (`done.cached`) is the same claims with a "reused answer" note under the text, and the steps
   list adds "reused a verified answer to the same question" (the `cache` stage prints like any stage). Its
   stream has no `retrieval`, so a citation's passage and title come from `corpus.json` by chunk id; a chunk
@@ -126,7 +138,8 @@ LLD "Front against the API"; how this code does it:
   note. `done.notice: no_context` replaces the abstention with its message and the example questions;
   `done.notice: other_language` adds its line as a note right above the answer text.
 - A block shows its layer and reason in warn style, then one note, "See the defenses page · A mistake? Get in
-  touch:", with the contact options of `done` right under it.
+  touch:", with the contact options of `done` right under it; the defenses link is `/dash/defenses?lang=<en|pt>`
+  in the interface language, and a language switch rewrites it, like the trace link (zorzo-api F04-T08).
 - A drafted answer whose `done` says `answered` with no claim is drawn as a failure: the "something went
   wrong" message in warn style, the trace link from `done.trace_id`, and no contact options.
 - Every reply whose `done` names a trace ends with the link to it, `/dash/t/<id>?lang=<en|pt>` in the interface
@@ -213,8 +226,9 @@ Situation: existing.
   new token after each reset (`fixtures.ts`), and the question with a stream from
   `tests/fixtures/streams/`. Those are recorded from the real API in search-only mode over the same database
   (`tools/record_streams.py`), byte for byte, so the hit ids match the fixture corpus; `error.sse` is
-  written by hand, since the API sends `error` only on a bug, and so are `answer.sse`, `abstained.sse` and
-  `declined.sse`, which need models, with ids from the same fixture corpus. Every event of every stream validates against
+  written by hand, since the API sends `error` only on a bug, and so are `answer.sse`, `abstained.sse`,
+  `declined.sse`, `contact.sse` (with its `contact_options` tool events), `tools.sse` and `tool-failures.sse`,
+  which need models, with ids from the same fixture corpus. Every event of every stream validates against
   the copy of zorzo-api's `contracts/sse-v1.schema.json` next to them (`streams.spec.ts`, with Ajv).
 
 ## 6. Corpus sections
