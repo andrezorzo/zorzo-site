@@ -165,6 +165,7 @@ html { scroll-behavior: smooth; }
 .ans-sources li + li { margin-top: 6px; }
 .src { display: block; width: 100%; text-align: left; cursor: pointer; padding: 7px 9px; border: 1px solid transparent; background: rgba(216, 254, 254, .03); font: inherit; color: inherit; }
 .src:hover { border-color: rgba(245, 213, 138, .45); background: rgba(245, 213, 138, .06); }
+.src--tool { cursor: default; }   /* a tool source has no text to open */
 .src-top { display: flex; justify-content: space-between; gap: 10px; font-size: calc(11 * var(--px)); color: var(--amber); }
 .src-top > :first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rel { flex: none; padding-left: 34px; background: linear-gradient(90deg, var(--amber) calc(var(--rel) * 28px), rgba(245,213,138,.2) 0) left center / 28px 2px no-repeat; }
