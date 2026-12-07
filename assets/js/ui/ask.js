@@ -42,9 +42,12 @@ export function startAsk({ scene: brain, stage, ask, published, health, bot }) {
    * values and corpus titles (zorzo-api LLD "Front against the API", `tool`).
    */
   function toolLine(ev, open) {
-    const line = open.get(ev.i) ?? { li: teleLine(""), text: t() };
-    line.label ??= line.text.toolLabel(ev.name, ev.argument, docTitles.get(ev.argument));
-    if (ev.status === "start") { line.li.textContent = `${line.label}…`; open.set(ev.i, line); return; }
+    const newLine = () => {
+      const text = t();
+      return { li: teleLine(""), text, label: text.toolLabel(ev.name, ev.argument, docTitles.get(ev.argument)) };
+    };
+    if (ev.status === "start") { const line = newLine(); line.li.textContent = `${line.label}…`; open.set(ev.i, line); return; }
+    const line = open.get(ev.i) ?? newLine();   // an end with no `start` still gets its line
     open.delete(ev.i);
     endToolLine(line, ev.status, ev.ms, ev.cached);
   }
@@ -227,12 +230,15 @@ export function startAsk({ scene: brain, stage, ask, published, health, bot }) {
     b.addEventListener("mouseenter", () => hoverChunk(b, k));
     b.addEventListener("mouseleave", () => hoverChunk(null, -1));
     b.addEventListener("click", () => { li.classList.toggle("is-open"); scene?.impulse(k, 2, true); });
-    if (/^https?:\/\//i.test(ch.source_url || "")) {   // only web links: never a javascript: URL from the data
-      const link = document.createElement("a"); link.className = "src-link"; link.href = ch.source_url; link.textContent = ch.source_url;
-      link.target = "_blank"; link.rel = "noopener"; li.append(link);
-    }
+    appendLink(li, ch.source_url);
     scene?.fire(k);
     return li;
+  }
+  /** A source's link under its item, in a new tab; only web links: never a javascript: URL from the data. */
+  function appendLink(li, url) {
+    if (!/^https?:\/\//i.test(url || "")) return;
+    const link = document.createElement("a"); link.className = "src-link"; link.href = url; link.textContent = url;
+    link.target = "_blank"; link.rel = "noopener"; li.append(link);
   }
   /**
    * A tool source in the panel's list: its number, the tool's fixed label and, for a web link, the link. The
@@ -244,10 +250,7 @@ export function startAsk({ scene: brain, stage, ask, published, health, bot }) {
     const row = document.createElement("span"); row.className = "src-top";
     const a = document.createElement("span"); a.textContent = `[${n}] ${t().toolSource(source.tool)}`;
     row.append(a); b.append(row); li.append(b);
-    if (/^https?:\/\//i.test(source.url || "")) {   // only web links: never a javascript: URL from the data
-      const link = document.createElement("a"); link.className = "src-link"; link.href = source.url; link.textContent = source.url;
-      link.target = "_blank"; link.rel = "noopener"; li.append(link);
-    }
+    appendLink(li, source.url);
     ansSrc.append(li);
     return li;
   }
