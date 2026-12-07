@@ -64,26 +64,31 @@ answer, o `gemini-3.1-flash-lite` só falhou em route (tempo esgotado) e o `gemi
 
 - **Route:** `gpt-oss-20b`, `gpt-oss-120b`, `qwen3.8-27b`, `gemini-3.5-flash-lite` e depois o modelo pago.
 - **Answer:** `gpt-oss-120b`, `gpt-oss-20b`, `gemini-3.1-flash-lite`, `qwen3.8-27b` e depois o modelo pago.
-- **Judge:** `gpt-oss-20b`, `gpt-oss-120b`, `gemini-3.1-flash-lite` e depois o modelo pago.
+- **Judge:** `gpt-oss-120b`, `gemini-3.1-flash-lite`, `gpt-oss-20b`, `qwen3.8-27b` e depois o modelo pago.
 
 A regra que planejei era: um modelo que atinge todas as metas fica acima de um que erra alguma; depois, menos
 chamadas com falha primeiro; depois, a principal métrica de qualidade da etapa; depois, a latência. E, se os
 dois primeiros são do mesmo provedor, o melhor modelo de outro provedor sobe para o segundo lugar, para que o
 limite de um provedor não pare uma etapa.
 
-Saí dessa regra em dois pontos, de propósito:
+O judge segue essa regra ao pé da letra: o `gpt-oss-120b` foi melhor em português que o `gpt-oss-20b`, e o
+`gemini-3.1-flash-lite` sobe para o segundo lugar para espalhar os provedores. Em route e answer saí da regra,
+de propósito:
 
 - **Limite de uso é cota, não defeito do modelo.** Os limites gratuitos do Groq são por modelo, e esta rodada
   rodou uma etapa depois da outra com uma chave só, então alguns modelos do Groq esgotaram a cota diária no
-  meio da medição. Um modelo cujas únicas falhas foram limite de uso fica acima de um que também esgotou o
-  tempo ou saiu do formato.
+  meio da medição. Em route, todas as falhas do `gpt-oss-120b` foram limite de uso, então ele fica acima do
+  `qwen3.8-27b`, que também esgotou o tempo e saiu do formato.
 - **O Google fica em todas as cadeias, mas nem sempre em segundo.** Cada modelo do Groq tem sua própria cota,
   então dois modelos do Groq seguidos não dividem um limite, e o Google em cada cadeia ainda cobre uma queda
   do Groq. Em route, o `gemini-3.5-flash-lite` recusou pouco demais para ficar logo atrás do primeiro modelo,
   onde receberia toda pergunta que o primeiro não conseguisse responder.
+- **Em answer, a latência é um desempate fino demais.** Os dois `gpt-oss` empataram em chamadas com falha e
+  em fidelidade; a regra escolheria o `gpt-oss-20b` por 74 ms de latência, mas o `gpt-oss-120b` acertou mais
+  perguntas de referência nas duas línguas.
 
-Entre os dois `gpt-oss`, os números de answer e judge são próximos, então a ordem entre eles ali é a escolha
-mais fraca desta rodada; a próxima rodada vai testá-la.
+A ordem de answer é a escolha mais fraca desta rodada, porque os números são próximos; a próxima rodada vai
+testá-la.
 
 # O modelo pago no fim
 

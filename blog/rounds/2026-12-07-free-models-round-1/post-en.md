@@ -62,24 +62,28 @@ failed it only in route (timeouts) and `gemini-3.5-flash-lite` only in judge (ra
 
 - **Route:** `gpt-oss-20b`, `gpt-oss-120b`, `qwen3.8-27b`, `gemini-3.5-flash-lite`, then the paid model.
 - **Answer:** `gpt-oss-120b`, `gpt-oss-20b`, `gemini-3.1-flash-lite`, `qwen3.8-27b`, then the paid model.
-- **Judge:** `gpt-oss-20b`, `gpt-oss-120b`, `gemini-3.1-flash-lite`, then the paid model.
+- **Judge:** `gpt-oss-120b`, `gemini-3.1-flash-lite`, `gpt-oss-20b`, `qwen3.8-27b`, then the paid model.
 
 The rule I planned was: a model that meets every target ranks above one that misses any; then fewer failed
 calls first; then the step's main quality metric; then latency. And if the top two share a provider, the best
 model of another provider moves to second, so one provider's rate limit can't stop a step.
 
-I departed from that rule in two places, on purpose:
+Judge follows that rule as written: `gpt-oss-120b` did better in Portuguese than `gpt-oss-20b`, and
+`gemini-3.1-flash-lite` moves to second for the provider spread. In route and answer I departed from it, on
+purpose:
 
 - **Rate limits are a quota, not the model.** Groq's free limits are per model, and this round ran step after
-  step on one key, so some Groq models hit their daily quota mid-run. A model whose only failures were rate
-  limits ranks above one that also timed out or broke the format.
+  step on one key, so some Groq models hit their daily quota mid-run. In route, all of `gpt-oss-120b`'s
+  failures were rate limits, so it ranks above `qwen3.8-27b`, which also timed out and broke the format.
 - **Google stays in every chain, but not always second.** Each Groq model has its own quota, so two Groq
   models in a row don't share one limit, and Google in each chain still covers a Groq outage. In route,
   `gemini-3.5-flash-lite` refused far too little to sit right behind the first model, where it would take
   every question the first one can't.
+- **In answer, latency was too thin a tie-break.** The two `gpt-oss` models tied on failed calls and
+  faithfulness; the rule would pick `gpt-oss-20b` by 74 ms of latency, but `gpt-oss-120b` got more of the
+  reference questions right in both languages.
 
-Between the two `gpt-oss` models the numbers in answer and judge are close, so their order there is the
-weakest call in this round; the next round will test it.
+The answer order is the weakest call in this round, since the numbers are close; the next round will test it.
 
 # The paid model at the end
 
