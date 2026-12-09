@@ -59,10 +59,11 @@ src/
   markdown/          remark plugins: allowlist.mjs, links.mjs, headings.mjs (section 6 and 7)
   lib/               zorzo-api.mjs (checkout, link_hosts, commit, section files, corpus post files), blog.mjs
                      (rounds and corpus posts for the pages, their series and figures),
-                     not-found.mjs (moves the Portuguese 404 page to pt/404.html)
+                     site.mjs (the site's origin), not-found.mjs (moves the Portuguese 404 page to pt/404.html)
   i18n/              en.json, pt.json: the page text at build; index.mjs: locales and each page's path per locale
   layouts/Base.astro head (fonts, alternates, the commit), the script that saves the switch's choice
-  components/        HomePage, BlogIndex, BlogPost, Results (a round's tables), CorpusPost, SeriesNav,
+  components/        HomePage, BlogIndex, BlogPage (a round or a corpus post), BlogPost, Results (a round's
+                     tables), CorpusPost, SeriesNav,
                      CorpusSection, LangSwitch, BlogBar, RootRedirect
   pages/             index.astro, blog/index.astro, blog/[slug].astro, 404.astro, and the same under pt/: each
                      a page kind in one locale
