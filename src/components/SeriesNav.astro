@@ -1,0 +1,15 @@
+---
+// A corpus post's series (zorzo-api F04-T09): its name and place, and the links to the previous and next part, in
+// the page's language.
+import { localePath, strings } from "../i18n/index.mjs";
+
+interface Props { series: any; locale: "en" | "pt" }
+const { series, locale } = Astro.props;
+const t = strings[locale].blog;
+const line = t.series.replace("{series}", series.name[locale]).replace("{n}", String(series.part)).replace("{m}", String(series.of));
+---
+<p class="series">{line}</p>
+<nav class="series-nav" id="series-nav" aria-label={series.name[locale]}>
+  {series.prev && <a rel="prev" href={localePath(locale, `/blog/${series.prev.slug}/`)}><span>{t.previous}</span> {series.prev.posts[locale].data.title}</a>}
+  {series.next && <a rel="next" href={localePath(locale, `/blog/${series.next.slug}/`)}><span>{t.next}</span> {series.next.posts[locale].data.title}</a>}
+</nav>

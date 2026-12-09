@@ -1,8 +1,0 @@
----
-import BlogPost from "../../components/BlogPost.astro";
-import { roundPaths } from "../../lib/blog.mjs";
-
-export const getStaticPaths = () => roundPaths("en");
-const { round, locale } = Astro.props;
----
-<BlogPost round={round} locale={locale} />

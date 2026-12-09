@@ -3,19 +3,19 @@
 
 import { unified } from "@astrojs/markdown-remark";
 import { defineConfig } from "astro/config";
-import path from "node:path";
-import { domainDir, linkHosts } from "./src/lib/zorzo-api.mjs";
+import { SITE } from "./src/lib/site.mjs";
+import { linkHosts, sectionFiles } from "./src/lib/zorzo-api.mjs";
 import allowlist from "./src/markdown/allowlist.mjs";
 import headings from "./src/markdown/headings.mjs";
 import links from "./src/markdown/links.mjs";
 import notFoundPages from "./src/lib/not-found.mjs";
 
 // read once at startup: a missing zorzo-api checkout stops the build here, naming the path
-const corpusDir = path.join(domainDir(), "corpus");
+const sections = sectionFiles();
 const hosts = linkHosts();
 
 export default defineConfig({
-  site: "https://zorzo.dev.br",
+  site: SITE,
   // where the content sync keeps its data store (default node_modules/.astro). Its cache key ignores ZORZO_API_DIR,
   // SITE_ROUNDS and our plugins' code, so a build on other content gets its own folder (the tests, build:test)
   cacheDir: process.env.ASTRO_CACHE_DIR || undefined,
@@ -38,9 +38,9 @@ export default defineConfig({
       smartypants: false,
       gfm: true,
       remarkPlugins: [
-        [allowlist, { corpusDir }],
-        [links, { linkHosts: hosts, corpusDir }],
-        [headings, { corpusDir }],
+        [allowlist, { sectionFiles: sections }],
+        [links, { linkHosts: hosts, sectionFiles: sections }],
+        [headings, { sectionFiles: sections }],
       ],
     }),
   },

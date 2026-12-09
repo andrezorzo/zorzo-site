@@ -25,7 +25,8 @@ Status labels used below: **existing**, **planned**, **to detail**.
 | Astro 7.4.13, static output only (no server adapter), from npm | The pages, the blog and the corpus sections become static files in `dist/` (zorzo-api ADR 0021): content collections whose schemas refuse a bad post, our Markdown rules as remark plugins, one layout per page kind in both languages, and the ES modules bundled into hashed files. `build.format: "directory"` and `trailingSlash: "always"`, so each page is a folder's `index.html` at a slash URL; `site: https://zorzo.dev.br` for the absolute `hreflang` alternates |
 | Astro's i18n routing: `defaultLocale: "en"`, `locales: ["en", "pt"]`, `prefixDefaultLocale: false` | English at `/`, Portuguese under `/pt/`, one language per page (zorzo-api LLD "Interface language"). Astro writes no `hreflang` and never redirects by browser language in static output: the layout writes the alternates, and the root's script does the redirect (section 2) |
 | `@astrojs/markdown-remark` 7.3.10 (`markdown.processor: unified(...)`) | Astro's default Markdown processor runs no remark plugin; this one runs ours (`src/markdown/`). GFM on for tables, smart punctuation and syntax highlighting off, so the text stays as written |
-| `yaml` 2.9.1 | Reads `link_hosts` from zorzo-api's `domain.yaml` at build (Astro's own YAML parser is not public API) |
+| `yaml` 2.9.1 | Reads `link_hosts` from zorzo-api's `domain.yaml` and each corpus file's `kind` at build (Astro's own YAML parser is not public API) |
+| Astro's image service (`astro:assets`, the default `sharp` service; `sharp` 0.35.6 is in the lockfile as Astro's optional dependency) | A corpus post's figures (section 7): `<Image>` writes the file under a hashed name with its `width` and `height`, so nothing is copied or measured by hand |
 | Three.js 0.170.0, vendored in `src/vendor/three/` (license in `public/assets/vendor/three/`) | The brain, bundled with the modules. Served from this site (zorzo-api ADR 0003, single origin): no request to a CDN on page load |
 | JetBrains Mono 400 and 500 (latin, latin-ext), vendored in `public/assets/fonts/` | The only typeface. From `@fontsource/jetbrains-mono` 5.3.0, OFL-1.1 |
 | Playwright and `node:test`, through npm, for tests only | Browser tests against the built site with recorded data and no backend (zorzo-api spec F01, seam 2); build tests that run `astro build` and `astro sync` on fixture content |
@@ -40,7 +41,7 @@ prefetch are not used). Every fetched or linked path is absolute (`/assets/data/
 
 **zorzo-api at build.** `ZORZO_API_DIR` (default `../zorzo-api`, beside this repository) names a zorzo-api
 checkout; the build reads only `domains/zorzo/src/domain_zorzo/` (`domain.yaml`'s `link_hosts`, and `corpus/` for
-the FAQ and narrative) and stops, naming the path, when it is missing (`src/lib/zorzo-api.mjs`). Every page
+the FAQ, the narrative and the corpus posts, section 7) and stops, naming the path, when it is missing (`src/lib/zorzo-api.mjs`). Every page
 records the checkout's commit in `<meta name="zorzo-api-commit">`: `git rev-parse HEAD`, with `-dirty` appended
 when `git status --porcelain` lists anything in the domain folder; a folder that is not the top of a git checkout (a plain folder inside another repository included) stops the
 build. `npm run fetch-api` (`tools/fetch-zorzo-api.sh`) makes a depth-1, blob-filtered, sparse clone of the public
@@ -53,15 +54,18 @@ Situation: existing (built by Astro since F05-T01).
 ```
 astro.config.mjs     site, i18n, directory output, trailing slashes, the Markdown processor and our plugins
 src/
-  content.config.ts  the collections: posts, results, sections, and the checks that need a file's path
+  content.config.ts  the collections: posts, results, sections, corpusPosts, figures, and the checks that need a
+                     file's path
   markdown/          remark plugins: allowlist.mjs, links.mjs, headings.mjs (section 6 and 7)
-  lib/               zorzo-api.mjs (checkout, link_hosts, commit), blog.mjs (rounds for the pages),
-                     not-found.mjs (moves the Portuguese 404 page to pt/404.html)
+  lib/               zorzo-api.mjs (checkout, link_hosts, commit, section files, corpus post files), blog.mjs
+                     (rounds and corpus posts for the pages, their series and figures),
+                     site.mjs (the site's origin), not-found.mjs (moves the Portuguese 404 page to pt/404.html)
   i18n/              en.json, pt.json: the page text at build; index.mjs: locales and each page's path per locale
   layouts/Base.astro head (fonts, alternates, the commit), the script that saves the switch's choice
-  components/        HomePage, BlogIndex, BlogPost, Results (a round's tables), CorpusSection, LangSwitch,
-                     BlogBar, RootRedirect
-  pages/             index.astro, blog/index.astro, blog/[round].astro, 404.astro, and the same under pt/: each
+  components/        HomePage, BlogIndex, BlogPage (a round or a corpus post), BlogPost, Results (a round's
+                     tables), CorpusPost, SeriesNav,
+                     CorpusSection, LangSwitch, BlogBar, RootRedirect
+  pages/             index.astro, blog/index.astro, blog/[slug].astro, 404.astro, and the same under pt/: each
                      a page kind in one locale
   styles/styles.css  the site's styles, bundled
   scripts/           the browser modules, bundled into /_astro/ with hashed names:
@@ -80,9 +84,9 @@ edge/                the edge function's logic, imported by functions/
 wrangler.toml        the Function's runtime config (section 9)
 ```
 
-**Routes, one language per page.** `/`, `/blog/`, `/blog/<round>/` in English and `/pt/`, `/pt/blog/`,
-`/pt/blog/<round>/` in Portuguese; `<round>` is the round folder's name (date and slug), so a post's URL never
-changes with its title. Each page has `lang` `en` or `pt-BR`, only that language's text, and
+**Routes, one language per page.** `/`, `/blog/`, `/blog/<slug>/` in English and `/pt/`, `/pt/blog/`,
+`/pt/blog/<slug>/` in Portuguese; `<slug>` is a round folder's name (date and slug) or a corpus post's base
+(section 7), so a post's URL never changes with its title. Each page has `lang` `en` or `pt-BR`, only that language's text, and
 `<link rel="alternate" hreflang>` to itself, to the other language and `x-default` to the English URL, all absolute.
 The page text comes from `src/i18n/<locale>.json`; the text the scripts draw comes from `i18n.js`, which reads the
 page's `lang` once: nothing is redrawn in place, since switching loads the other page.
@@ -272,7 +276,10 @@ Situation: existing.
 - **Two builds in the tests.** The build tests (`tests/build/`, `node:test`, `npm run test:build`) run `astro
   build` and `astro sync` into temporary folders, each run with its own content cache (`ASTRO_CACHE_DIR`), with `SITE_ROUNDS` pointing at a copy of `tests/fixtures/rounds/`
   and `ZORZO_API_DIR` at a copy of `tests/fixtures/zorzo-api/` made into a git repository at the start, so the
-  commit can be read: `site.test.mjs` checks the pages, the alternates, the sections, the tables and the Markdown
+  commit can be read, and `SITE_FIGURES` at an empty folder unless a test copies `tests/fixtures/figures/` (one
+  figures file and its PNG, for `notes-on-the-site`). The corpus post fixtures (`tests/fixtures/corpus-posts/`: a
+  post pair, a series of two pairs and a `site_doc` pair) are copied into the checkout only by the tests that ask
+  for them (`fixtureApi({ posts })`), so the other tests build without them: `site.test.mjs` checks the pages, the alternates, the sections, the tables and the Markdown
   rules; `content.test.mjs` changes one thing per case and expects the refusal naming the file. The browser tests
   run against a build made with the fixture rounds (`npm run build:test`, into `dist-test/`, the sections from the
   checkout at `ZORZO_API_DIR`), which `playwright.config.ts` builds and serves first, so a real post never breaks
@@ -309,7 +316,8 @@ data", "FAQ and career narrative on the site". How it does it:
   Markdown. Headings shift down two levels (`#` becomes `h3`, capped at `h6`). The Markdown pipeline gives
   headings ids; they are dropped, so no id inside the generated text can clash with the page's own.
 - **Filter** (`src/markdown/`, run by the content sync on every Markdown file, the mode read from the file's
-  path: a file in the domain's `corpus/` is a section, any other a post): `allowlist.mjs` keeps headings,
+  path: the four FAQ and narrative files, `sectionFiles()`, are sections, any other file a post, a corpus post
+  included, so a file the build doesn't expect gets the stricter rules): `allowlist.mjs` keeps headings,
   paragraphs, lists, `strong`, `em`, tables and links, with no attributes but a checked `href` and an ordered
   list's `start` when it is not 1; an image keeps its alt text, code its content as a paragraph, a blockquote its
   inner blocks, GFM's strikethrough its text with its tildes, task boxes and footnotes their text, and a rule is dropped; raw HTML stays
@@ -321,14 +329,22 @@ data", "FAQ and career narrative on the site". How it does it:
 
 ## 7. Blog
 
-Situation: existing (F02-T14; built by Astro since F05-T01). Why the blog exists and what a round measures are in
-zorzo-api's F02-T14 plan (`docs/features/02-transparency/tasks/14-model-eval-per-stage/plan.md`).
+Situation: existing (F02-T14; built by Astro since F05-T01; corpus posts since zorzo-api F04-T09). Why the blog
+exists and what a round measures are in zorzo-api's F02-T14 plan
+(`docs/features/02-transparency/tasks/14-model-eval-per-stage/plan.md`); the rules a corpus post keeps, whatever
+this code, are in zorzo-api `docs/lld.md`, "Published data", "Corpus posts on the blog".
 
 - **Input:** one folder per round, `src/content/rounds/<YYYY-MM-DD>-<slug>/` (lowercase letters, digits and
   hyphens in the slug; a real date), or the folder `SITE_ROUNDS` names (the tests). It holds one or more results
   files (`*.json`, one per stage and candidate, written by zorzo-api's stage-candidate eval; no question or answer
   text) and `post-en.md` / `post-pt.md`. The `posts` and `results` collections glob them; `link_hosts` comes from
   the zorzo-api checkout (section 1).
+- **Corpus posts:** the files of kind `post` in the domain's `corpus/` folder, selected by their front matter
+  (`corpusPostFiles()`, never by name), as the `corpusPosts` collection. Each is an `en`/`pt` pair `<base>-<lang>`;
+  `<base>` is the page's slug. Its loose schema checks `doc_key`, `title`, `kind: post`, `lang`,
+  `reviewed_by_owner: true`, `updated`, `source_url`, and `series` with `part` (both or neither, `part` from 1),
+  letting the ingest's other keys through. Claude drafts a post from the HLD, the LLD and the code; André reviews
+  it in zorzo-api, where its text lives: zorzo-site keeps no copy.
 - **Who writes the text:** Claude drafts `post-en.md` and `post-pt.md` from the results; André reviews them and
   sets `reviewed_by_owner: true`. The numbers are never in the text: the tables come from the results files.
 - **Refusals:** the content sync fails, and so the build, with an error naming the file, when a text's front
@@ -345,7 +361,16 @@ zorzo-api's F02-T14 plan (`docs/features/02-transparency/tasks/14-model-eval-per
   reverse, a metric repeated for one language); when two files of a round have the same stage and candidate; when
   a round has no results file or misses a post; when a folder name is not `<YYYY-MM-DD>-<slug>`. The schema sees
   only the data, so the checks against the file and folder names, and those across a round's files, run in a
-  loader step around the glob loader (`checked` in `src/content.config.ts`). A result's `tokens_out` and `seconds`,
+  loader step around the glob loader (`checked` in `src/content.config.ts`).
+- **Corpus post refusals:** the same sync fails, naming the file, when a corpus post lacks
+  `reviewed_by_owner: true`; has a `lang` or `doc_key` other than its file's; lacks a `title`, or an `updated`
+  date written `YYYY-MM-DD` (read as written, like a round's `date`); has a `source_url` other than
+  `https://zorzo.dev.br/blog/<base>/` (`en`) or `https://zorzo.dev.br/pt/blog/<base>/` (`pt`); has a heading that
+  repeats its title; has raw HTML or a link outside `link_hosts` (the post rules); lacks its other language, or
+  its twin isn't of kind `post`; takes a round folder's name as its base (both are named); or breaks a series rule:
+  the two files of a pair have different parts, the parts of one series in one language aren't 1 to n each once,
+  or one series' twins carry two series names. A corpus post's file is named `<base>-<lang>.md`, its `doc_key`;
+  another name stops the build. A result's `tokens_out` and `seconds`,
   `value`, `target` and `passed` (`target` and `passed` null for a reported metric) and `p50_ms` / `p95_ms` may be
   null. A file's `round` is the UTC date of its run: a round's runs may span several days, and the folder's date is
   the post's date, in the owner's local time (Brazil, UTC-3), so a run late in his evening carries the next UTC
@@ -357,18 +382,40 @@ zorzo-api's F02-T14 plan (`docs/features/02-transparency/tasks/14-model-eval-per
   post rules: `#` becomes `h2`, heading ids dropped) and, per stage in the order route, answer, judge, a table
   (`Results.astro`) with one row per candidate (sorted by name): run date, probe verdict, each metric per language
   (value, target and verdict, or "reported"), requests and successes, p50 / p95 ms, failures by kind and
-  failed-to-measure cases. Every string from a results file is escaped; numbers are rounded to three decimals
+  failed-to-measure cases. A corpus post's page, `/blog/<base>/` and `/pt/blog/<base>/` (`CorpusPost.astro`), has
+  the bar, "Updated {date}" / "Atualizado em {date}" from `updated`, the title as `h1`, the series line and links
+  when it has a series, and the prose from the corpus file through the post rules, with its figures; no results
+  table. Every string from a results file is escaped; numbers are rounded to three decimals
   (an exact tie to the even digit), with the language's decimal mark, and a value that misses a different target
   gets more digits (up to six) until the two don't print the same. The provenance line shows the eval set's
   version in full and the commit and models config cut to 12 characters. The results files are not deployed: the
   tables are built from them.
-- **The build is the check:** a changed round or post changes its pages at the next build; there is no committed
-  copy to compare.
+- **Series:** the posts with one `series` in a language, in `part` order. Each page shows "{series} · part {n} of
+  {m}" / "{series} · parte {n} de {m}" and links the previous and next part ("Previous" / "Anterior", "Next" /
+  "Próximo", `rel="prev"` / `rel="next"`, `SeriesNav.astro`) in its own language; a post outside a series shows
+  neither.
+- **Figures:** `src/content/figures/<base>/figures.yaml` (or the folder `SITE_FIGURES` names, for the tests), with
+  its images beside it, as the `figures` collection: a list, in page order, of `image` (a path relative to the file:
+  PNG, JPEG, WebP, AVIF or SVG), `section` and `alt` (`{en, pt}`, non-empty) and an optional `caption` (`{en, pt}`).
+  The page splits the post's HTML before each `h2` (the post rules leave no raw HTML, so only a heading starts
+  one) and writes each figure at the end of the section whose heading text it names in that language, through
+  `astro:assets` `<Image>` (`width`, `height`, `loading="lazy"`), with its `figcaption`. The sync fails, naming
+  the figures file, when its folder names no corpus post, a figure's image is missing, its alt text is empty or
+  its section is no top-level heading of the post in a language, so a renamed heading never moves a figure
+  silently. The corpus file holds no image (the ingest refuses one, zorzo-api LLD "6.1 Corpus version").
+- **Index:** first the corpus posts under "How it works" / "Como funciona" (`.corpus-list`), newest `updated`
+  first, a series shown as its name and its parts in order, placed by its newest part; then the rounds under
+  "Model rounds" / "Rodadas de modelos" (`.post-list`), newest first. The blurb stays, and "First post coming
+  soon" shows only with neither posts nor rounds.
+- **The build is the check:** a changed round, post or corpus post changes its pages at the next build; there is
+  no committed copy to compare. A merged corpus change starts a site build through zorzo-api's deploy hook
+  (zorzo-api LLD "Published data").
 - **Hub:** the brain's `blog` hub card and the hub list without 3D link to the blog index of the page's language.
-- **Styles:** `.blog`, `.blog-bar`, `.post`, `.post-results`, `.table-scroll`, `.results` and `.post-list` in
-  `src/styles/styles.css`. A table's cells don't wrap (the candidate's name does), so a wide table scrolls inside
+- **Styles:** `.blog`, `.blog-bar`, `.post`, `.post-results`, `.table-scroll`, `.results`, `.post-list`,
+  `.corpus-list`, `.series`, `.series-nav` and `.post figure` (fits 360 px) in `src/styles/styles.css`. A table's cells don't wrap (the candidate's name does), so a wide table scrolls inside
   its `.table-scroll` box and the page has no sideways scroll at 360 px.
-- **Tests:** `tests/build/` (section 5) and `tests/e2e/blog.spec.ts`, against the fixture build.
+- **Tests:** `tests/build/` (section 5), with the corpus post and figures fixtures, and `tests/e2e/blog.spec.ts`,
+  against the fixture build.
 
 ## 8. Assets and licenses
 

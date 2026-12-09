@@ -1,0 +1,56 @@
+---
+// A corpus post in one language (zorzo-api F04-T09; docs/lld.md, "Blog"): the bar, the `updated` date, the title,
+// the series line and links, and the prose from zorzo-api's corpus file through the post rules (src/markdown/),
+// heading ids dropped. The prose is split before each <h2> (the post rules leave no raw HTML, and text is escaped,
+// so only a `#` heading starts one), and each figure from zorzo-site closes the section whose heading it names.
+import { Image } from "astro:assets";
+import Base from "../layouts/Base.astro";
+import BlogBar from "./BlogBar.astro";
+import SeriesNav from "./SeriesNav.astro";
+import { localePath, strings } from "../i18n/index.mjs";
+import { figuresOf } from "../lib/blog.mjs";
+
+interface Props { post: any; locale: "en" | "pt" }
+const { post, locale } = Astro.props;
+const entry = post.posts[locale];
+const t = strings[locale].blog;
+const AUTHOR = "André de Castro Zorzo";
+const path = `/blog/${post.slug}/`;
+const date = entry.data.updated;
+const html = (entry.rendered?.html ?? "").replace(/<(h[1-6]) id="[^"]*">/g, "<$1>");
+
+// The i-th <h2> opens the i-th `#` section the content sync read (`sections`), so a figure names its section by the
+// same heading text the sync checked it against.
+const figures = await figuresOf(post.slug);
+const parts = html.split(/(?=<h2>)/);
+const intro = parts[0]?.startsWith("<h2>") ? "" : (parts.shift() ?? "");
+if (parts.length !== entry.data.sections.length) throw new Error(`${entry.id}.md: write its sections as # headings (${parts.length} rendered, ${entry.data.sections.length} read)`);
+const sections = [
+  { html: intro, figures: [] },
+  ...parts.map((part, i) => ({ html: part, figures: figures.filter((f: any) => f.section[locale] === entry.data.sections[i]) })),
+];
+---
+<Base locale={locale} path={path} title={`${entry.data.title} · ${AUTHOR}`} description={entry.data.title} ogType="article">
+  <main class="content blog">
+    <BlogBar locale={locale} path={path} />
+    <article class="post">
+      <p class="post-date"><time datetime={date}>{t.updated.replace("{date}", date)}</time></p>
+      <h1>{entry.data.title}</h1>
+      {post.series && <SeriesNav series={post.series} locale={locale} />}
+      <div class="doc">
+        {sections.map((section) => (
+          <Fragment>
+            <Fragment set:html={section.html} />
+            {section.figures.map((figure: any) => (
+              <figure>
+                <Image src={figure.image} alt={figure.alt[locale]} loading="lazy" />
+                {figure.caption && <figcaption>{figure.caption[locale]}</figcaption>}
+              </figure>
+            ))}
+          </Fragment>
+        ))}
+      </div>
+    </article>
+    <footer class="foot"><p><a href={localePath(locale, "/")}>{AUTHOR}</a></p></footer>
+  </main>
+</Base>

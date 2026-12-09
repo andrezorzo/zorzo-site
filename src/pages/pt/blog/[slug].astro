@@ -1,0 +1,8 @@
+---
+// A blog page in Portuguese (docs/lld.md, "Blog").
+import BlogPage from "../../../components/BlogPage.astro";
+import { blogPaths } from "../../../lib/blog.mjs";
+
+export const getStaticPaths = () => blogPaths("pt");
+---
+<BlogPage {...Astro.props} />

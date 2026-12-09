@@ -1,9 +1,11 @@
-// The blog's rounds as the pages read them (docs/lld.md, "Blog"): one per round folder, with its post in each
-// language and its results files. The content sync has already refused any round that breaks a rule.
+// The blog as the pages read it (docs/lld.md, "Blog"): the rounds, one per round folder, with its post in each
+// language and its results files; and the corpus posts (zorzo-api F04-T09), one per pair, with its series and its
+// figures. The content sync has already refused anything that breaks a rule.
 
-import { getCollection } from "astro:content";
+import { getCollection, getEntry } from "astro:content";
 
 const folderOf = (id) => id.split("/")[0];
+const newestFirst = (a, b) => (a < b ? 1 : a > b ? -1 : 0);
 
 /** Every round, newest first: { name, date, posts: { en, pt }, results }. */
 export async function rounds() {
@@ -15,10 +17,74 @@ export async function rounds() {
     byName.get(name).posts[post.data.lang] = post;
   }
   for (const entry of results) byName.get(folderOf(entry.id))?.results.push(entry.data);
-  return [...byName.values()].sort((a, b) => (a.name < b.name ? 1 : a.name > b.name ? -1 : 0));
+  return [...byName.values()].sort((a, b) => newestFirst(a.name, b.name));
 }
 
-/** getStaticPaths for a locale's post pages: /blog/<round>/. */
-export async function roundPaths(locale) {
-  return (await rounds()).map((round) => ({ params: { round: round.name }, props: { round, locale } }));
+/**
+ * Every corpus post, newest `updated` first (the English file's): { slug, dates: { en, pt }, posts: { en, pt },
+ * series }, `dates` each language's `updated`, where
+ * `series` is null or { name: { en, pt }, part, of, parts, prev, next }: `parts` the series' posts in order, prev
+ * and next the neighbouring parts or null. Read once per build.
+ */
+let corpus = null;
+export function corpusPosts() {
+  corpus ??= readCorpusPosts();
+  return corpus;
+}
+async function readCorpusPosts() {
+  const bySlug = new Map();
+  for (const post of await getCollection("corpusPosts")) {
+    const slug = post.id.replace(/-(en|pt)$/, "");
+    if (!bySlug.has(slug)) bySlug.set(slug, { slug, posts: {}, series: null });
+    bySlug.get(slug).posts[post.data.lang] = post;
+  }
+  const all = [...bySlug.values()];
+  const series = new Map();   // the English name → the parts, in order
+  for (const post of all) {
+    post.dates = { en: post.posts.en.data.updated, pt: post.posts.pt.data.updated };
+    const name = post.posts.en.data.series;
+    if (name !== undefined) series.set(name, [...(series.get(name) ?? []), post]);
+  }
+  for (const parts of series.values()) {
+    parts.sort((a, b) => a.posts.en.data.part - b.posts.en.data.part);
+    parts.forEach((post, i) => {
+      const { en, pt } = post.posts;
+      post.series = { name: { en: en.data.series, pt: pt.data.series }, part: en.data.part, of: parts.length, parts, prev: parts[i - 1] ?? null, next: parts[i + 1] ?? null };
+    });
+  }
+  return all.sort((a, b) => newestFirst(a.dates.en, b.dates.en) || newestFirst(b.slug, a.slug));
+}
+
+/**
+ * A locale's blog index corpus list: single posts and series, newest `updated` in that locale first (a series placed
+ * by its newest part), each { date, posts: [post] }, a series' parts in order (its name is posts[0].series.name).
+ */
+export async function corpusList(locale) {
+  const posts = [...(await corpusPosts())].sort((a, b) => newestFirst(a.dates[locale], b.dates[locale]) || newestFirst(b.slug, a.slug));
+  const items = [], seen = new Set();
+  for (const post of posts) {
+    if (!post.series) items.push({ date: post.dates[locale], posts: [post] });
+    else if (!seen.has(post.series.parts)) {
+      seen.add(post.series.parts);
+      items.push({ date: post.dates[locale], posts: post.series.parts });
+    }
+  }
+  return items;
+}
+
+/** A corpus post's figures, in page order: [{ image, section: { en, pt }, alt: { en, pt }, caption? }]. */
+export async function figuresOf(slug) {
+  return (await getEntry("figures", `${slug}/figures.yaml`))?.data.figures ?? [];
+}
+
+/**
+ * getStaticPaths for a locale's blog pages, /blog/<slug>/: the rounds and the corpus posts. Their slugs never
+ * clash: the content sync refuses a corpus post named like a round folder.
+ */
+export async function blogPaths(locale) {
+  const [all, posts] = await Promise.all([rounds(), corpusPosts()]);
+  return [
+    ...all.map((round) => ({ params: { slug: round.name }, props: { round, locale } })),
+    ...posts.map((post) => ({ params: { slug: post.slug }, props: { post, locale } })),
+  ];
 }

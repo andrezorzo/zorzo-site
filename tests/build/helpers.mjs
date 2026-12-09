@@ -10,6 +10,7 @@ import { fileURLToPath } from "node:url";
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const FIXTURES = path.join(ROOT, "tests", "fixtures");
+const CORPUS_POSTS = path.join(FIXTURES, "corpus-posts");
 export const DOMAIN = "domains/zorzo/src/domain_zorzo";
 export const FIRST = "2026-12-04-first-round";
 export const SECOND = "2026-12-18-second-round";
@@ -45,14 +46,36 @@ export function cleanUp() {
 
 const git = (dir, ...args) => execFileSync("git", ["-C", dir, "-c", "user.name=fixture", "-c", "user.email=fixture@example.invalid", "-c", "commit.gpgsign=false", ...args], { encoding: "utf8" }).trim();
 
-/** A copy of tests/fixtures/zorzo-api committed into a new git repository: { dir, commit }. */
-export function fixtureApi() {
+/**
+ * A copy of tests/fixtures/zorzo-api committed into a new git repository: { dir, commit }. `posts` copies the
+ * corpus post fixtures (tests/fixtures/corpus-posts/) into its corpus folder first: true for all of them, or the
+ * file names' bases (["notes-on-the-site"] copies notes-on-the-site-en.md and -pt.md).
+ */
+export function fixtureApi({ posts } = {}) {
   const dir = tempDir("api");
   cpSync(path.join(FIXTURES, "zorzo-api"), dir, { recursive: true });
+  if (posts) {
+    const corpus = path.join(dir, DOMAIN, "corpus");
+    for (const name of readdirSync(CORPUS_POSTS)) {
+      if (posts === true || posts.some((base) => name === `${base}-en.md` || name === `${base}-pt.md`)) cpSync(path.join(CORPUS_POSTS, name), path.join(corpus, name));
+    }
+  }
   git(dir, "init", "-q");
+  return { dir, commit: commitApi(dir) };
+}
+
+/** Commits everything in a fixture zorzo-api checkout; returns the new commit. */
+export function commitApi(dir) {
   git(dir, "add", "-A");
   git(dir, "commit", "-qm", "fixture");
-  return { dir, commit: git(dir, "rev-parse", "HEAD") };
+  return git(dir, "rev-parse", "HEAD");
+}
+
+/** A copy of tests/fixtures/figures (one folder per post, with its figures.yaml and images), or an empty folder. */
+export function fixtureFigures({ empty = false } = {}) {
+  const dir = tempDir("figures");
+  if (!empty) cpSync(path.join(FIXTURES, "figures"), dir, { recursive: true });
+  return dir;
 }
 
 /** A copy of tests/fixtures/rounds, with only the named rounds when `names` is given ([] for none). */
@@ -63,15 +86,18 @@ export function fixtureRounds(names) {
   return dir;
 }
 
-/** Runs `astro <command>` on these rounds and this zorzo-api checkout: { status, output, out }. */
-export function astro(command, { rounds, api, out = command === "build" ? tempDir("dist") : undefined }) {
+/**
+ * Runs `astro <command>` on these rounds, this zorzo-api checkout and these figures (an empty folder by default,
+ * so the repository's own figures never reach a test): { status, output, out }.
+ */
+export function astro(command, { rounds, api, figures = fixtureFigures({ empty: true }), out = command === "build" ? tempDir("dist") : undefined }) {
   // each run has its own, empty content cache, so nothing from another run's content is reused
   const args = [command, ...(out ? ["--outDir", out] : [])];
   const result = spawnSync(path.join(ROOT, "node_modules", ".bin", "astro"), args, {
     cwd: ROOT,
     encoding: "utf8",
     timeout: BUILD_TIMEOUT_MS,
-    env: { ...process.env, SITE_ROUNDS: rounds, ZORZO_API_DIR: api, ASTRO_CACHE_DIR: tempDir("cache"), ASTRO_TELEMETRY_DISABLED: "1", NO_COLOR: "1", FORCE_COLOR: "0" },
+    env: { ...process.env, SITE_ROUNDS: rounds, ZORZO_API_DIR: api, SITE_FIGURES: figures, ASTRO_CACHE_DIR: tempDir("cache"), ASTRO_TELEMETRY_DISABLED: "1", NO_COLOR: "1", FORCE_COLOR: "0" },
   });
   return { status: result.status, output: `${result.stdout}\n${result.stderr}`, out };
 }
