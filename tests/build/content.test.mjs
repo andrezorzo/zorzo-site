@@ -277,6 +277,11 @@ describe("a corpus post", () => {
     test(`refuses a corpus post with ${id}`, () => refusesPosts(({ corpus }) => edit(corpus(file), old, now), file));
   }
 
+  test("refuses a corpus file whose front matter repeats a key", () => {
+    // yaml refuses it, while the ingest's PyYAML would keep the last value: the build stops instead of guessing
+    refusesPosts(({ corpus }) => edit(corpus("notes-on-the-site-en.md"), "lang: en\n", "lang: en\nlang: pt\n"), "notes-on-the-site-en.md");
+  });
+
   test("refuses a corpus post without its other language", () => {
     refusesPosts(({ corpus }) => rmSync(corpus("notes-on-the-site-pt.md")), "notes-on-the-site-en.md");
   });

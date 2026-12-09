@@ -40,8 +40,9 @@ const POST_NAME = /^[a-z0-9][a-z0-9-]*-(?:en|pt)\.md$/;
 
 /**
  * The corpus files of kind `post`, by name: the kind in their front matter is the only mark of a blog post (zorzo-api
- * LLD "Configuration", "Domain values"), never the file name. A file whose front matter can't be read isn't a post
- * here (the ingest refuses it); a post whose name isn't a doc_key stops the build. Read once per build.
+ * LLD "Configuration", "Domain values"), never the file name. A front matter that can't be read (a duplicated key
+ * too, which the ingest's YAML reader would take silently) or a post whose name isn't a doc_key stops the build,
+ * naming the file. Read once per build.
  */
 let postFiles = null;
 export function corpusPostFiles() {
@@ -52,8 +53,8 @@ export function corpusPostFiles() {
     try {
       const front = extractFrontmatter(readFileSync(path.join(corpus, name), "utf8"));
       kind = front === undefined ? undefined : parse(front)?.kind;
-    } catch {
-      return false;
+    } catch (error) {
+      throw new Error(`${name}: its front matter is not readable YAML (${error.message.split("\n")[0]})`);
     }
     if (kind !== "post") return false;
     if (!POST_NAME.test(name)) throw new Error(`${name}: a corpus post's file is named <base>-<en|pt>.md, its doc_key`);

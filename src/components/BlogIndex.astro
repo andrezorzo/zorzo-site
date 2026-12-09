@@ -11,7 +11,7 @@ interface Props { locale: "en" | "pt" }
 const { locale } = Astro.props;
 const t = strings[locale];
 const AUTHOR = "André de Castro Zorzo";
-const [all, posts] = await Promise.all([rounds(), corpusList()]);
+const [all, posts] = await Promise.all([rounds(), corpusList(locale)]);
 const href = (post: any) => localePath(locale, `/blog/${post.slug}/`);
 const title = (post: any) => post.posts[locale].data.title;
 ---

@@ -351,3 +351,16 @@ test("a changed corpus file changes its page at the next build", () => {
   assert.ok(textOf(html).includes("The gate refuses when in doubt.") && !textOf(html).includes("The gate fails closed."));
   assert.match(html, new RegExp(`<meta name="zorzo-api-commit" content="${commit}">`));
 });
+
+test("each index lists the corpus posts by its own language's updated date", () => {
+  const api = fixtureApi({ posts: true });
+  edit(path.join(api.dir, DOMAIN, "corpus", "series-two-pt.md"), "updated: 2026-12-05", "updated: 2026-12-10");
+  const result = astro("build", { rounds: fixtureRounds([]), api: api.dir });
+  assert.equal(result.status, 0, result.output);
+  const list = (urlPath) => /<ol class="corpus-list">([\s\S]*?)<\/ol>\s*(?:<h2>|<footer)/.exec(page(result.out, urlPath))[1];
+  const order = (urlPath) => startTags(list(urlPath)).filter(({ tag }) => tag === "a").map(({ attrs }) => attrs.href);
+  assert.deepEqual(order("/blog/"), ["/blog/notes-on-the-site/", "/blog/series-one/", "/blog/series-two/"]);
+  assert.deepEqual(order("/pt/blog/"), ["/pt/blog/series-one/", "/pt/blog/series-two/", "/pt/blog/notes-on-the-site/"]);
+  assert.match(list("/pt/blog/"), /<time datetime="2026-12-10">2026-12-10<\/time>/);
+  assert.doesNotMatch(list("/blog/"), /2026-12-10/);
+});

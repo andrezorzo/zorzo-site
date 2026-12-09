@@ -21,7 +21,8 @@ export async function rounds() {
 }
 
 /**
- * Every corpus post, newest `updated` first (the English file's): { slug, date, posts: { en, pt }, series }, where
+ * Every corpus post, newest `updated` first (the English file's): { slug, dates: { en, pt }, posts: { en, pt },
+ * series }, `dates` each language's `updated`, where
  * `series` is null or { name: { en, pt }, part, of, parts, prev, next }: `parts` the series' posts in order, prev
  * and next the neighbouring parts or null. Read once per build.
  */
@@ -40,7 +41,7 @@ async function readCorpusPosts() {
   const all = [...bySlug.values()];
   const series = new Map();   // the English name → the parts, in order
   for (const post of all) {
-    post.date = post.posts.en.data.updated;
+    post.dates = { en: post.posts.en.data.updated, pt: post.posts.pt.data.updated };
     const name = post.posts.en.data.series;
     if (name !== undefined) series.set(name, [...(series.get(name) ?? []), post]);
   }
@@ -51,20 +52,21 @@ async function readCorpusPosts() {
       post.series = { name: { en: en.data.series, pt: pt.data.series }, part: en.data.part, of: parts.length, parts, prev: parts[i - 1] ?? null, next: parts[i + 1] ?? null };
     });
   }
-  return all.sort((a, b) => newestFirst(a.date, b.date) || newestFirst(b.slug, a.slug));
+  return all.sort((a, b) => newestFirst(a.dates.en, b.dates.en) || newestFirst(b.slug, a.slug));
 }
 
 /**
- * The blog index's corpus list: single posts and series (newest first, a series placed by its newest part), each
- * { date, posts: [post] }, a series' parts in order (its name is posts[0].series.name).
+ * A locale's blog index corpus list: single posts and series, newest `updated` in that locale first (a series placed
+ * by its newest part), each { date, posts: [post] }, a series' parts in order (its name is posts[0].series.name).
  */
-export async function corpusList() {
+export async function corpusList(locale) {
+  const posts = [...(await corpusPosts())].sort((a, b) => newestFirst(a.dates[locale], b.dates[locale]) || newestFirst(b.slug, a.slug));
   const items = [], seen = new Set();
-  for (const post of await corpusPosts()) {
-    if (!post.series) items.push({ date: post.date, posts: [post] });
+  for (const post of posts) {
+    if (!post.series) items.push({ date: post.dates[locale], posts: [post] });
     else if (!seen.has(post.series.parts)) {
       seen.add(post.series.parts);
-      items.push({ date: post.date, posts: post.series.parts });
+      items.push({ date: post.dates[locale], posts: post.series.parts });
     }
   }
   return items;
