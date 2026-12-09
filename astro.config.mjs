@@ -8,6 +8,7 @@ import { domainDir, linkHosts } from "./src/lib/zorzo-api.mjs";
 import allowlist from "./src/markdown/allowlist.mjs";
 import headings from "./src/markdown/headings.mjs";
 import links from "./src/markdown/links.mjs";
+import notFoundPages from "./src/lib/not-found.mjs";
 
 // read once at startup: a missing zorzo-api checkout stops the build here, naming the path
 const corpusDir = path.join(domainDir(), "corpus");
@@ -27,6 +28,8 @@ export default defineConfig({
     routing: { prefixDefaultLocale: false },
   },
   devToolbar: { enabled: false },
+  // the Portuguese 404 page at pt/404.html, where Pages looks for it
+  integrations: [notFoundPages(["pt"])],
   markdown: {
     syntaxHighlight: false,
     // smart punctuation off, so the text stays as written; GFM for tables (its other constructs keep their text as

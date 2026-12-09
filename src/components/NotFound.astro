@@ -1,0 +1,17 @@
+---
+// The 404 page in one language (docs/lld.md, "Edge function"): Pages serves it for a path with no file, the
+// nearest 404.html up the tree, so /pt/404.html answers under /pt/.
+import Base from "../layouts/Base.astro";
+import { localePath, strings } from "../i18n/index.mjs";
+
+interface Props { locale: "en" | "pt" }
+const { locale } = Astro.props;
+const t = strings[locale];
+---
+<Base locale={locale} path="/404.html" title={t.notFound.title} description={t.notFound.line} ogType="website">
+  <main class="content">
+    <h1>{t.notFound.title}</h1>
+    <p class="lede">{t.notFound.line}</p>
+    <p class="note"><a href={localePath(locale, "/")}>{t.notFound.home}</a></p>
+  </main>
+</Base>

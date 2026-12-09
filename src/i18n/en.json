@@ -61,6 +61,11 @@
   "footer": {
     "privacy": "Answers use the free tiers of OpenRouter and Google, and a paid model on OpenRouter, with a daily cap, when those run out. Questions and the passages sent with them may be used by these providers to train their models."
   },
+  "notFound": {
+    "title": "Page not found",
+    "line": "Nothing lives at this address.",
+    "home": "Back to the home page"
+  },
   "blog": {
     "blurb": "Build notes: what I measured, what I got wrong, what changed.",
     "empty": "First post coming soon.",

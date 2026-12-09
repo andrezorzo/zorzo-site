@@ -61,6 +61,11 @@
   "footer": {
     "privacy": "As respostas usam os free tiers de OpenRouter e Google e, quando eles acabam, um modelo pago no OpenRouter, com teto diário. Perguntas e trechos enviados podem ser usados por eles para treinar modelos."
   },
+  "notFound": {
+    "title": "Página não encontrada",
+    "line": "Não há nada neste endereço.",
+    "home": "Voltar à página inicial"
+  },
   "blog": {
     "blurb": "Notas de construção: o que eu medi, o que errei, o que mudou.",
     "empty": "Primeiro post em breve.",
