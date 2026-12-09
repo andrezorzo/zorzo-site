@@ -23,9 +23,9 @@ const freePort = () => new Promise((resolve) => {
   });
 });
 
-/** The status of a GET for `target`, sent as written (no path normalization). */
-const status = (target) => new Promise((resolve, reject) => {
-  http.get({ host: "127.0.0.1", port, path: target }, (res) => { res.resume(); resolve(res.statusCode); }).on("error", reject);
+/** The response to a GET for `target`, sent as written (no path normalization). */
+const get = (target) => new Promise((resolve, reject) => {
+  http.get({ host: "127.0.0.1", port, path: target }, (res) => { res.resume(); resolve(res); }).on("error", reject);
 });
 
 before(async () => {
@@ -43,6 +43,11 @@ before(async () => {
   symlinkSync(path.join(repo, "outside"), path.join(repo, "data", "linked"));
   mkdirSync(path.join(repo, "data", "sub"));
   symlinkSync(path.join(repo, "outside", "index.html"), path.join(repo, "data", "sub", "index.html"));
+  symlinkSync("loop", path.join(repo, "data", "loop"));
+  mkdirSync(path.join(repo, "data", "snap"));
+  writeFileSync(path.join(repo, "data", "snap", "blob"), "{}");
+  symlinkSync("blob", path.join(repo, "data", "snap", "a.json"));
+  symlinkSync("snap", path.join(repo, "data", "current"));
   mkdirSync(path.join(repo, "demo-data"));
   writeFileSync(path.join(repo, "demo-data", "manifest.json"), "{}");
   port = await freePort();
@@ -65,6 +70,10 @@ for (const [target, expected] of [
   ["/data/linked/", 404],
   ["/data/linked/index.html", 404],
   ["/data/sub/", 404],
+  ["/data/sub/index.html", 404],
+  ["/data/sub", 404],
+  ["/data", 404],
+  ["/data/loop", 404],
   ["/data/%00", 404],
   ["/data/../secret.txt", 404],
   ["/data/%2e%2e/secret.txt", 404],
@@ -72,5 +81,11 @@ for (const [target, expected] of [
   ["/data/escape.txt", 404],
   ["/index.html", 200],
 ]) {
-  test(`GET ${target} → ${expected}`, async () => assert.equal(await status(target), expected));
+  test(`GET ${target} → ${expected}`, async () => assert.equal((await get(target)).statusCode, expected));
 }
+
+test("a symlink inside the folder is served, typed by the name asked for", async () => {
+  const res = await get("/data/current/a.json");   // → data/snap/blob, a name without an extension
+  assert.equal(res.statusCode, 200);
+  assert.equal(res.headers["content-type"], "application/json");
+});

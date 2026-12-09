@@ -45,9 +45,16 @@ class Handler(SimpleHTTPRequestHandler):
             target = Path(self._from(ROOT, path)).resolve()
             folder = (ROOT / prefix.strip("/")).resolve()
             inside = folder in target.parents and target.is_file()
-        except (ValueError, OSError):
+        except (ValueError, OSError, RuntimeError):   # RuntimeError: a symlink loop, before Python 3.13
             return NOT_FOUND
-        return str(target) if inside else NOT_FOUND
+        if not inside:
+            return NOT_FOUND
+        self._requested = (str(target), raw)   # the type comes from the name asked for, not the symlink's target
+        return str(target)
+
+    def guess_type(self, path):
+        served, requested = getattr(self, "_requested", (None, None))
+        return super().guess_type(requested if path == served else path)
 
     def _from(self, root, path):
         directory, self.directory = self.directory, str(root)
