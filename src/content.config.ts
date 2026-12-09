@@ -8,7 +8,7 @@ import { glob } from "astro/loaders";
 import { z } from "astro/zod";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { isScalar, parseDocument } from "yaml";
+import { isMap, isScalar, parseDocument } from "yaml";
 import { domainDir } from "./lib/zorzo-api.mjs";
 
 const LANGS = ["en", "pt"] as const;
@@ -41,8 +41,8 @@ const isoDate = z.string().refine(isDate, "must be a YYYY-MM-DD date");
 // when the entry is read (checkPost below), since a schema sees only the data.
 const postSchema = z.strictObject({
   title: text.transform((s) => s.trim()),
-  // YAML reads an unquoted date as a Date
-  date: z.union([z.date().transform((d) => d.toISOString().slice(0, 10)), isoDate]),
+  // YAML reads an unquoted date as a Date: checkPost puts the date as written in its place
+  date: z.union([z.date(), z.string()]),
   lang: z.enum(LANGS),
   reviewed_by_owner: z.literal(true),
 });
@@ -83,10 +83,11 @@ type Loader = ReturnType<typeof glob>;
 type LoadContext = Parameters<Loader["load"]>[0];
 
 /**
- * The glob loader, with `check` run on every entry it reads (with its file path, which a schema doesn't see) and
- * `after` once all are in the store: what fails there fails the sync like a schema error.
+ * The glob loader, with `check` run on every entry it reads (with its file path, which a schema doesn't see; what
+ * it returns, if anything, replaces the entry's data) and `after` once all are in the store: what fails there
+ * fails the sync like a schema error.
  */
-function checked(inner: Loader, check: (filePath: string, data: any) => void, after?: (ctx: LoadContext) => void): Loader {
+function checked(inner: Loader, check: (filePath: string, data: any) => any, after?: (ctx: LoadContext) => void): Loader {
   return {
     ...inner,
     load: async (ctx) => {
@@ -94,8 +95,7 @@ function checked(inner: Loader, check: (filePath: string, data: any) => void, af
         ...ctx,
         parseData: async (entry) => {
           const data = await ctx.parseData(entry);
-          check(entry.filePath ?? "", data);
-          return data;
+          return check(entry.filePath ?? "", data) ?? data;
         },
       });
       after?.(ctx);
@@ -110,23 +110,32 @@ function checkRoundName(filePath: string) {
 }
 
 /**
- * Whether an unquoted (timestamp) `date` has a real calendar date as written: YAML rolls an impossible one over
- * (2026-02-30 → 2026-03-02). The front matter is read the way Astro reads it (its extractor, its YAML options).
+ * The post's `date` as written, quotes stripped: the front matter is YAML (`---`), read with Astro's extractor and
+ * YAML options, and `date` is its own plain or quoted scalar (no alias, no key from a `<<` merge). YAML would read
+ * an unquoted timestamp or an impossible date (2026-11-34) as a Date, so the written text is what's checked.
  */
-function writtenDateIsReal(filePath: string) {
-  const front = extractFrontmatter(readFileSync(filePath, "utf8")) ?? "";
-  const node = parseDocument(front, { customTags: ["timestamp"], merge: true, schema: "core" }).get("date", true);
-  if (!isScalar(node) || !(node.value instanceof Date) || !node.range) return true;   // a quoted date: the schema checks it
-  const day = /^\d{4}-\d{2}-\d{2}/.exec(front.slice(node.range[0], node.range[1]))?.[0];
-  return day !== undefined && isDate(day);
+function writtenDate(filePath: string, file: string) {
+  const source = readFileSync(filePath, "utf8");
+  const front = extractFrontmatter(source);
+  const start = front === undefined ? -1 : source.indexOf(front);
+  if (start < 3 || source.slice(start - 3, start) !== "---") throw new Error(`${file}: the front matter must be YAML, between --- lines`);
+  const contents = parseDocument(front!, { customTags: ["timestamp"], merge: true, schema: "core" }).contents;
+  const pair = isMap(contents) ? contents.items.find((p) => isScalar(p.key) && p.key.value === "date") : undefined;
+  const node = pair?.value;
+  if (!isScalar(node) || !node.range) throw new Error(`${file}: date must be written as YYYY-MM-DD, as its own value`);
+  if (node.type === "QUOTE_DOUBLE" || node.type === "QUOTE_SINGLE") return String(node.value);
+  if (node.type === "PLAIN") return front!.slice(node.range[0], node.range[1]);
+  throw new Error(`${file}: date must be written as YYYY-MM-DD, as its own value`);
 }
 
 function checkPost(filePath: string, data: z.infer<typeof postSchema>) {
   const date = checkRoundName(filePath), file = roundFile(filePath);
-  if (!writtenDateIsReal(filePath)) throw new Error(`${file}: date must be a real YYYY-MM-DD date`);
   const lang = POST_FILE.exec(path.basename(filePath))?.[1];
   if (data.lang !== lang) throw new Error(`${file}: lang must be the file's language (${lang})`);
-  if (data.date !== date) throw new Error(`${file}: date must be the folder's date (${date})`);
+  const written = writtenDate(filePath, file);
+  if (!isDate(written)) throw new Error(`${file}: date must be a real date written YYYY-MM-DD`);
+  if (written !== date) throw new Error(`${file}: date must be the folder's date (${date})`);
+  return { ...data, date: written };
 }
 
 function checkResults(filePath: string, data: z.infer<typeof resultsSchema>) {

@@ -49,6 +49,9 @@ describe("a post", () => {
     ["a wrong date", "en", "date: 2026-12-04", "date: 2026-12-05"],
     // YAML rolls 2026-11-34 over to the folder's date, 2026-12-04: the date as written is what counts
     ["an impossible date", "en", "date: 2026-12-04", "date: 2026-11-34"],
+    ["a timestamp date", "en", "date: 2026-12-04", "date: 2026-12-04T10:00:00Z"],
+    ["a space-separated timestamp date", "en", "date: 2026-12-04", "date: 2026-12-04 09:00:00"],
+    ["a date from a merge key", "en", "date: 2026-12-04", "<<: {date: 2026-12-04}"],
     ["a missing date", "en", "date: 2026-12-04\n", ""],
     ["a missing title", "pt", "title: Qual modelo roteia as perguntas\n", ""],
     ["an empty title", "pt", "title: Qual modelo roteia as perguntas", "title: \"  \""],
@@ -57,16 +60,19 @@ describe("a post", () => {
     test(`refuses a front matter with ${id}`, () => refuses((r) => edit(post(r, lang), old, now), `post-${lang}.md`));
   }
 
-  // the date as written is read from the YAML Astro parses, so any front matter Astro reads passes
+  // the date as written is read from the YAML Astro parses, so any YAML front matter Astro reads passes
   for (const [id, old, now] of [
-    ["a timestamp date", "date: 2026-12-04", "date: 2026-12-04T10:00:00Z"],
-    ["a space-separated timestamp date", "date: 2026-12-04", "date: 2026-12-04 09:00:00"],
+    ["a quoted date", "date: 2026-12-04", "date: \"2026-12-04\""],
     ["a quoted date key", "date: 2026-12-04", "\"date\": 2026-12-04"],
     ["the date on the next line", "date: 2026-12-04", "date:\n  2026-12-04"],
     ["a blank line before the front matter", "---\ntitle:", "\n---\ntitle:"],
   ]) {
     test(`accepts a front matter with ${id}`, () => accepts((r) => edit(post(r, "en"), old, now)));
   }
+
+  test("refuses a TOML front matter", () => {
+    refuses((r) => writeFileSync(post(r, "en"), '+++\ntitle = "Which model routes the questions"\ndate = 2026-12-04\nlang = "en"\nreviewed_by_owner = true\n+++\nText.\n'), "post-en.md");
+  });
 
   test("refuses raw HTML in a text", () => {
     refuses((r) => edit(post(r, "en"), "## The chosen order", "<script>alert(1)</script>\n\n## The chosen order"), "post-en.md");

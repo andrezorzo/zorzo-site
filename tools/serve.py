@@ -32,9 +32,9 @@ class Handler(SimpleHTTPRequestHandler):
         clean = posixpath.normpath(unquote(urlsplit(path).path))
         for prefix in REPO_FOLDERS:
             if (clean + "/").startswith(prefix):
-                target = Path(self._from(ROOT, path)).resolve()
-                folder = (ROOT / prefix.strip("/")).resolve()
-                return str(target) if target == folder or folder in target.parents else NOT_FOUND
+                mapped = self._from(ROOT, path)   # unresolved, so a trailing '/' on a file still gives a 404
+                target, folder = Path(mapped).resolve(), (ROOT / prefix.strip("/")).resolve()
+                return mapped if target == folder or folder in target.parents else NOT_FOUND
         return super().translate_path(path)
 
     def _from(self, root, path):

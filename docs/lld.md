@@ -327,8 +327,9 @@ zorzo-api's F02-T14 plan (`docs/features/02-transparency/tasks/14-model-eval-per
 - **Who writes the text:** Claude drafts `post-en.md` and `post-pt.md` from the results; André reviews them and
   sets `reviewed_by_owner: true`. The numbers are never in the text: the tables come from the results files.
 - **Refusals:** the content sync fails, and so the build, with an error naming the file, when a text's front
-  matter is not exactly `title` (non-empty), `date` (the folder's date, written as a real date: YAML would roll
-  2026-11-34 over), `lang` (the file's language) and
+  matter is not exactly `title` (non-empty), `date` (the folder's date, written `YYYY-MM-DD` in a YAML front
+  matter, quoted or not, as its own value: a timestamp, an alias, a key from a `<<` merge or an impossible date
+  such as 2026-11-34, which YAML would roll over, is refused; a `+++` TOML front matter too), `lang` (the file's language) and
   `reviewed_by_owner: true`; when a text has raw HTML or a link to a host outside `link_hosts` (or not
   `http`/`https`), since a post is text the owner reviews in this repository and a silent change would hide the
   mistake; when a results file is not JSON or does not match its strict schema (zod, `astro/zod`) field for field
