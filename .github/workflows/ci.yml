@@ -26,9 +26,9 @@ permissions:
 jobs:
   # The site is built by Astro from this repository and zorzo-api's domain folder at main (docs/lld.md, "Stack"):
   # the real build must pass, then the build tests (fixture rounds, fixture domain) and the browser tests, which
-  # build the site with the fixture rounds into dist-test/, then the edge tests, which serve that build in wrangler
-  # pages dev with the edge function (the Playwright `edge` project, then npm run test:edge). (The job keeps its name:
-  # branch protection may require it.)
+  # build the site with the fixture rounds into dist-test/. The edge tests serve that build in wrangler pages dev with
+  # the edge function (npm run test:edge, and the Playwright `edge` project). (The job keeps its name: branch
+  # protection may require it.)
   browser-tests:
     runs-on: ubuntu-latest
     env:
@@ -47,10 +47,10 @@ jobs:
       - run: npm run fetch-api
       - run: npm run build
       - run: npm run test:build
+      - run: npm run build:test
+      - run: npm run test:edge
       - run: npx playwright install --with-deps chromium
       - run: npx playwright test
-      # dist-test/ is the build Playwright's first web server made
-      - run: npm run test:edge
       - uses: actions/upload-artifact@v4
         if: failure()
         with:

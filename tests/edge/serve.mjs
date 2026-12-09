@@ -5,11 +5,13 @@ import { startEdge } from "./runtime.mjs";
 
 const port = Number(process.argv[2]);
 if (!Number.isInteger(port)) throw new Error("usage: node tests/edge/serve.mjs PORT");
-const edge = await startEdge({ port });
-console.log(`edge runtime on ${edge.url}`);
+// registered before the runtime starts: a signal while it starts exits, and runtime.mjs's exit backstop ends it
+let edge;
 for (const signal of ["SIGINT", "SIGTERM"]) {
   process.once(signal, async () => {
-    await edge.stop();
+    await edge?.stop();
     process.exit(0);
   });
 }
+edge = await startEdge({ port });
+console.log(`edge runtime on ${edge.url}`);

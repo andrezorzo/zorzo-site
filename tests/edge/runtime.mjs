@@ -16,6 +16,7 @@ const PROJECT_PARTS = ["functions", "edge", "wrangler.toml"];
 const REAL_FUNCTIONS = "real-functions";   // the probe's copy of functions/, beside it so relative imports resolve
 const START_TIMEOUT_MS = 60_000;
 const POLL_MS = 200;
+const STOP_TIMEOUT_MS = 10_000;   // after SIGTERM, how long the runtime has before SIGKILL
 
 const probeSource = (chained) => `// added by tests/edge/runtime.mjs: marks every answer that ran Function code
 ${chained ? `import { onRequest as real } from "../${REAL_FUNCTIONS}/_middleware.js";\n` : ""}
@@ -75,30 +76,52 @@ export async function startEdge({ site = "dist-test", args = [], port } = {}) {
   let output = "";
   child.stdout.on("data", (chunk) => { output += chunk; });
   child.stderr.on("data", (chunk) => { output += chunk; });
-  const exited = new Promise((resolve) => child.once("exit", resolve));
+  const running = () => child.exitCode === null && child.signalCode === null;
 
-  let stopped = false;
-  const stop = async () => {
-    if (!stopped) {
-      stopped = true;
-      if (child.exitCode === null && child.signalCode === null) {
-        try { process.kill(-child.pid, "SIGTERM"); } catch { /* already gone */ }
-        await exited;
-      }
-      rmSync(dir, { recursive: true, force: true });
+  // the signal goes to the whole group (wrangler and its workerd), which may outlive wrangler itself
+  const signalGroup = (signal) => {
+    try {
+      process.kill(-child.pid, signal);
+      return true;
+    } catch (error) {
+      if (error.code === "ESRCH") return false;   // the group is gone
+      throw error;
     }
+  };
+  // if this process exits without stop() (a crash, process.exit), the runtime still goes with it
+  const backstop = () => {
+    try { signalGroup("SIGKILL"); } catch { /* exiting anyway */ }
+    rmSync(dir, { recursive: true, force: true });
+  };
+  process.on("exit", backstop);
+
+  let stopping;
+  const stop = () => {
+    stopping ??= (async () => {
+      signalGroup("SIGTERM");
+      const deadline = Date.now() + STOP_TIMEOUT_MS;
+      while (signalGroup(0) && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, POLL_MS));
+      signalGroup("SIGKILL");
+      process.off("exit", backstop);
+      rmSync(dir, { recursive: true, force: true });
+    })();
+    return stopping;
   };
 
   const deadline = Date.now() + START_TIMEOUT_MS;
   while (true) {
-    if (child.exitCode !== null || child.signalCode !== null) {
+    if (!running()) {
       await stop();
       throw new Error(`wrangler pages dev exited before answering:\n${output}`);
     }
-    try {
-      await fetch(`${url}/`, { redirect: "manual" });
-      return { url, stop };
-    } catch { /* not listening yet */ }
+    // ready once wrangler says it listens on this port and the port answers while it still runs: a stale server
+    // on the port makes wrangler fail, never pass for this one
+    if (output.includes(`Ready on ${url}`)) {
+      try {
+        await fetch(`${url}/`, { redirect: "manual" });
+        if (running()) return { url, stop };
+      } catch { /* not listening yet */ }
+    }
     if (Date.now() > deadline) {
       await stop();
       throw new Error(`wrangler pages dev did not answer within ${START_TIMEOUT_MS} ms:\n${output}`);

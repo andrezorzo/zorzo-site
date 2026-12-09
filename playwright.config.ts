@@ -4,7 +4,8 @@ import { defineConfig, devices } from "@playwright/test";
 const PORT = 4174;
 // the same build behind Pages' local runtime, for the `edge` project
 const EDGE_PORT = 4175;
-const EDGE_SPECS = /edge-.*\.spec\.ts$/;
+// matched against the absolute path, so anchored to the file name
+const EDGE_SPECS = /(^|[\\/])edge-[^\\/]*\.spec\.ts$/;
 
 // The tests run against the built site: `npm run build:test` builds it with the fixture rounds into dist-test/
 // (the corpus sections from the zorzo-api checkout at ZORZO_API_DIR), and tools/serve.py serves it. The tests answer

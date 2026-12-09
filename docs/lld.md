@@ -439,6 +439,7 @@ body (a static answer is byte for byte the built file). `tests/edge/serve.mjs` s
 
 ## 10. Open questions
 
-- Deploy (Pages builds the site from this repository with `npm run fetch-api && ZORZO_API_DIR=.zorzo-api npm run
-  build` and serves `dist/`) is planned with the deploy feature (zorzo-api F05-T02). The modules are bundled into
+- Deploy: Pages builds the site from this repository with `npm run fetch-api && ZORZO_API_DIR=.zorzo-api npm run
+  build` and serves `dist/`, with the edge function of section 9 "Edge function". The Pages project and its
+  records are in zorzo-api F05-T02 (`infra/terraform/` and the task's folder). The modules are bundled into
   hashed file names, so a visitor never mixes old and new modules; the results files are not deployed.
