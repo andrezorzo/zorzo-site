@@ -279,7 +279,7 @@ describe("a corpus post", () => {
 
   test("refuses a corpus file whose front matter repeats a key", () => {
     // yaml refuses it, while the ingest's PyYAML would keep the last value: the build stops instead of guessing
-    refusesPosts(({ corpus }) => edit(corpus("notes-on-the-site-en.md"), "lang: en\n", "lang: en\nlang: pt\n"), "notes-on-the-site-en.md");
+    refusesPosts(({ corpus }) => edit(corpus("notes-on-the-site-en.md"), "lang: en\n", "lang: en\nlang: pt\n"), "notes-on-the-site-en.md: its front matter is not readable YAML");
   });
 
   test("refuses a corpus post without its other language", () => {
