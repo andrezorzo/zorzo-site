@@ -16,7 +16,10 @@ const PROJECT_PARTS = ["functions", "edge", "wrangler.toml"];
 const REAL_FUNCTIONS = "real-functions";   // the probe's copy of functions/, beside it so relative imports resolve
 const START_TIMEOUT_MS = 60_000;
 const POLL_MS = 200;
-const STOP_TIMEOUT_MS = 10_000;   // after SIGTERM, how long the runtime has before SIGKILL
+// after SIGTERM, how long the runtime has before SIGKILL: well inside Playwright's gracefulShutdown timeout (10 s),
+// so serve.mjs is never killed before it kills the runtime
+const STOP_TIMEOUT_MS = 5_000;
+const ANSI = /\x1b\[[0-9;]*m/g;
 
 const probeSource = (chained) => `// added by tests/edge/runtime.mjs: marks every answer that ran Function code
 ${chained ? `import { onRequest as real } from "../${REAL_FUNCTIONS}/_middleware.js";\n` : ""}
@@ -69,7 +72,8 @@ export async function startEdge({ site = "dist-test", args = [], port } = {}) {
     {
       cwd: dir,
       detached: true,   // its own process group, so stop() also ends workerd
-      env: { ...process.env, WRANGLER_SEND_METRICS: "false" },
+      // plain output, so the ready line can be read (Playwright starts its web servers with FORCE_COLOR=1)
+      env: { ...process.env, WRANGLER_SEND_METRICS: "false", NO_COLOR: "1", FORCE_COLOR: "0" },
       stdio: ["ignore", "pipe", "pipe"],
     },
   );
@@ -89,8 +93,9 @@ export async function startEdge({ site = "dist-test", args = [], port } = {}) {
     }
   };
   // if this process exits without stop() (a crash, process.exit), the runtime still goes with it
+  let gone = false;   // stop() saw the group end: its id may belong to someone else by now
   const backstop = () => {
-    try { signalGroup("SIGKILL"); } catch { /* exiting anyway */ }
+    if (!gone) try { signalGroup("SIGKILL"); } catch { /* exiting anyway */ }
     rmSync(dir, { recursive: true, force: true });
   };
   process.on("exit", backstop);
@@ -101,7 +106,8 @@ export async function startEdge({ site = "dist-test", args = [], port } = {}) {
       signalGroup("SIGTERM");
       const deadline = Date.now() + STOP_TIMEOUT_MS;
       while (signalGroup(0) && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, POLL_MS));
-      signalGroup("SIGKILL");
+      if (signalGroup(0)) signalGroup("SIGKILL");
+      gone = true;
       process.off("exit", backstop);
       rmSync(dir, { recursive: true, force: true });
     })();
@@ -116,7 +122,7 @@ export async function startEdge({ site = "dist-test", args = [], port } = {}) {
     }
     // ready once wrangler says it listens on this port and the port answers while it still runs: a stale server
     // on the port makes wrangler fail, never pass for this one
-    if (output.includes(`Ready on ${url}`)) {
+    if (output.replace(ANSI, "").includes(`Ready on ${url}`)) {
       try {
         await fetch(`${url}/`, { redirect: "manual" });
         if (running()) return { url, stop };
