@@ -1,0 +1,6 @@
+# The Pages project's Function runtime config, in production and in the edge tests alike (docs/lld.md, "Edge
+# function"). With pages_build_output_dir set, this file is the source of truth for the fields it holds.
+name = "zorzo-site"
+pages_build_output_dir = "dist"
+# the date of the workerd that wrangler 4.167.0 pins
+compatibility_date = "2026-11-23"

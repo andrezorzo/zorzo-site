@@ -3,6 +3,7 @@
 
 import { execFileSync, spawnSync } from "node:child_process";
 import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -13,6 +14,16 @@ export const DOMAIN = "domains/zorzo/src/domain_zorzo";
 export const FIRST = "2026-12-04-first-round";
 export const SECOND = "2026-12-18-second-round";
 const BUILD_TIMEOUT_MS = 180_000;
+
+/** A port nobody listens on at 127.0.0.1 right now. */
+export const freePort = () => new Promise((resolve, reject) => {
+  const probe = createServer();
+  probe.once("error", reject);
+  probe.listen(0, "127.0.0.1", () => {
+    const { port } = probe.address();
+    probe.close(() => resolve(port));
+  });
+});
 
 const temps = [];
 // A build's output and its content cache live inside the project, on its disk: Astro moves files into the output

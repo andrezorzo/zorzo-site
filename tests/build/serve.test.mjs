@@ -9,19 +9,11 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { copyFileSync, mkdirSync, symlinkSync, writeFileSync } from "node:fs";
 import http from "node:http";
-import net from "node:net";
 import path from "node:path";
 import { after, before, test } from "node:test";
-import { cleanUp, ROOT, tempDir } from "./helpers.mjs";
+import { cleanUp, freePort, ROOT, tempDir } from "./helpers.mjs";
 
 let server, port;
-
-const freePort = () => new Promise((resolve) => {
-  const probe = net.createServer().listen(0, "127.0.0.1", () => {
-    const { port } = probe.address();
-    probe.close(() => resolve(port));
-  });
-});
 
 /** The response to a GET for `target`, sent as written (no path normalization). */
 const get = (target) => new Promise((resolve, reject) => {

@@ -14,3 +14,5 @@ dist-test/
 .astro/
 # the zorzo-api checkout npm run fetch-api makes for the build
 .zorzo-api/
+# wrangler's local folder, from a manual npx wrangler run here (the edge tests keep theirs in .test-tmp/)
+.wrangler/
