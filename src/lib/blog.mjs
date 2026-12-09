@@ -22,48 +22,49 @@ export async function rounds() {
 
 /**
  * Every corpus post, newest `updated` first (the English file's): { slug, date, posts: { en, pt }, series }, where
- * `series` is null or { name: { en, pt }, part, of, prev, next }, prev and next being null or the neighbouring part's
- * { slug, title: { en, pt } }.
+ * `series` is null or { name: { en, pt }, part, of, parts, prev, next }: `parts` the series' posts in order, prev
+ * and next the neighbouring parts or null. Read once per build.
  */
-export async function corpusPosts() {
+let corpus = null;
+export function corpusPosts() {
+  corpus ??= readCorpusPosts();
+  return corpus;
+}
+async function readCorpusPosts() {
   const bySlug = new Map();
   for (const post of await getCollection("corpusPosts")) {
     const slug = post.id.replace(/-(en|pt)$/, "");
-    if (!bySlug.has(slug)) bySlug.set(slug, { slug, posts: {} });
+    if (!bySlug.has(slug)) bySlug.set(slug, { slug, posts: {}, series: null });
     bySlug.get(slug).posts[post.data.lang] = post;
   }
   const all = [...bySlug.values()];
+  const series = new Map();   // the English name → the parts, in order
   for (const post of all) {
-    const { en, pt } = post.posts;
-    post.date = en.data.updated;
-    post.series = null;
-    if (en.data.series === undefined) continue;
-    const parts = all.filter((p) => p.posts.en.data.series === en.data.series).sort((a, b) => a.posts.en.data.part - b.posts.en.data.part);
-    const i = parts.indexOf(post);
-    const link = (p) => (p ? { slug: p.slug, title: { en: p.posts.en.data.title, pt: p.posts.pt.data.title } } : null);
-    post.series = {
-      name: { en: en.data.series, pt: pt.data.series },
-      part: en.data.part,
-      of: parts.length,
-      prev: link(parts[i - 1]),
-      next: link(parts[i + 1]),
-    };
+    post.date = post.posts.en.data.updated;
+    const name = post.posts.en.data.series;
+    if (name !== undefined) series.set(name, [...(series.get(name) ?? []), post]);
+  }
+  for (const parts of series.values()) {
+    parts.sort((a, b) => a.posts.en.data.part - b.posts.en.data.part);
+    parts.forEach((post, i) => {
+      const { en, pt } = post.posts;
+      post.series = { name: { en: en.data.series, pt: pt.data.series }, part: en.data.part, of: parts.length, parts, prev: parts[i - 1] ?? null, next: parts[i + 1] ?? null };
+    });
   }
   return all.sort((a, b) => newestFirst(a.date, b.date) || newestFirst(b.slug, a.slug));
 }
 
 /**
  * The blog index's corpus list: single posts and series (newest first, a series placed by its newest part), each
- * { date, posts: [post] } with a series' parts in order and its `series` set.
+ * { date, posts: [post] }, a series' parts in order (its name is posts[0].series.name).
  */
 export async function corpusList() {
-  const posts = await corpusPosts(), items = [], seen = new Set();
-  for (const post of posts) {
-    if (!post.series) items.push({ date: post.date, series: null, posts: [post] });
-    else if (!seen.has(post.series.name.en)) {
-      seen.add(post.series.name.en);
-      const parts = posts.filter((p) => p.series?.name.en === post.series.name.en).sort((a, b) => a.series.part - b.series.part);
-      items.push({ date: post.date, series: post.series.name, posts: parts });
+  const items = [], seen = new Set();
+  for (const post of await corpusPosts()) {
+    if (!post.series) items.push({ date: post.date, posts: [post] });
+    else if (!seen.has(post.series.parts)) {
+      seen.add(post.series.parts);
+      items.push({ date: post.date, posts: post.series.parts });
     }
   }
   return items;
@@ -74,15 +75,14 @@ export async function figuresOf(slug) {
   return (await getEntry("figures", `${slug}/figures.yaml`))?.data.figures ?? [];
 }
 
-/** getStaticPaths for a locale's blog pages, /blog/<slug>/: the rounds and the corpus posts, whose slugs never clash. */
+/**
+ * getStaticPaths for a locale's blog pages, /blog/<slug>/: the rounds and the corpus posts. Their slugs never
+ * clash: the content sync refuses a corpus post named like a round folder.
+ */
 export async function blogPaths(locale) {
   const [all, posts] = await Promise.all([rounds(), corpusPosts()]);
-  const paths = [
+  return [
     ...all.map((round) => ({ params: { slug: round.name }, props: { round, locale } })),
     ...posts.map((post) => ({ params: { slug: post.slug }, props: { post, locale } })),
   ];
-  const slugs = paths.map((p) => p.params.slug);
-  const clash = slugs.find((slug, i) => slugs.indexOf(slug) !== i);
-  if (clash) throw new Error(`blog: a corpus post and a round are both named ${clash}`);
-  return paths;
 }

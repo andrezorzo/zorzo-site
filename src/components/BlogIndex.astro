@@ -23,8 +23,8 @@ const title = (post: any) => post.posts[locale].data.title;
     {posts.length > 0 && <h2>{t.blog.posts}</h2>}
     {posts.length > 0 && (
       <ol class="corpus-list">
-        {posts.map((item) => item.series
-          ? <li class="corpus-series"><time datetime={item.date}>{item.date}</time> <span class="series-name">{item.series[locale]}</span><ol>{item.posts.map((post) => <li><a href={href(post)}>{title(post)}</a></li>)}</ol></li>
+        {posts.map((item) => item.posts[0].series
+          ? <li class="corpus-series"><time datetime={item.date}>{item.date}</time> <span class="series-name">{item.posts[0].series.name[locale]}</span><ol>{item.posts.map((post) => <li><a href={href(post)}>{title(post)}</a></li>)}</ol></li>
           : <li><time datetime={item.date}>{item.date}</time> <a href={href(item.posts[0])}>{title(item.posts[0])}</a></li>)}
       </ol>
     )}

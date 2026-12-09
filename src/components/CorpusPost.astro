@@ -2,7 +2,7 @@
 // A corpus post in one language (zorzo-api F04-T09; docs/lld.md, "Blog"): the bar, the `updated` date, the title,
 // the series line and links, and the prose from zorzo-api's corpus file through the post rules (src/markdown/),
 // heading ids dropped. The prose is split before each <h2> (the post rules leave no raw HTML, and text is escaped,
-// so only a heading starts one), and each figure from zorzo-site closes the section whose heading it names.
+// so only a `#` heading starts one), and each figure from zorzo-site closes the section whose heading it names.
 import { Image } from "astro:assets";
 import Base from "../layouts/Base.astro";
 import BlogBar from "./BlogBar.astro";
@@ -19,19 +19,16 @@ const path = `/blog/${post.slug}/`;
 const date = entry.data.updated;
 const html = (entry.rendered?.html ?? "").replace(/<(h[1-6]) id="[^"]*">/g, "<$1>");
 
-/** A heading's text as the page shows it: tags dropped, entities decoded. */
-const headingText = (inner: string) => inner.replace(/<[^>]+>/g, "")
-  .replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16))).replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(Number(d)))
-  .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&amp;/g, "&").trim();
-
+// The i-th <h2> opens the i-th `#` section the content sync read (`sections`), so a figure names its section by the
+// same heading text the sync checked it against.
 const figures = await figuresOf(post.slug);
-const sections = html.split(/(?=<h2>)/).map((part) => {
-  const heading = /^<h2>([\s\S]*?)<\/h2>/.exec(part)?.[1];
-  const title = heading === undefined ? null : headingText(heading);
-  return { html: part, figures: figures.filter((f: any) => title !== null && f.section[locale] === title) };
-});
-const placed = sections.reduce((n, s) => n + s.figures.length, 0);
-if (placed !== figures.length) throw new Error(`figures/${post.slug}/figures.yaml: a figure's section is no heading of ${entry.id}.md`);
+const parts = html.split(/(?=<h2>)/);
+const intro = parts[0]?.startsWith("<h2>") ? "" : (parts.shift() ?? "");
+if (parts.length !== entry.data.sections.length) throw new Error(`${entry.id}.md: write its sections as # headings (${parts.length} rendered, ${entry.data.sections.length} read)`);
+const sections = [
+  { html: intro, figures: [] },
+  ...parts.map((part, i) => ({ html: part, figures: figures.filter((f: any) => f.section[locale] === entry.data.sections[i]) })),
+];
 ---
 <Base locale={locale} path={path} title={`${entry.data.title} · ${AUTHOR}`} description={entry.data.title} ogType="article">
   <main class="content blog">

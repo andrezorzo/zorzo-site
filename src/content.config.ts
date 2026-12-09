@@ -9,7 +9,9 @@ import { z } from "astro/zod";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { isMap, isScalar, parseDocument } from "yaml";
-import { corpusPostFiles, domainDir } from "./lib/zorzo-api.mjs";
+import { localePath, otherLocale } from "./i18n/index.mjs";
+import { SITE } from "./lib/site.mjs";
+import { corpusPostFiles, domainDir, SECTION_NAMES } from "./lib/zorzo-api.mjs";
 
 const LANGS = ["en", "pt"] as const;
 const STAGES = ["route", "answer", "judge"] as const;
@@ -22,7 +24,6 @@ const DAY_MS = 86_400_000;
 const roundsDir = path.resolve(process.env.SITE_ROUNDS || "src/content/rounds");
 /** The figures folder, one folder per corpus post: src/content/figures, or SITE_FIGURES (the tests). */
 const figuresDir = path.resolve(process.env.SITE_FIGURES || "src/content/figures");
-const SITE = "https://zorzo.dev.br";
 
 /** A real calendar date written YYYY-MM-DD. */
 function isDate(value: string) {
@@ -86,11 +87,11 @@ type Loader = ReturnType<typeof glob>;
 type LoadContext = Parameters<Loader["load"]>[0];
 
 /**
- * The glob loader, with `check` run on every entry it reads (with its file path, which a schema doesn't see; what
- * it returns, if anything, replaces the entry's data) and `after` once all are in the store: what fails there
- * fails the sync like a schema error.
+ * The glob loader, with `check` run on every entry it reads (with its file path, which a schema doesn't see, and
+ * its data as written, before the schema's transforms; what it returns, if anything, replaces the entry's data)
+ * and `after` once all are in the store: what fails there fails the sync like a schema error.
  */
-function checked(inner: Loader, check: (filePath: string, data: any) => any, after?: (ctx: LoadContext) => void): Loader {
+function checked(inner: Loader, check: (filePath: string, data: any, raw: any) => any, after?: (ctx: LoadContext) => void): Loader {
   return {
     ...inner,
     load: async (ctx) => {
@@ -98,7 +99,7 @@ function checked(inner: Loader, check: (filePath: string, data: any) => any, aft
         ...ctx,
         parseData: async (entry) => {
           const data = await ctx.parseData(entry);
-          return check(entry.filePath ?? "", data) ?? data;
+          return check(entry.filePath ?? "", data, entry.data) ?? data;
         },
       });
       after?.(ctx);
@@ -117,10 +118,23 @@ function checkRoundName(filePath: string) {
  * YAML options, and `date` is its own plain or quoted scalar (no alias, no key from a `<<` merge). YAML would read
  * an unquoted timestamp or an impossible date (2026-11-34) as a Date, so the written text is what's checked.
  */
+/** A Markdown file read once per build: its text, its front matter (as Astro extracts it) and its body. */
+const files = new Map<string, { source: string; front: string | undefined; start: number; body: string }>();
+function fileOf(filePath: string) {
+  let read = files.get(filePath);
+  if (!read) {
+    const source = readFileSync(filePath, "utf8");
+    const front = extractFrontmatter(source);
+    const start = front === undefined ? -1 : source.indexOf(front);
+    const body = source.replace(/^\uFEFF?\s*---\r?\n[\s\S]*?\r?\n---\r?\n?/, "");
+    read = { source, front, start, body };
+    files.set(filePath, read);
+  }
+  return read;
+}
+
 function writtenDate(filePath: string, file: string, key = "date") {
-  const source = readFileSync(filePath, "utf8");
-  const front = extractFrontmatter(source);
-  const start = front === undefined ? -1 : source.indexOf(front);
+  const { source, front, start } = fileOf(filePath);
   if (start < 3 || source.slice(start - 3, start) !== "---") throw new Error(`${file}: the front matter must be YAML, between --- lines`);
   const contents = parseDocument(front!, { customTags: ["timestamp"], merge: true, schema: "core" }).contents;
   const pair = isMap(contents) ? contents.items.find((p) => isScalar(p.key) && p.key.value === key) : undefined;
@@ -179,16 +193,16 @@ const results = defineCollection({
 
 // The FAQ and the narrative: the ingest gate is the authority on their front matter, so only the review flag and
 // the language are checked here (zorzo-api LLD "FAQ and career narrative on the site").
-const SECTION_FILE = /(?:faq|narrative)-(en|pt)\.md$/;
+const SECTION_FILE = new RegExp(`(?:${SECTION_NAMES.join("|")})-(en|pt)\\.md$`);
 const sections = defineCollection({
   loader: checked(
-    glob({ pattern: "corpus/{faq,narrative}-{en,pt}.md", base: domainDir(), generateId: idOf }),
+    glob({ pattern: `corpus/{${SECTION_NAMES.join(",")}}-{en,pt}.md`, base: domainDir(), generateId: idOf }),
     (filePath, data) => {
       const lang = SECTION_FILE.exec(filePath)?.[1];
       if (data.lang !== lang) throw new Error(`${path.basename(filePath)}: lang must be the file's language (${lang})`);
     },
     (ctx) => {
-      for (const name of ["faq", "narrative"]) {
+      for (const name of SECTION_NAMES) {
         for (const lang of LANGS) {
           if (!ctx.store.get(`corpus/${name}-${lang}`)) throw new Error(`${name}-${lang}.md: the file is missing from ${path.join(domainDir(), "corpus")}`);
         }
@@ -202,14 +216,16 @@ const sections = defineCollection({
 // ingest gate stays the authority on their front matter; what the blog needs is checked here (zorzo-api LLD
 // "Published data", "Corpus posts on the blog"; docs/lld.md, "Blog"), and the ingest's other keys pass.
 const CORPUS_POST = /^(.+)-(en|pt)\.md$/;
-const otherLang = (lang: string) => (lang === "en" ? "pt" : "en");
-const pageUrl = (base: string, lang: string) => `${SITE}${lang === "en" ? "" : "/pt"}/blog/${base}/`;
+const pageUrl = (base: string, lang: string) => `${SITE}${localePath(lang, `/blog/${base}/`)}`;
+/** The id of a corpus post's other language: notes-en ↔ notes-pt. */
+const twinId = (id: string) => id.replace(/-(en|pt)$/, (_, lang) => `-${otherLocale(lang)}`);
 
 /**
- * The text of each top-level (`#`) heading of a Markdown body, outside code fences, as the page shows it: inline
- * code, emphasis and link markup dropped. A figure names its section by this text.
+ * The text of each heading of a Markdown body down to `maxDepth` (1: the `#` headings, a corpus post's sections),
+ * outside code fences, as the page shows it: inline code, emphasis and link markup dropped. A figure names its
+ * section by this text, and the page takes a post's sections in this order.
  */
-function topHeadings(body: string) {
+function headingsOf(body: string, maxDepth = 1) {
   const headings: string[] = [];
   let fence: string | null = null;
   for (const line of body.split(/\r?\n/)) {
@@ -219,19 +235,20 @@ function topHeadings(body: string) {
       continue;
     }
     if (fence !== null) continue;
-    const heading = /^ {0,3}#[ \t]+(.*?)(?:[ \t]+#+)?[ \t]*$/.exec(line);
-    if (heading) headings.push(plainHeading(heading[1]));
+    const heading = /^ {0,3}(#{1,6})[ \t]+(.*?)(?:[ \t]+#+)?[ \t]*$/.exec(line);
+    if (heading && heading[1].length <= maxDepth) headings.push(plainHeading(heading[2]));
   }
   return headings;
 }
-const plainHeading = (text: string) => text.replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/[`*_]/g, "").trim();
 
-/** Every heading of the body, at any level, outside code fences. */
-function allHeadings(body: string) {
-  return topHeadings(body.replace(/^ {0,3}#{2,6}[ \t]/gm, "# "));
-}
-
-const bodyOf = (filePath: string) => readFileSync(filePath, "utf8").replace(/^\uFEFF?\s*---\r?\n[\s\S]*?\r?\n---\r?\n?/, "");
+/** A heading's Markdown as text: link and image markup, code spans and emphasis markers dropped, the words kept. */
+const plainHeading = (text: string) => text
+  .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
+  .replace(/`([^`]*)`/g, "$1")
+  .replace(/(\*\*|__)(?=\S)(.+?)(?<=\S)\1/g, "$2")
+  .replace(/\*(?=\S)(.+?)(?<=\S)\*/g, "$1")
+  .replace(/(^|[^\p{L}\p{N}_])_(?=\S)(.+?)(?<=\S)_(?![\p{L}\p{N}_])/gu, "$1$2")
+  .trim();
 
 const corpusPostSchema = z.looseObject({
   doc_key: text,
@@ -258,8 +275,10 @@ function checkCorpusPost(filePath: string, data: z.infer<typeof corpusPostSchema
   const updated = writtenDate(filePath, file, "updated");
   if (!isDate(updated)) throw new Error(`${file}: updated must be a real date written YYYY-MM-DD`);
   if (data.source_url !== pageUrl(base, lang)) throw new Error(`${file}: source_url must be the post's page, ${pageUrl(base, lang)}`);
-  if (allHeadings(bodyOf(filePath)).includes(data.title)) throw new Error(`${file}: a heading repeats the title; the page writes the title, and the post's sections start at #`);
-  return { ...data, updated };
+  const { body } = fileOf(filePath);
+  if (headingsOf(body, 6).includes(data.title)) throw new Error(`${file}: a heading repeats the title; the page writes the title, and the post's sections start at #`);
+  // the page writes each figure after the section of this heading, the i-th `#` being the i-th <h2>
+  return { ...data, updated, sections: headingsOf(body) };
 }
 
 /** The posts as a whole: each with its twin, no base named like a round, and the series rules. */
@@ -267,11 +286,10 @@ function checkCorpusPosts(ctx: LoadContext) {
   const all = new Map([...ctx.store.values()].map((e) => [e.id, e.data as any]));
   const rounds = existsSync(roundsDir) ? readdirSync(roundsDir) : [];
   for (const [id, data] of all) {
-    const [, base, lang] = CORPUS_POST.exec(`${id}.md`)!;
-    const twin = all.get(`${base}-${otherLang(lang)}`);
-    if (!twin) throw new Error(`${id}.md: a corpus post needs its other language, ${base}-${otherLang(lang)}.md, also of kind post`);
+    const base = CORPUS_POST.exec(`${id}.md`)![1], twin = all.get(twinId(id));
+    if (!twin) throw new Error(`${id}.md: a corpus post needs its other language, ${twinId(id)}.md, also of kind post`);
     if (rounds.includes(base)) throw new Error(`${id}.md and the round ${path.join(roundsDir, base)}: a corpus post can't take a round's name`);
-    if (twin.part !== data.part) throw new Error(`${id}.md: part must be the same as ${base}-${otherLang(lang)}.md's`);
+    if (twin.part !== data.part) throw new Error(`${id}.md: part must be the same as ${twinId(id)}.md's`);
   }
   for (const lang of LANGS) {
     const series = new Map<string, [string, any][]>();
@@ -283,9 +301,9 @@ function checkCorpusPosts(ctx: LoadContext) {
       sorted.forEach(([id, data], i) => {
         if (data.part !== i + 1) throw new Error(`${id}.md: the parts of the series "${name}" must be 1 to ${sorted.length}, each once (part ${data.part})`);
       });
-      const twinNames = new Set(sorted.map(([id]) => all.get(id.replace(/-(en|pt)$/, `-${otherLang(lang)}`))?.series));
+      const twinNames = new Set(sorted.map(([id]) => all.get(twinId(id))?.series));
       if (twinNames.size !== 1) {
-        throw new Error(`${sorted.map(([id]) => `${id}.md`).join(", ")}: the twins of one series must share one series name in ${otherLang(lang)}`);
+        throw new Error(`${sorted.map(([id]) => `${id}.md`).join(", ")}: the twins of one series must share one series name in ${otherLocale(lang)}`);
       }
     }
   }
@@ -308,7 +326,7 @@ function checkFigures(ctx: LoadContext) {
     const file = entry.id, base = path.dirname(entry.id);
     for (const lang of LANGS) {
       if (!posts.has(`${base}-${lang}.md`)) throw new Error(`${file}: the folder names no corpus post (${base}-${lang}.md)`);
-      const headings = topHeadings(bodyOf(path.join(corpus, `${base}-${lang}.md`)));
+      const headings = headingsOf(fileOf(path.join(corpus, `${base}-${lang}.md`)).body);
       (entry.data as any).figures.forEach((figure: any, i: number) => {
         if (!headings.includes(figure.section[lang])) {
           throw new Error(`${file}: figure ${i + 1}'s section "${figure.section[lang]}" is no top-level heading of ${base}-${lang}.md`);
@@ -318,15 +336,16 @@ function checkFigures(ctx: LoadContext) {
   }
 }
 
-const IMAGE_PREFIX = "__ASTRO_IMAGE_";   // how the content sync writes an image() path it leaves to the build
 const IMAGE_FILE = /\.(png|jpe?g|webp|avif|svg)$/i;
 
-/** Each figure's image is a file of an image type in the figures file's folder tree; the sync alone doesn't open it. */
-function checkFigureImages(filePath: string, data: any) {
+/**
+ * Each figure's image, as written in the file, is a file of an image type beside it: `astro sync` leaves image()
+ * paths to the build without opening them, so a missing file would otherwise pass the sync.
+ */
+function checkFigureImages(filePath: string, _data: unknown, raw: any) {
   const file = path.relative(figuresDir, filePath);
-  data.figures.forEach((figure: any, i: number) => {
-    const written = typeof figure.image === "string" ? figure.image.replace(IMAGE_PREFIX, "") : null;
-    if (written === null) return;   // resolved by the image pipeline, which already found the file
+  raw.figures.forEach((figure: any, i: number) => {
+    const written = String(figure.image);
     const where = path.resolve(path.dirname(filePath), written);
     if (written.includes("://") || !IMAGE_FILE.test(written) || !existsSync(where)) {
       throw new Error(`${file}: figure ${i + 1}'s image ${written} is no PNG, JPEG, WebP, AVIF or SVG file beside it`);

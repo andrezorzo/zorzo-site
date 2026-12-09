@@ -10,6 +10,6 @@ const line = t.series.replace("{series}", series.name[locale]).replace("{n}", St
 ---
 <p class="series">{line}</p>
 <nav class="series-nav" id="series-nav" aria-label={series.name[locale]}>
-  {series.prev && <a rel="prev" href={localePath(locale, `/blog/${series.prev.slug}/`)}><span>{t.previous}</span> {series.prev.title[locale]}</a>}
-  {series.next && <a rel="next" href={localePath(locale, `/blog/${series.next.slug}/`)}><span>{t.next}</span> {series.next.title[locale]}</a>}
+  {series.prev && <a rel="prev" href={localePath(locale, `/blog/${series.prev.slug}/`)}><span>{t.previous}</span> {series.prev.posts[locale].data.title}</a>}
+  {series.next && <a rel="next" href={localePath(locale, `/blog/${series.next.slug}/`)}><span>{t.next}</span> {series.next.posts[locale].data.title}</a>}
 </nav>
