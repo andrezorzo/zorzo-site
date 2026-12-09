@@ -1,15 +1,25 @@
 {
   "name": "zorzo-site",
   "private": true,
-  "description": "Static front of zorzo.dev.br. npm is only for the browser tests; the site itself has no build.",
+  "description": "Static front of zorzo.dev.br, built by Astro into dist/ (docs/lld.md, \"Stack\").",
   "license": "MIT",
   "scripts": {
-    "serve": "python3 tools/serve.py 4173",
-    "test": "playwright test"
+    "build": "ASTRO_TELEMETRY_DISABLED=1 astro build --force",
+    "build:test": "ASTRO_TELEMETRY_DISABLED=1 SITE_ROUNDS=tests/fixtures/rounds astro build --force --outDir dist-test",
+    "serve": "npm run build && python3 tools/serve.py 4173",
+    "fetch-api": "sh tools/fetch-zorzo-api.sh",
+    "test": "playwright test",
+    "test:build": "node --test --test-concurrency=1 tests/build/*.test.mjs"
   },
   "devDependencies": {
+    "@astrojs/markdown-remark": "7.3.10",
     "@playwright/test": "1.64.1",
     "ajv": "8.20.0",
-    "ajv-formats": "3.0.1"
+    "ajv-formats": "3.0.1",
+    "astro": "7.4.13",
+    "yaml": "2.9.1"
+  },
+  "engines": {
+    "node": ">=22.23.4"
   }
 }

@@ -1,0 +1,85 @@
+{
+  "lang": "pt-BR",
+  "hreflang": "pt-BR",
+  "name": "Português",
+  "head": {
+    "title": "André de Castro Zorzo",
+    "description": "Engenheiro backend sênior. Python, AWS, sistemas distribuídos e integração com IA (MCP). Remoto para times dos EUA desde 2006.",
+    "ogTitle": "André de Castro Zorzo — Engenheiro Backend",
+    "ogDescription": "Python, AWS, sistemas distribuídos e integração com IA. Remoto para times dos EUA desde 2006."
+  },
+  "hero": {
+    "typed": "construindo sistemas inteligentes",
+    "role": "Senior backend engineer · IA aplicada",
+    "askLabel": "Pergunte sobre o trabalho do André",
+    "send": "Perguntar",
+    "close": "Fechar",
+    "telemetry": "telemetria",
+    "newConversation": "Nova conversa",
+    "privacy": "Sobretudo free tiers de IA: perguntas podem ser usadas para treino. Não digite dados pessoais.",
+    "resume": "Currículo (PDF)",
+    "more": "carreira · trabalhos · perguntas · contato"
+  },
+  "career": {
+    "heading": "carreira",
+    "lede": "Engenheiro backend sênior. Construo sistemas que não podem cair: pipelines em tempo real, APIs serverless na AWS e a integração que deixa agentes de IA usarem essas APIs.",
+    "ledeSub": "Passo Fundo, RS. Trabalho remoto com times dos EUA desde 2006.",
+    "strip": "24 anos, em escala",
+    "years": "anos",
+    "now": "hoje",
+    "present": "atual",
+    "roles": {
+      "titan": "Backend AWS do zero para um construtor de sites e CMS no-code. API REST serverless, integração MCP para edição assistida por IA.",
+      "aleo": "Ferramentas para uma Layer 1 de conhecimento zero: ingestão de dados on-chain em Python, API REST e explorer públicos, monitoramento da rede.",
+      "alert": "Do console do cliente em PHP à plataforma Python cloud-native por trás de um SOC 24/7 que protege mais de 4.000 organizações.",
+      "instrodi": "Co-desenvolvi o Cyclos, plataforma open-source para moedas comunitárias, em PHP e depois em Java. Sistemas PHP/MySQL e o CMS da empresa.",
+      "governmentName": "Governo do Estado do RS",
+      "government": "Primeiro emprego: portal da intranet do estado em PHP e os servidores Linux onde ele rodava."
+    }
+  },
+  "work": {
+    "heading": "trabalhos",
+    "soc": { "title": "O painel do SOC", "body": "Painel de incidentes em tempo real projetado na sala de operações, agregando dezenas de incidentes por minuto de todos os clientes. Redis como store principal, alimentado por polling e por um endpoint push, para nenhum analista agir sobre uma visão desatualizada." },
+    "correlation": { "title": "Correlação de ameaças entre clientes", "body": "Assumi um pipeline ETL inacabado, entreguei sozinho e mantive por anos. Ele alimentava o Elasticsearch para os analistas enxergarem um mesmo ataque atingindo vários clientes ao mesmo tempo." },
+    "datacenter": { "title": "Multi-datacenter para compliance no Reino Unido", "body": "Visibilidade total e failover entre datacenters, e a migração de EC2 para ECS." },
+    "distributed": "Sistemas distribuídos",
+    "cms": { "title": "Um CMS que agentes de IA conseguem operar", "body": "API REST serverless em Lambda e API Gateway, exposta via MCP para um assistente de IA criar e editar o conteúdo do site diretamente." }
+  },
+  "projects": {
+    "heading": "projetos",
+    "prosa": "Busca semântica em PDFs técnicos que responde com a seção e a página exatas.",
+    "noteBefore": "Projetos novos aparecem primeiro no ",
+    "noteAfter": "."
+  },
+  "faq": { "heading": "perguntas" },
+  "contact": {
+    "heading": "contato",
+    "body": "Está construindo algo que precisa de um engenheiro backend que mantém sistemas no ar há duas décadas? Me manda uma mensagem.",
+    "email": "Enviar e-mail",
+    "resume": "Baixar currículo (PDF)"
+  },
+  "footer": {
+    "privacy": "As respostas usam os free tiers de OpenRouter e Google e, quando eles acabam, um modelo pago no OpenRouter, com teto diário. Perguntas e trechos enviados podem ser usados por eles para treinar modelos."
+  },
+  "blog": {
+    "blurb": "Notas de construção: o que eu medi, o que errei, o que mudou.",
+    "empty": "Primeiro post em breve.",
+    "results": "Medições",
+    "stage": "Estágio",
+    "provenance": "Medido no commit {commit} · conjunto de avaliação {eval_set} · versão do corpus {corpus} · configuração de modelos {config}.",
+    "candidate": "Candidato",
+    "run": "Data da execução",
+    "probe": "Sonda",
+    "requests": "Requisições",
+    "failures": "Falhas",
+    "unmeasured": "Sem medida",
+    "passed": "passou",
+    "failed": "falhou",
+    "target": "meta",
+    "reported": "informativa",
+    "notMeasured": "não medida",
+    "none": "nenhuma",
+    "kinds": { "rate_limited": "limite de taxa", "timeout": "tempo esgotado", "empty": "vazia", "schema_miss": "fora do schema", "other": "outra" },
+    "decimal": ","
+  }
+}

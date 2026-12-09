@@ -1,0 +1,97 @@
+---
+// A round's measurements, from its results files (never from the post's text): the provenance line, then one
+// table per stage, in the order route, answer, judge, one row per candidate sorted by name (docs/lld.md, "Blog").
+// Numbers are rounded to three decimals with the language's decimal mark; a value that misses a different target
+// gets more digits, up to six, until the two don't print the same.
+import { strings } from "../i18n/index.mjs";
+
+interface Props { results: any[]; locale: "en" | "pt" }
+const { results, locale } = Astro.props;
+const t = strings[locale].blog;
+
+const STAGES = ["route", "answer", "judge"];
+const FAILURE_KINDS = ["rate_limited", "timeout", "empty", "schema_miss", "other"];
+const DECIMALS = 3;
+const MAX_DECIMALS = 6;
+const HASH_SHOWN = 12;
+const DASH = "—";
+const byText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+
+/** x rounded to d decimals, an exact tie to the even digit (as Python's format does, so pages don't change). */
+function fixed(x: number, d: number) {
+  const exact = Math.abs(x).toFixed(100);
+  const [int, frac] = exact.split(".");
+  if (/^50*$/.test(frac.slice(d))) {
+    let n = BigInt(int + frac.slice(0, d));
+    if (n % 2n === 1n) n += 1n;
+    const s = n.toString().padStart(d + 1, "0");
+    const out = d ? `${s.slice(0, -d)}.${s.slice(-d)}` : s;
+    return (x < 0 && n !== 0n ? "-" : "") + out;
+  }
+  return x.toFixed(d);
+}
+/** A float rounded with no trailing zeros, in the language's decimal mark; null is a dash. */
+function float(value: number | null, d = DECIMALS) {
+  if (value === null) return DASH;
+  const s = fixed(value, d).replace(/0+$/, "").replace(/\.$/, "");
+  return s.replace(".", t.decimal);
+}
+const count = (value: number | null) => (value === null ? DASH : String(value));
+
+function metricCell(m: any) {
+  if (!m) return DASH;
+  const { value, target } = m;
+  let d = DECIMALS;
+  // a value that misses its target never prints as the target (0.9996 against 1 is not "1 · target 1")
+  while (value !== null && target !== null && value !== target && d < MAX_DECIMALS && float(value, d) === float(target, d)) d += 1;
+  const parts = [value === null ? t.notMeasured : float(value, d)];
+  if (target === null) parts.push(t.reported);
+  else parts.push(`${t.target} ${float(target, d)}`, m.passed ? t.passed : t.failed);
+  return parts.join(" · ");
+}
+const failuresCell = (f: any) => FAILURE_KINDS.filter((k) => f[k]).map((k) => `${(t.kinds as any)[k]} ${f[k]}`).join(", ") || t.none;
+const short = (values: string[]) => [...new Set(values)].sort(byText).map((v) => v.slice(0, HASH_SHOWN)).join(", ");
+
+const provenance = t.provenance
+  .replace("{commit}", short(results.map((r) => r.commit)))
+  .replace("{eval_set}", [...new Set(results.map((r) => r.eval_set as string))].sort(byText).join(", "))
+  .replace("{corpus}", short(results.map((r) => String(r.corpus_version))))
+  .replace("{config}", short(results.map((r) => r.model_config_version)));
+
+const tables = STAGES.map((stage) => {
+  const rows = results.filter((r) => r.stage === stage).sort((a, b) => byText(a.candidate, b.candidate));
+  const columns: [string, string][] = [];
+  for (const row of rows) for (const m of row.metrics) if (!columns.some(([n, l]) => n === m.name && l === m.lang)) columns.push([m.name, m.lang]);
+  const head = [t.candidate, t.run, t.probe, ...columns.map(([n, l]) => `${n} (${l})`), t.requests, "p50 / p95 ms", t.failures, t.unmeasured];
+  const body = rows.map((row) => ({
+    candidate: row.candidate,
+    cells: [
+      row.round,
+      row.probe.passed ? t.passed : t.failed,
+      ...columns.map(([n, l]) => metricCell(row.metrics.find((m: any) => m.name === n && m.lang === l))),
+      `${count(row.calls.requests)} (${count(row.calls.successes)} ok)`,
+      `${count(row.calls.p50_ms)} / ${count(row.calls.p95_ms)}`,
+      failuresCell(row.calls.failures),
+      count(row.failed_to_measure),
+    ],
+  }));
+  return { stage, head, body };
+}).filter(({ body }) => body.length);
+---
+<section class="post-results">
+  <h2>{t.results}</h2>
+  <p class="provenance">{provenance}</p>
+  {tables.map(({ stage, head, body }) => (
+    <Fragment>
+      <h3>{t.stage}: {stage}</h3>
+      <div class="table-scroll" role="region" tabindex="0" aria-label={`${t.stage}: ${stage}`}>
+        <table class="results">
+          <thead><tr>{head.map((cell) => <th scope="col">{cell}</th>)}</tr></thead>
+          <tbody>
+            {body.map(({ candidate, cells }) => <tr><th scope="row">{candidate}</th>{cells.map((cell) => <td>{cell}</td>)}</tr>)}
+          </tbody>
+        </table>
+      </div>
+    </Fragment>
+  ))}
+</section>

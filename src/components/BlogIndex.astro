@@ -1,0 +1,24 @@
+---
+// The blog index in one language: the posts newest first, or the note that the first one is coming.
+import Base from "../layouts/Base.astro";
+import BlogBar from "./BlogBar.astro";
+import { localePath, strings } from "../i18n/index.mjs";
+import { rounds } from "../lib/blog.mjs";
+
+interface Props { locale: "en" | "pt" }
+const { locale } = Astro.props;
+const t = strings[locale];
+const AUTHOR = "André de Castro Zorzo";
+const all = await rounds();
+---
+<Base locale={locale} path="/blog/" title={`Blog · ${AUTHOR}`} description={t.blog.blurb} ogType="website">
+  <main class="content blog">
+    <BlogBar locale={locale} path="/blog/" />
+    <h1><span class="path" aria-hidden="true">~/andre/</span>blog</h1>
+    <p class="lede">{t.blog.blurb}</p>
+    {all.length
+      ? <ol class="post-list">{all.map((round) => <li><time datetime={round.date}>{round.date}</time> <a href={localePath(locale, `/blog/${round.name}/`)}>{round.posts[locale].data.title}</a></li>)}</ol>
+      : <p class="note">{t.blog.empty}</p>}
+    <footer class="foot"><p><a href={localePath(locale, "/")}>{AUTHOR}</a></p></footer>
+  </main>
+</Base>

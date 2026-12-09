@@ -1,0 +1,234 @@
+// F05-T01, AC1: the site built by Astro from the fixture rounds and the fixture zorzo-api, one language per page,
+// English at / and Portuguese under /pt/; and the rendering rules of the posts' tables and of the corpus sections
+// (zorzo-api LLD "FAQ and career narrative on the site"; docs/lld.md, "Blog" and "Corpus sections").
+//
+// Run with: npm run test:build
+
+import assert from "node:assert/strict";
+import { readFileSync, writeFileSync } from "node:fs";
+import path from "node:path";
+import { after, before, describe, test } from "node:test";
+import { astro, byId, cells, cleanUp, DOMAIN, edit, editResults, FIRST, fixtureApi, fixtureRounds, page, ROOT, SECOND, startTags, textOf } from "./helpers.mjs";
+
+const SITE = "https://zorzo.dev.br";
+const en = JSON.parse(readFileSync(path.join(ROOT, "src", "i18n", "en.json"), "utf8"));
+const pt = JSON.parse(readFileSync(path.join(ROOT, "src", "i18n", "pt.json"), "utf8"));
+const STRINGS = { en, pt };
+const PAGES = ["/", "/blog/", `/blog/${FIRST}/`, `/blog/${SECOND}/`];
+const at = (locale, urlPath) => (locale === "en" ? urlPath : `/pt${urlPath}`);
+
+/** What only a page of this locale says, per page kind. */
+function ownText(locale, urlPath) {
+  const t = STRINGS[locale];
+  if (urlPath === "/") return [t.career.lede, t.hero.privacy, t.footer.privacy, t.contact.body];
+  if (urlPath === "/blog/") return [t.blog.blurb];
+  return [t.blog.results, t.blog.candidate, t.blog.provenance.split(" {")[0]];
+}
+
+after(cleanUp);
+
+describe("the fixture site", () => {
+  let out, api;
+  before(() => {
+    api = fixtureApi();
+    const result = astro("build", { rounds: fixtureRounds(), api: api.dir });
+    assert.equal(result.status, 0, result.output);
+    out = result.out;
+  });
+
+  test("builds each page in both languages with hreflang alternates", () => {
+    for (const urlPath of PAGES) {
+      for (const [locale, other] of [["en", "pt"], ["pt", "en"]]) {
+        const html = page(out, at(locale, urlPath));
+        assert.equal(/<html lang="([^"]+)"/.exec(html)[1], STRINGS[locale].lang, `${at(locale, urlPath)} lang`);
+        const alternates = Object.fromEntries([...html.matchAll(/<link rel="alternate" hreflang="([^"]+)" href="([^"]+)">/g)].map(([, h, u]) => [h, u]));
+        assert.deepEqual(alternates, {
+          en: `${SITE}${urlPath}`,
+          "pt-BR": `${SITE}/pt${urlPath}`,
+          "x-default": `${SITE}${urlPath}`,
+        }, `${at(locale, urlPath)} alternates`);
+        const text = textOf(html);
+        for (const own of ownText(locale, urlPath)) assert.ok(text.includes(own), `${at(locale, urlPath)} says "${own}"`);
+        for (const foreign of ownText(other, urlPath)) assert.ok(!text.includes(foreign), `${at(locale, urlPath)} doesn't say "${foreign}"`);
+      }
+    }
+  });
+
+  test("the home page carries the FAQ and the narrative of its language", () => {
+    const expected = {
+      en: { faq: ["Which languages does he use?", "Where is his code?"], narrative: ["André builds systems that have to stay up.", "Early years (2002 to 2006)"] },
+      pt: { faq: ["Quais linguagens ele usa?", "Onde está o código dele?"], narrative: ["André constrói sistemas que não podem cair.", "Começo (2002 a 2006)"] },
+    };
+    for (const [locale, other] of [["en", "pt"], ["pt", "en"]]) {
+      const html = page(out, at(locale, "/"));
+      for (const id of ["faq", "narrative"]) {
+        const section = byId(html, id);
+        assert.ok(section, `#${id} on ${at(locale, "/")}`);
+        assert.match(section, new RegExp(`<div class="doc" lang="${STRINGS[locale].lang}">`));
+        for (const line of expected[locale][id]) assert.ok(textOf(section).includes(line), `#${id} says "${line}"`);
+        for (const line of expected[other][id]) assert.ok(!textOf(section).includes(line), `#${id} doesn't say "${line}"`);
+      }
+      // `#` sits under the section's h2: the corpus headings start at h3, with no id that could clash with the page's
+      assert.match(byId(html, "faq"), /<h3>FAQ<\/h3>/);
+      assert.equal(html.match(/id="faq"/g).length, 1);
+    }
+  });
+
+  test("the blog index lists the rounds newest first", () => {
+    for (const locale of ["en", "pt"]) {
+      const links = [...page(out, at(locale, "/blog/")).matchAll(/<li><time datetime="([^"]+)">[^<]*<\/time> <a href="([^"]+)">([^<]*)<\/a><\/li>/g)];
+      assert.deepEqual(links.map(([, date, href]) => [date, href]), [
+        ["2026-12-18", at(locale, `/blog/${SECOND}/`)],
+        ["2026-12-04", at(locale, `/blog/${FIRST}/`)],
+      ]);
+      assert.deepEqual(links.map(([, , , title]) => title), locale === "en"
+        ? ["A judge on Groq", "Which model routes the questions"]
+        : ["Um juiz no Groq", "Qual modelo roteia as perguntas"]);
+    }
+  });
+
+  test("a post shows its prose and the tables from its results files", () => {
+    const html = page(out, `/blog/${FIRST}/`);
+    const text = textOf(html), all = cells(html);
+    assert.match(html, /<h1>Which model routes the questions<\/h1>/);
+    assert.ok(text.includes("What I measured") && text.includes("The chosen order"));
+    assert.match(html, /<h2>What I measured<\/h2>/);   // `#` sits under the post's h1
+    assert.ok(all.includes("google/gemini-3.5-flash-lite") && all.includes("meta/llama-5-70b"));
+    assert.ok(all.includes("0.95 · target 0.9 · passed") && all.includes("0.9 · reported"));
+    assert.ok(all.includes("not measured · target 0.85 · failed"));
+    assert.ok(all.includes("800 / 2100") && all.includes("— / —") && all.includes("rate limited 3, timeout 1, empty 1"));
+    // every string from a results file is escaped: the candidate named with markup shows as text
+    assert.ok(html.includes("example/tiny-&lt;b&gt;model&lt;/b&gt;") && !html.includes("<b>model</b>"));
+    assert.ok(text.includes("Measured at commit abc1234 · eval set zorzo@3f2a9c1b7d04 · corpus version 2 · models config 1b7e1b7e1b7e."));
+    assert.ok(startTags(html).some(({ tag, attrs }) => tag === "a" && attrs.href === "https://github.com/andrezorzo/zorzo-api"));
+    const ptHtml = page(out, `/pt/blog/${FIRST}/`);
+    assert.ok(cells(ptHtml).includes("0,95 · meta 0,9 · passou"));
+    assert.ok(cells(ptHtml).includes("limite de taxa 3, tempo esgotado 1, vazia 1"));
+  });
+
+  test("every page records the zorzo-api commit it read", () => {
+    for (const urlPath of PAGES) for (const locale of ["en", "pt"]) {
+      assert.match(page(out, at(locale, urlPath)), new RegExp(`<meta name="zorzo-api-commit" content="${api.commit}">`));
+    }
+  });
+});
+
+test("a blog with no round says the first post is coming", () => {
+  const result = astro("build", { rounds: fixtureRounds([]), api: fixtureApi().dir });
+  assert.equal(result.status, 0, result.output);
+  for (const locale of ["en", "pt"]) {
+    const html = page(result.out, at(locale, "/blog/"));
+    assert.match(html, new RegExp(`<p class="note">${STRINGS[locale].blog.empty}</p>`));
+    assert.doesNotMatch(html, /post-list/);
+  }
+});
+
+test("a dirty domain folder marks the recorded commit", () => {
+  const api = fixtureApi();
+  edit(path.join(api.dir, DOMAIN, "corpus", "faq-en.md"), "his main language", "his first language");
+  const result = astro("build", { rounds: fixtureRounds([]), api: api.dir });
+  assert.equal(result.status, 0, result.output);
+  assert.match(page(result.out, "/"), new RegExp(`<meta name="zorzo-api-commit" content="${api.commit}-dirty">`));
+});
+
+test("a value that misses its target never prints as the target", () => {
+  const rounds = fixtureRounds([FIRST]);
+  const metric = { name: "abstention", lang: "en", value: 0.9996, target: 1.0, passed: false, n: 20 };
+  editResults(path.join(rounds, FIRST, "route-flash-lite.json"), (d) => { d.metrics = [metric]; });
+  const result = astro("build", { rounds, api: fixtureApi().dir });
+  assert.equal(result.status, 0, result.output);
+  assert.ok(cells(page(result.out, `/blog/${FIRST}/`)).includes("0.9996 · target 1 · failed"));
+});
+
+// The rendering rules, on a section (FAQ) and on a post, built once with every construct in them.
+describe("the Markdown rules", () => {
+  const LINKS = {
+    code: "https://github.com/andrezorzo",
+    profile: "https://www.linkedin.com/in/andrezorzo",
+    evil: "https://evil.com/x",
+    lookalike: "https://zorzo.dev.br.evil.com/",
+    script: "javascript:alert(1)",
+    mail: "mailto:someone@example.com",
+    anchor: "/#faq",
+  };
+  const SECTION_TAGS = new Set(["div", "h3", "h4", "h5", "h6", "p", "ul", "ol", "li", "strong", "em", "table", "thead", "tbody", "tr", "th", "td", "a"]);
+  const ATTRS = new Set(["div class", "div lang", "a href", "ol start"]);
+  let faq, post;
+
+  before(() => {
+    const api = fixtureApi();
+    const faqFile = path.join(api.dir, DOMAIN, "corpus", "faq-en.md");
+    const head = readFileSync(faqFile, "utf8").split("\n---\n")[0];
+    writeFileSync(faqFile, `${head}\n---\n${[
+      "# FAQ",
+      "<script>alert(1)</script>",
+      "A picture <img src=x onerror=alert(1)> inline.",
+      "<div>raw block</div>",
+      "> A quoted line.",
+      "Some `inline code` here.",
+      "    indented code",
+      "```\nfenced code\n```",
+      "![a brain picture](https://github.com/brain.png)",
+      "---",
+      "Line one  \nline two.",
+      "| Left | Right |\n| :--- | ---: |\n| a | b |",
+      "3. third\n4. fourth",
+      "Between the lists.",
+      "0. zero\n1. one",
+      "Again between.",
+      "1. first\n2. second",
+      "A bare www.evil.com and someone@example.com stay text.",
+      "- [ ] a task",
+      "~~struck~~ text",
+      Object.entries(LINKS).map(([label, href]) => `- [${label}](${href})`).join("\n"),
+      "###### deep heading",
+    ].join("\n\n")}\n`);
+    const rounds = fixtureRounds([FIRST]);
+    const postFile = path.join(rounds, FIRST, "post-en.md");
+    writeFileSync(postFile, `${readFileSync(postFile, "utf8")}\n> Quoted.\n\n\`\`\`\ncode block\n\`\`\`\n\n![alt words](https://github.com/x.png)\n\n| A | B |\n| --- | ---: |\n| 1 | 2 |\n\n##### five\n`);
+    const result = astro("build", { rounds, api: api.dir });
+    assert.equal(result.status, 0, result.output);
+    faq = /<div class="doc"[\s\S]*<\/div>/.exec(byId(page(result.out, "/"), "faq"))[0];
+    post = /<div class="doc">([\s\S]*?)<\/div>\s*<section class="post-results">/.exec(page(result.out, `/blog/${FIRST}/`))[1];
+  });
+
+  test("raw HTML in a section is escaped text", () => {
+    const tags = startTags(faq).map(({ tag }) => tag);
+    assert.ok(!tags.includes("script") && !tags.includes("img"));
+    assert.equal(tags.filter((t) => t === "div").length, 1);   // only the language block
+    assert.ok(textOf(faq).includes("<script>alert(1)</script>"));
+    assert.ok(textOf(faq).includes("<img src=x onerror=alert(1)>"));
+    assert.ok(textOf(faq).includes("<div>raw block</div>"));
+  });
+
+  test("a section keeps only the allowed tags and attributes", () => {
+    const tags = startTags(faq);
+    assert.deepEqual([...new Set(tags.map(({ tag }) => tag))].filter((t) => !SECTION_TAGS.has(t)), []);
+    assert.deepEqual([...new Set(tags.flatMap(({ tag, attrs }) => Object.keys(attrs).map((a) => `${tag} ${a}`)))].filter((a) => !ATTRS.has(a)), []);
+    const text = textOf(faq);
+    for (const kept of ["A quoted line.", "inline code", "indented code", "fenced code", "a brain picture", "Line one", "line two.", "Left", "Right", "[ ] a task", "struck text", "deep heading"]) {
+      assert.ok(text.includes(kept), `keeps "${kept}"`);
+    }
+    assert.match(faq, /<h6>deep heading<\/h6>/);   // h6 shifted two levels stays h6
+  });
+
+  test("an ordered list keeps its start", () => {
+    const starts = startTags(faq).filter(({ tag }) => tag === "ol").map(({ attrs }) => attrs.start ?? null);
+    assert.deepEqual(starts, ["3", "0", null]);
+  });
+
+  test("a section drops links to hosts outside the link hosts, keeping their text", () => {
+    const hrefs = startTags(faq).filter(({ tag }) => tag === "a").map(({ attrs }) => attrs.href);
+    assert.deepEqual(hrefs, [LINKS.code, LINKS.profile]);
+    for (const label of Object.keys(LINKS)) assert.ok(textOf(faq).includes(label));
+    assert.ok(textOf(faq).includes("A bare www.evil.com and someone@example.com stay text."));
+  });
+
+  test("a post keeps only the allowed tags, with the same text rules", () => {
+    const tags = new Set(startTags(post).map(({ tag }) => tag));
+    assert.deepEqual([...tags].filter((t) => !new Set(["h2", "h3", "h4", "h5", "h6", "p", "ol", "ul", "li", "strong", "em", "table", "thead", "tbody", "tr", "th", "td", "a"]).has(t)), []);
+    assert.deepEqual([...new Set(startTags(post).flatMap(({ tag, attrs }) => Object.keys(attrs).map((a) => `${tag} ${a}`)))].filter((a) => a !== "a href"), []);
+    for (const kept of ["Quoted.", "code block", "alt words"]) assert.ok(textOf(post).includes(kept));
+    assert.match(post, /<h6>five<\/h6>/);
+  });
+});
