@@ -1,6 +1,6 @@
 # LLD — zorzo.dev.br (zorzo-site)
 
-2026-12-06 · André de Castro Zorzo · Status: draft
+2026-12-09 · André de Castro Zorzo · Status: draft
 
 Scope: how the static front is built and how it renders, including the 3D brain. What the system does, the
 API contract and how the front behaves against the API live in zorzo-api: `docs/lld.md`, section "8. Client",
@@ -22,32 +22,75 @@ Status labels used below: **existing**, **planned**, **to detail**.
 
 | Choice | Why |
 | --- | --- |
-| Static HTML, CSS and ES modules, no build step and no framework | One page; a bundler would add a toolchain with nothing to bundle. The files are served as they are (S3 in production, `python3 -m http.server` locally) |
-| Three.js 0.170.0, vendored in `assets/vendor/three/` | The brain. Served from this site (zorzo-api ADR 0003, single origin): no request to a CDN on page load |
-| JetBrains Mono 400 and 500 (latin, latin-ext), vendored in `assets/fonts/` | The only typeface. From `@fontsource/jetbrains-mono` 5.3.0, OFL-1.1 |
-| Playwright, through npm, for tests only | Browser tests against recorded data, with no backend (zorzo-api spec F01, seam 2) |
-| markdown-it-py 4.3.0 and PyYAML 6.0.3, in `tools/build_sections.py` only | The FAQ and narrative sections, generated from the corpus Markdown (section 6). Pinned in the script's header (PEP 723, run with `uv run`), never loaded by the page |
+| Astro 7.4.13, static output only (no server adapter), from npm | The pages, the blog and the corpus sections become static files in `dist/` (zorzo-api ADR 0021): content collections whose schemas refuse a bad post, our Markdown rules as remark plugins, one layout per page kind in both languages, and the ES modules bundled into hashed files. `build.format: "directory"` and `trailingSlash: "always"`, so each page is a folder's `index.html` at a slash URL; `site: https://zorzo.dev.br` for the absolute `hreflang` alternates |
+| Astro's i18n routing: `defaultLocale: "en"`, `locales: ["en", "pt"]`, `prefixDefaultLocale: false` | English at `/`, Portuguese under `/pt/`, one language per page (zorzo-api LLD "Interface language"). Astro writes no `hreflang` and never redirects by browser language in static output: the layout writes the alternates, and the root's script does the redirect (section 2) |
+| `@astrojs/markdown-remark` 7.3.10 (`markdown.processor: unified(...)`) | Astro's default Markdown processor runs no remark plugin; this one runs ours (`src/markdown/`). GFM on for tables, smart punctuation and syntax highlighting off, so the text stays as written |
+| `yaml` 2.9.1 | Reads `link_hosts` from zorzo-api's `domain.yaml` at build (Astro's own YAML parser is not public API) |
+| Three.js 0.170.0, vendored in `src/vendor/three/` (license in `public/assets/vendor/three/`) | The brain, bundled with the modules. Served from this site (zorzo-api ADR 0003, single origin): no request to a CDN on page load |
+| JetBrains Mono 400 and 500 (latin, latin-ext), vendored in `public/assets/fonts/` | The only typeface. From `@fontsource/jetbrains-mono` 5.3.0, OFL-1.1 |
+| Playwright and `node:test`, through npm, for tests only | Browser tests against the built site with recorded data and no backend (zorzo-api spec F01, seam 2); build tests that run `astro build` and `astro sync` on fixture content |
 | Cloudflare Turnstile, loaded from `challenges.cloudflare.com` | The bot check every question carries (zorzo-api LLD "Security"). Cloudflare forbids serving the script from anywhere else, so it is the one exception below |
 
 The page loads nothing from another origin except Turnstile's script, and that only on the first interaction with
 the question box: a visitor who only browses never contacts Cloudflare. The GitHub repository list in the
-content section is static.
+content section is static. Astro adds no other load (its dev toolbar is off and dev-only; view transitions and
+prefetch are not used). Every fetched or linked path is absolute (`/assets/data/brain.json`, `/data/manifest.json`,
+`/blog/`), so a page under `/pt/` reads the same files.
+
+**zorzo-api at build.** `ZORZO_API_DIR` (default `../zorzo-api`, beside this repository) names a zorzo-api
+checkout; the build reads only `domains/zorzo/src/domain_zorzo/` (`domain.yaml`'s `link_hosts`, and `corpus/` for
+the FAQ and narrative) and stops, naming the path, when it is missing (`src/lib/zorzo-api.mjs`). Every page
+records the checkout's commit in `<meta name="zorzo-api-commit">`: `git rev-parse HEAD`, with `-dirty` appended
+when `git status --porcelain` lists anything in the domain folder; a folder that is not the top of a git checkout (a plain folder inside another repository included) stops the
+build. `npm run fetch-api` (`tools/fetch-zorzo-api.sh`) makes a depth-1, blob-filtered, sparse clone of the public
+repository at `main` into `.zorzo-api/` (git-ignored), holding only the domain folder, for CI and the deploy.
 
 ## 2. Modules
 
-Situation: existing.
+Situation: existing (built by Astro since F05-T01).
 
 ```
-assets/js/
-  main.js        boot: language, intro, published data, then the brain when it can run
-  i18n.js        interface text (PT, EN) and the current language
-  text.js        question and chunk words (search and token flight share the split)
-  util.js        $, accent-free lowercase, seeded random numbers
-  scene/         the brain: layout.js (where chunks sit), shaders.js, scene.js (render, picking, impulses)
-  ui/            intro.js, hubs.js (labels and cards), ask.js (box, examples, steps, token flight, answer
-                 panel), health.js (online, degraded, offline), turnstile.js (the bot-check token)
-  data/          published.js (manifest → corpus, examples; entity links), api.js (the API client)
+astro.config.mjs     site, i18n, directory output, trailing slashes, the Markdown processor and our plugins
+src/
+  content.config.ts  the collections: posts, results, sections, and the checks that need a file's path
+  markdown/          remark plugins: allowlist.mjs, links.mjs, headings.mjs (section 6 and 7)
+  lib/               zorzo-api.mjs (checkout, link_hosts, commit), blog.mjs (rounds for the pages)
+  i18n/              en.json, pt.json: the page text at build; index.mjs: locales and each page's path per locale
+  layouts/Base.astro head (fonts, alternates, the commit), the script that saves the switch's choice
+  components/        HomePage, BlogIndex, BlogPost, Results (a round's tables), CorpusSection, LangSwitch,
+                     BlogBar, RootRedirect
+  pages/             index.astro, blog/index.astro, blog/[round].astro, and the same under pt/: each a page kind
+                     in one locale
+  styles/styles.css  the site's styles, bundled
+  scripts/           the browser modules, bundled into /_astro/ with hashed names:
+    main.js          boot: intro, published data, then the brain when it can run
+    i18n.js          the text the scripts draw (PT, EN), in the page's language
+    text.js          question and chunk words (search and token flight share the split)
+    util.js          $, accent-free lowercase, seeded random numbers
+    scene/           the brain: layout.js (where chunks sit), shaders.js, scene.js (render, picking, impulses)
+    ui/              intro.js, hubs.js (labels and cards), ask.js (box, examples, steps, token flight, answer
+                     panel), health.js (online, degraded, offline), turnstile.js (the bot-check token)
+    data/            published.js (manifest → corpus, examples; entity links), api.js (the API client)
+public/              copied as is: fonts, poster, brain and entity data with their licenses, the résumé, the
+                     Three.js license
 ```
+
+**Routes, one language per page.** `/`, `/blog/`, `/blog/<round>/` in English and `/pt/`, `/pt/blog/`,
+`/pt/blog/<round>/` in Portuguese; `<round>` is the round folder's name (date and slug), so a post's URL never
+changes with its title. Each page has `lang` `en` or `pt-BR`, only that language's text, and
+`<link rel="alternate" hreflang>` to itself, to the other language and `x-default` to the English URL, all absolute.
+The page text comes from `src/i18n/<locale>.json`; the text the scripts draw comes from `i18n.js`, which reads the
+page's `lang` once: nothing is redrawn in place, since switching loads the other page.
+
+- **The switch** (`LangSwitch.astro`): PT · EN, the current language marked with `aria-current`, the other a plain
+  `<a href hreflang>` to the same page in that language, so it works without JavaScript. A small inline script
+  on every page (`Base.astro`) saves the language a switch leads to in `localStorage["lang"]`. The conversation id
+  stays in `sessionStorage` across pages (zorzo-api ADR 0021, cost accepted).
+- **The root's script** (`RootRedirect.astro`, inline in `/`'s head before any paint): `?lang=pt` → `/pt/` and
+  `?lang=en` → stay, neither saved; else a saved `pt` → `/pt/`; else, with no saved choice, a browser whose first
+  `navigator.languages` entry starts with `pt` → `/pt/`. The hash goes along and `location.replace` keeps Back
+  working. `/pt/` never redirects. The `?lang=` branch keeps the corpus's `source_url`s
+  (`https://zorzo.dev.br/?lang=pt#faq`) working.
 
 **Dependencies between modules**
 
@@ -139,14 +182,14 @@ LLD "Front against the API"; how this code does it:
   `done.notice: other_language` adds its line as a note right above the answer text.
 - A block shows its layer and reason in warn style, then one note, "See the defenses page · A mistake? Get in
   touch:", with the contact options of `done` right under it; the defenses link is `/dash/defenses?lang=<en|pt>`
-  in the interface language, and a language switch rewrites it, like the trace link (zorzo-api F04-T08).
+  in the page's language, like the trace link (zorzo-api F04-T08).
 - A drafted answer whose `done` says `answered` with no claim is drawn as a failure: the "something went
   wrong" message in warn style, the trace link from `done.trace_id`, and no contact options.
-- Every reply whose `done` names a trace ends with the link to it, `/dash/t/<id>?lang=<en|pt>` in the interface
-  language (a failure puts it under its reason); a language switch rewrites the link.
+- Every reply whose `done` names a trace ends with the link to it, `/dash/t/<id>?lang=<en|pt>` in the page's
+  language (a failure puts it under its reason).
 - Every text from the stream goes into the page as text nodes (`textContent`, `append`), never as HTML.
 
-**Example questions.** A list under the question box, in the interface language, hidden while an answer is
+**Example questions.** A list under the question box, in the page's language, hidden while an answer is
 open; clicking one asks it. While offline every example list is hidden, the answer panel's too. The box, the
 intro and the hub links sit above the list by its measured height (`--ex`), which stays reserved while an
 answer is open, so nothing moves when one opens. Narrower than 17:20, or under 520 px tall, the list shows
@@ -160,7 +203,7 @@ linked to the input with `aria-describedby`, and the full text, with the provide
 
 Situation: existing.
 
-`assets/data/brain.json` holds what comes from the mesh; the corpus is placed in the browser, so a new corpus
+`public/assets/data/brain.json` (served at `/assets/data/brain.json`) holds what comes from the mesh; the corpus is placed in the browser, so a new corpus
 version reaches the brain with no front build (zorzo-api ADR 0010).
 
 - **brain.json:** `dust` (7,000 surface points, denser on the gyri crests) with `bright` (convexity, 0–1);
@@ -181,7 +224,7 @@ version reaches the brain with no front build (zorzo-api ADR 0010).
   pool points reuse the pool, slightly further out.
 - **Axons:** each chunk links to its 2 nearest neighbours by `p`, drawn as curves bending toward the centre.
   An impulse travels them breadth first.
-- **Entities:** `assets/data/entities.json` (names and types: companies, technologies, concepts, projects) is
+- **Entities:** `public/assets/data/entities.json` (names and types: companies, technologies, concepts, projects) is
   front data. Each entity links to the chunks whose heading or text names it (whole words, ignoring case and
   accents) and sits inside the brain near them. They light up when a question names them and in the "graph"
   step.
@@ -197,150 +240,140 @@ version reaches the brain with no front build (zorzo-api ADR 0010).
 Situation: existing.
 
 - The brain runs only when WebGL is available and the visitor has not asked for reduced motion. Otherwise the
-  still image (`assets/poster.webp`, made by `tools/make_poster.py`) stays, the hub links show as plain links,
+  still image (`/assets/poster.webp`, made by `tools/make_poster.py`) stays, the hub links show as plain links,
   and the question box, the steps panel and the answer panel work the same (F01 PRD, story S11).
 - Any brain failure (a lost WebGL context, a shader the GPU can't compile, an exception in the frame loop)
   stops the loop, hides the canvas and tells the interface, which continues on the path without 3D.
 - If the module never runs (blocked script, old browser), an inline script shows the still image and the plain
-  links after 6 s, with their text in the visitor's language.
+  links after 6 s, and the typed line shows whole, in the page's language (its `data-text`).
 
 ## 5. Development data and tests
 
 Situation: existing.
 
-- **Production:** the front reads `data/manifest.json` and the folder it names, published by the ingest.
+- **Production:** the front reads `/data/manifest.json` and the folder it names, published by the ingest.
   Without it (before the first publish, or a failed request) the corpus is empty: the brain has no chunk
-  points and every question finds no sources, but the page works.
-- **Locally:** `tools/serve.py` serves the repository and forwards `/api/*` to the API (`API_URL`, by default
-  `http://127.0.0.1:8000`), streaming the response, and `/dash/*` to the dashboard (`DASH_URL`, by default
-  `http://127.0.0.1:8001`, zorzo-api's compose `dashboard` service), so the page and the trace link have one
-  origin as in production. Without the API the page is offline; the brain still draws. `data/` is a copy of the API's `DATA_DIR` (git-ignored). When its manifest is missing (404),
-  and only on a local host,
-  the front reads `demo-data/`: the prototype's corpus (127 chunks of the résumé, the Prosa README, the
-  GitHub profile and the first site spec) converted to the published format by
-  `tools/convert_mock_corpus.py`, so the brain looks as it does today until the real corpus exists.
-  `demo-data/` is never deployed.
-- **Tests:** Playwright serves the repository and answers `data/` requests with `tests/fixtures/data/`, the
-  published data of zorzo-api's fixture corpus produced by the real ingest with the fake embedder, and
-  `/api/` requests by interception: health as each test needs it, Turnstile's script by a stub that hands out a
-  new token after each reset (`fixtures.ts`), and the question with a stream from
-  `tests/fixtures/streams/`. Those are recorded from the real API in search-only mode over the same database
-  (`tools/record_streams.py`), byte for byte, so the hit ids match the fixture corpus; `error.sse` is
-  written by hand, since the API sends `error` only on a bug, and so are `answer.sse`, `abstained.sse`,
-  `declined.sse`, `contact.sse` (with its `contact_options` tool events), `tools.sse` and `tool-failures.sse`,
-  which need models, with ids from the same fixture corpus. Every event of every stream validates against
-  the copy of zorzo-api's `contracts/sse-v1.schema.json` next to them (`streams.spec.ts`, with Ajv).
+  points and every question finds no sources, but the page works. `data/` and `demo-data/` are not part of the
+  build.
+- **Locally:** `npm run serve` builds the site into `dist/`, then `tools/serve.py` serves it (`--root DIR` for
+  another build), maps `/data/` and `/demo-data/` to the repository's folders, and forwards `/api/*` to the API
+  (`API_URL`, by default `http://127.0.0.1:8000`), streaming the response, and `/dash/*` to the dashboard
+  (`DASH_URL`, by default `http://127.0.0.1:8001`, zorzo-api's compose `dashboard` service), so the page and the
+  trace link have one origin as in production. Without the API the page is offline; the brain still draws.
+  `data/` is a copy of the API's `DATA_DIR` (git-ignored). When its manifest is missing (404), and only on a local
+  host, the front reads `demo-data/`: the prototype's corpus (127 chunks of the résumé, the Prosa README, the
+  GitHub profile and the first site spec) converted to the published format by `tools/convert_mock_corpus.py`,
+  so the brain looks as it does today until the real corpus exists. `demo-data/` is never deployed.
+- **Two builds in the tests.** The build tests (`tests/build/`, `node:test`, `npm run test:build`) run `astro
+  build` and `astro sync` into temporary folders, each run with its own content cache (`ASTRO_CACHE_DIR`), with `SITE_ROUNDS` pointing at a copy of `tests/fixtures/rounds/`
+  and `ZORZO_API_DIR` at a copy of `tests/fixtures/zorzo-api/` made into a git repository at the start, so the
+  commit can be read: `site.test.mjs` checks the pages, the alternates, the sections, the tables and the Markdown
+  rules; `content.test.mjs` changes one thing per case and expects the refusal naming the file. The browser tests
+  run against a build made with the fixture rounds (`npm run build:test`, into `dist-test/`, the sections from the
+  checkout at `ZORZO_API_DIR`), which `playwright.config.ts` builds and serves first, so a real post never breaks
+  them; CI also runs `npm run build` on the real rounds and zorzo-api `main` (`npm run fetch-api`), so the real site
+  must build.
+- **Browser tests:** Playwright answers `/data/` requests with `tests/fixtures/data/`, the published data of
+  zorzo-api's fixture corpus produced by the real ingest with the fake embedder, and `/api/` requests by
+  interception: health as each test needs it, Turnstile's script by a stub that hands out a new token after each
+  reset (`fixtures.ts`), and the question with a stream from `tests/fixtures/streams/`. Those are recorded from the
+  real API in search-only mode over the same database (`tools/record_streams.py`), byte for byte, so the hit ids
+  match the fixture corpus; `error.sse` is written by hand, since the API sends `error` only on a bug, and so are
+  `answer.sse`, `abstained.sse`, `declined.sse`, `contact.sse` (with its `contact_options` tool events),
+  `tools.sse` and `tool-failures.sse`, which need models, with ids from the same fixture corpus. Every event of
+  every stream validates against the copy of zorzo-api's `contracts/sse-v1.schema.json` next to them
+  (`streams.spec.ts`, with Ajv). `language.spec.ts` covers the switch and the root's redirect, `origins.spec.ts`
+  the single origin and the recorded commit.
 
 ## 6. Corpus sections
 
-Situation: existing (F02-T02).
+Situation: existing (F02-T02; built by Astro since F05-T01).
 
 The FAQ (`#faq`, its own section between "projects" and "contact") and the career narrative (`#narrative`,
-inside `#career`, after the roles list) are generated from zorzo-api's corpus files by
-`tools/build_sections.py`, run by hand and committed, so the site keeps its no-build rule. The rules the tool
-keeps (review flag, escaped text and allowed tags, links only to the domain's `link_hosts`, the check against
-zorzo-api's `main`, the `?lang=` anchors) are in zorzo-api `docs/lld.md`, "Published data", "FAQ and career
-narrative on the site". How it does it:
+inside `#career`, after the roles list) are built from zorzo-api's corpus files at each site build, in the
+page's language. The rules the build keeps (review flag, escaped text and allowed tags, links only to the
+domain's `link_hosts`, the recorded commit, the `?lang=` anchors) are in zorzo-api `docs/lld.md`, "Published
+data", "FAQ and career narrative on the site". How it does it:
 
-- **Input:** `--domain DIR` (default `../zorzo-api/domains/zorzo/src/domain_zorzo`): `domain.yaml`
-  (`link_hosts` only) and `corpus/faq-<lang>.md`, `corpus/narrative-<lang>.md` for `en` and `pt`. The front
-  matter is split as the ingest splits it, and the tool checks only that `reviewed_by_owner` is `true` and
-  `lang` is the file's language; the ingest gate stays the authority on everything else. A missing, unreadable
-  or refused file stops the run before the page is written (exit 2), with an error naming the file and the rule.
-- **Output:** between `<!-- corpus:faq -->` and `<!-- /corpus:faq -->` (and the same for `narrative`), a
-  comment saying the block is generated, then `<div class="doc en" lang="en">` and
-  `<div class="doc pt" lang="pt-BR">`, which the page's `html[data-lang]` rule shows or hides (with JavaScript
-  off both show, like the rest of the content). Headings shift down two levels (`#` becomes `h3`, capped at
-  `h6`). No ids inside the generated HTML, so the two languages never repeat one.
-- **Filter:** markdown-it-py with the `commonmark` preset, `html` off and the `table` rule on, so raw HTML stays
-  text and is escaped. Before rendering, the tool walks the token stream and keeps only headings, paragraphs,
-  lists, `strong`, `em`, tables and links, with no attributes but a checked `href` and an ordered list's `start` when it is a non-negative integer other than 1; an image keeps its alt
-  text, code its content as a paragraph, a blockquote its inner blocks, and a rule is dropped. A link stays
-  only when it is `http`/`https` to a `link_hosts` entry or a subdomain of one.
-- **Check:** `--check` exits 1 and names the stale sections (`faq`, `narrative`) when the page differs from
-  what the corpus gives, without writing. Exit codes: 0 written or up to date, 1 stale, 2 refused input,
-  missing markers, or a page that can't be read or written. The page is read and written byte for byte (no line ending
-  is translated), through a temporary file in its folder, synced and renamed, so a failed write leaves the old
-  page; a link is followed to the real file, and a page that isn't writable is refused. The rewrite keeps the
-  file's mode, not its ownership or extended attributes. It runs in `.github/workflows/corpus-sections.yml` (pull requests, pushes to `main`, daily
-  and by hand), with the tool's tests, against a sparse checkout of zorzo-api's `main`.
-- **Styles:** `.doc` and `.narrative` in `assets/styles.css`; the table's cells wrap, so it fits a 360 px
+- **Input:** the `sections` collection (`src/content.config.ts`) globs `corpus/{faq,narrative}-{en,pt}.md` in the
+  domain folder of the checkout at `ZORZO_API_DIR` (section 1). Its schema checks only that `reviewed_by_owner`
+  is `true` and `lang` is one of `en` and `pt`, letting the ingest's other keys through; a loader step checks
+  that `lang` is the file's language and that all four files exist. The ingest gate stays the authority on
+  everything else. A refused or missing file fails the content sync, and so the build, naming the file.
+- **Output:** `CorpusSection.astro` writes `<div class="doc" lang="en">` (or `pt-BR`) with the rendered
+  Markdown. Headings shift down two levels (`#` becomes `h3`, capped at `h6`). The Markdown pipeline gives
+  headings ids; they are dropped, so no id inside the generated text can clash with the page's own.
+- **Filter** (`src/markdown/`, run by the content sync on every Markdown file, the mode read from the file's
+  path: a file in the domain's `corpus/` is a section, any other a post): `allowlist.mjs` keeps headings,
+  paragraphs, lists, `strong`, `em`, tables and links, with no attributes but a checked `href` and an ordered
+  list's `start` when it is not 1; an image keeps its alt text, code its content as a paragraph, a blockquote its
+  inner blocks, GFM's strikethrough its text with its tildes, task boxes and footnotes their text, and a rule is dropped; raw HTML stays
+  text, escaped when written. `links.mjs` keeps a link only when it is `http`/`https` to a `link_hosts` entry or a
+  subdomain of one, and otherwise keeps its text; a bare URL or email in the text (a GFM autolink literal) stays
+  text. `headings.mjs` does the shift.
+- **Styles:** `.doc` and `.narrative` in `src/styles/styles.css`; the table's cells wrap, so it fits a 360 px
   screen.
-- **Shared code:** the front matter split and review check, the Markdown filter, the `link_hosts` reader and
-  the byte-for-byte page read and atomic write live in `tools/docgen.py`, which `tools/build_posts.py`
-  ("Blog") imports too. It is not run by itself: each tool's uv script metadata pins the libraries, and Python
-  finds the sibling module because a script's folder comes first on its path.
 
 ## 7. Blog
 
-Situation: existing (F02-T14). Why the blog exists and what a round measures are in zorzo-api's F02-T14 plan
-(`docs/features/02-transparency/tasks/14-model-eval-per-stage/plan.md`).
+Situation: existing (F02-T14; built by Astro since F05-T01). Why the blog exists and what a round measures are in
+zorzo-api's F02-T14 plan (`docs/features/02-transparency/tasks/14-model-eval-per-stage/plan.md`).
 
-The blog's pages are generated by `tools/build_posts.py`, run by hand and committed, so the site keeps its
-no-build rule. It uses the same filter as "Corpus sections" (`tools/docgen.py`).
-
-- **Input:** one folder per round, `blog/rounds/<YYYY-MM-DD>-<slug>/` (lowercase letters, digits and hyphens
-  in the slug; a real date). It holds one or more results files (`*.json`, one per stage and candidate,
-  written by zorzo-api's stage-candidate eval; no question or answer text) and `post-en.md` / `post-pt.md`.
-  `--domain DIR` (default `../zorzo-api/domains/zorzo/src/domain_zorzo`) gives the `link_hosts` of
-  `domain.yaml`.
+- **Input:** one folder per round, `src/content/rounds/<YYYY-MM-DD>-<slug>/` (lowercase letters, digits and
+  hyphens in the slug; a real date), or the folder `SITE_ROUNDS` names (the tests). It holds one or more results
+  files (`*.json`, one per stage and candidate, written by zorzo-api's stage-candidate eval; no question or answer
+  text) and `post-en.md` / `post-pt.md`. The `posts` and `results` collections glob them; `link_hosts` comes from
+  the zorzo-api checkout (section 1).
 - **Who writes the text:** Claude drafts `post-en.md` and `post-pt.md` from the results; André reviews them and
   sets `reviewed_by_owner: true`. The numbers are never in the text: the tables come from the results files.
-- **Refusals:** the run stops before any page is written (exit 2), with an error naming the file and the rule,
-  never a value, when a text's front matter is not exactly `title` (non-empty), `date` (the folder's date),
-  `lang` (the file's language) and `reviewed_by_owner: true`; when a results file is not JSON or does not match
-  its schema field for field (an unknown or missing field, a wrong type, a `bool` where a number goes, a negative
-  count, a `stage` other than `route`, `answer` or `judge`, an `eval_set` that is not `<domain>@<12 hex>` (the
-  eval set's version), a `model_config_version` that is not a 64-hex sha256, a `round` that is not a
-  `YYYY-MM-DD` date at most one day after the folder's date, metrics
-  after a failed probe, a metric with a target and no verdict or the reverse, a metric repeated for one
-  language); when two files of a round have the same stage and candidate; when a round has no results file or
-  a folder name is not `<YYYY-MM-DD>-<slug>`. A result's `tokens_out` and `seconds` (a probe call), `value`,
-  `target` and `passed` (a metric, `target` and `passed` null for a reported metric) and `p50_ms` / `p95_ms`
-  may be null; `value` and `target` are floats, `p50_ms` and `p95_ms` ints. A file's `round` is the UTC date of
-  its run: a round's runs may span several days, and the folder's date is the post's date, in the owner's local
-  time (Brazil, UTC-3), so a run late in his evening carries the next UTC day, which the one day of slack allows.
-- **Output:** `blog/<YYYY-MM-DD>-<slug>.html`, one flat page per round (the edge needs no directory index),
-  and `blog/index.html`, the posts newest first, or "First post coming soon" / "Primeiro post em breve" when
-  there is no round. Both languages are on one page, `<article class="post en" lang="en">` and
-  `<article class="post pt" lang="pt-BR">`, shown by the site's `html[data-lang]` rule; the head is the site's
-  (language before first paint, vendored fonts, no module) and a small inline script runs the PT · EN switch,
-  saving the choice in `localStorage` like the main page. With JavaScript off both languages show and the switch
-  hides. Each article has the date, the title, the prose (the Markdown through the filter, `#` becoming `h2`)
-  and, per stage in the order route, answer, judge, a table with one row per candidate (sorted by name): run
-  date, probe verdict, each metric per language (value, target and verdict, or "reported"), requests and successes,
-  p50 / p95 ms, failures by kind and failed-to-measure cases. Every string from a results file is escaped;
-  numbers are rounded to three decimals, with the language's decimal mark, and a value that misses a different
-  target gets more digits (up to six) until the two don't print the same. The provenance line shows the eval
-  set's version in full and the commit and models config cut to 12 characters.
-- **Byte stability:** a round's page depends only on its own folder and the link hosts: no build time, no
-  "latest" link, sorted inputs. Adding a round rewrites only the index and writes the new page; a page whose
-  text is unchanged is not touched.
-- **Check:** `--check` exits 1 and names each stale page, each missing one and each round page with no round
-  folder, without writing; a build names those orphan pages on stderr and leaves them for a hand removal. Writes
-  are atomic (`tools/docgen.py`). It runs in
-  `.github/workflows/corpus-sections.yml`, after the sections check, with the same sparse checkout of
-  zorzo-api's domain folder for the link hosts.
-- **Hub:** the brain's `blog` hub card and the hub list without 3D link to `blog/index.html`.
+- **Refusals:** the content sync fails, and so the build, with an error naming the file, when a text's front
+  matter is not exactly `title` (non-empty), `date` (the folder's date, written `YYYY-MM-DD` in a YAML front
+  matter, quoted or not, as its own value: a timestamp, an alias, a key from a `<<` merge or an impossible date
+  such as 2026-11-34, which YAML would roll over, is refused; a `+++` TOML front matter too), `lang` (the file's language) and
+  `reviewed_by_owner: true`; when a text has raw HTML or a link to a host outside `link_hosts` (or not
+  `http`/`https`), since a post is text the owner reviews in this repository and a silent change would hide the
+  mistake; when a results file is not JSON or does not match its strict schema (zod, `astro/zod`) field for field
+  (an unknown or missing field, a wrong type, a `bool` where a number goes, a negative count, a non-integer count,
+  a `stage` other than `route`, `answer` or `judge`, an `eval_set` that is not `<domain>@<12 hex>`, a
+  `model_config_version` that is not a 64-hex sha256, a `round` that is not a real `YYYY-MM-DD` date or is more
+  than one day after the folder's date, metrics after a failed probe, a metric with a target and no verdict or the
+  reverse, a metric repeated for one language); when two files of a round have the same stage and candidate; when
+  a round has no results file or misses a post; when a folder name is not `<YYYY-MM-DD>-<slug>`. The schema sees
+  only the data, so the checks against the file and folder names, and those across a round's files, run in a
+  loader step around the glob loader (`checked` in `src/content.config.ts`). A result's `tokens_out` and `seconds`,
+  `value`, `target` and `passed` (`target` and `passed` null for a reported metric) and `p50_ms` / `p95_ms` may be
+  null. A file's `round` is the UTC date of its run: a round's runs may span several days, and the folder's date is
+  the post's date, in the owner's local time (Brazil, UTC-3), so a run late in his evening carries the next UTC
+  day, which the one day of slack allows. JSON itself doesn't tell `1` from `1.0`, so a whole number is accepted
+  where a float goes, and a repeated key keeps its last value.
+- **Output:** `/blog/` and `/pt/blog/`, the posts newest first, or "First post coming soon" / "Primeiro post em
+  breve" when there is no round; `/blog/<round>/` and `/pt/blog/<round>/`, one page per round and language. Each
+  post page has the bar (the way back and the switch), the date, the title, the prose (the Markdown through the
+  post rules: `#` becomes `h2`, heading ids dropped) and, per stage in the order route, answer, judge, a table
+  (`Results.astro`) with one row per candidate (sorted by name): run date, probe verdict, each metric per language
+  (value, target and verdict, or "reported"), requests and successes, p50 / p95 ms, failures by kind and
+  failed-to-measure cases. Every string from a results file is escaped; numbers are rounded to three decimals
+  (an exact tie to the even digit), with the language's decimal mark, and a value that misses a different target
+  gets more digits (up to six) until the two don't print the same. The provenance line shows the eval set's
+  version in full and the commit and models config cut to 12 characters. The results files are not deployed: the
+  tables are built from them.
+- **The build is the check:** a changed round or post changes its pages at the next build; there is no committed
+  copy to compare.
+- **Hub:** the brain's `blog` hub card and the hub list without 3D link to the blog index of the page's language.
 - **Styles:** `.blog`, `.blog-bar`, `.post`, `.post-results`, `.table-scroll`, `.results` and `.post-list` in
-  `assets/styles.css`. A table's cells don't wrap (the candidate's name does), so a wide table scrolls inside
+  `src/styles/styles.css`. A table's cells don't wrap (the candidate's name does), so a wide table scrolls inside
   its `.table-scroll` box and the page has no sideways scroll at 360 px.
-- **Tests:** `tests/tools/test_build_posts.py` runs the tool on the fixture rounds in `tests/fixtures/posts/`,
-  whose output is committed in `tests/fixtures/posts/expected/`; `tests/e2e/blog.spec.ts` serves those
-  expected pages in place of `blog/*.html`, so no fake post enters the real `blog/`.
+- **Tests:** `tests/build/` (section 5) and `tests/e2e/blog.spec.ts`, against the fixture build.
 
 ## 8. Assets and licenses
 
 - The repository is MIT. `assets/data/brain.json` is CC BY-SA 4.0, derived from "Brain Model" by Nevit
-  Dilmen (NIH 3D, 3DPX-003455); the credit shows next to the brain and in `assets/data/LICENSE`.
-- The fonts are OFL-1.1 (`assets/fonts/LICENSE`); Three.js is MIT (`assets/vendor/three/LICENSE`).
+  Dilmen (NIH 3D, 3DPX-003455); the credit shows next to the brain and in `public/assets/data/LICENSE`.
+- The fonts are OFL-1.1 (`public/assets/fonts/LICENSE`); Three.js is MIT (`public/assets/vendor/three/LICENSE`).
 - The source mesh (43 MB) is not committed: `tools/build_brain.py` says where to download it.
 
 ## 9. Open questions
 
-- Deploy (S3 sync excluding `demo-data/`, `tests/`, `tools/`, `node_modules/`, and the `index.html`
-  invalidation) is planned with the deploy feature. The modules have no version in their names, so the deploy
-  must keep a visitor from mixing old and new modules (no-cache on `assets/js/`, or versioned paths): a
-  decision for that feature.
-- The same feature decides whether the deploy skips `blog/rounds/` (the blog's inputs; the results files can be
-  published as they are) and invalidates `blog/index.html` when a post is added.
+- Deploy (Pages builds the site from this repository with `npm run fetch-api && ZORZO_API_DIR=.zorzo-api npm run
+  build` and serves `dist/`) is planned with the deploy feature (zorzo-api F05-T02). The modules are bundled into
+  hashed file names, so a visitor never mixes old and new modules; the results files are not deployed.

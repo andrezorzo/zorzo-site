@@ -6,11 +6,11 @@
 The prototype searched a mock corpus (127 chunks of the résumé, the Prosa README, the GitHub profile and the
 first site spec, placed by TF-IDF and t-SNE). Converted once, it is the local demo data that keeps the brain
 as it looks today until the real corpus is ingested (F01-T12 plan, "Development data keeps today's brain").
-Its entities become the front's entity list (assets/data/entities.json).
+Its entities become the front's entity list (public/assets/data/entities.json).
 
   uv run tools/convert_mock_corpus.py MOCK_CORPUS_JSON EXAMPLES_YAML
 
-Writes demo-data/manifest.json, demo-data/<hash>/{corpus,examples}.json and assets/data/entities.json.
+Writes demo-data/manifest.json, demo-data/<hash>/{corpus,examples}.json and public/assets/data/entities.json.
 """
 import datetime, hashlib, json, re, shutil, sys, unicodedata
 from pathlib import Path
@@ -64,5 +64,5 @@ manifest = {
 }
 (out / "manifest.json").write_bytes(dumps(manifest))
 entities = [{"id": f"e:{slug(e['name'])}", "name": e["name"], "type": e["type"]} for e in mock["entities"]]
-(ROOT / "assets" / "data" / "entities.json").write_text(json.dumps(entities, ensure_ascii=False, indent=1) + "\n")
+(ROOT / "public" / "assets" / "data" / "entities.json").write_text(json.dumps(entities, ensure_ascii=False, indent=1) + "\n")
 print(f"{len(corpus['chunks'])} chunks, {len(examples)} examples, {len(entities)} entities → demo-data/{digest}/")

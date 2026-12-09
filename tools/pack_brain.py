@@ -9,7 +9,7 @@ The big arrays become flat integer arrays (coordinate = value / q):
 Everything else (license, hubs) stays as is. A file with "q" in it is already packed.
 
 Usage: build_brain.py calls pack(); to repack an unpacked brain.json:
-  python3 tools/pack_brain.py assets/data/brain.json
+  python3 tools/pack_brain.py public/assets/data/brain.json
 """
 import json, sys
 from pathlib import Path

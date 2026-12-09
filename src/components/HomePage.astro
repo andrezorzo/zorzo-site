@@ -1,0 +1,196 @@
+---
+// The home page in one language (docs/lld.md, "Modules"): the brain and the question box above, the career,
+// work, projects, FAQ and contact below. Its text comes from src/i18n/<locale>.json and the corpus sections.
+import Base from "../layouts/Base.astro";
+import CorpusSection from "./CorpusSection.astro";
+import LangSwitch from "./LangSwitch.astro";
+import RootRedirect from "./RootRedirect.astro";
+import { localePath, strings } from "../i18n/index.mjs";
+
+interface Props { locale: "en" | "pt" }
+const { locale } = Astro.props;
+const t = strings[locale];
+const NBSP = " ";
+---
+<Base locale={locale} path="/" title={t.head.title} description={t.head.description} ogTitle={t.head.ogTitle} ogDescription={t.head.ogDescription} ogType="profile">
+  <Fragment slot="first">{locale === "en" && <RootRedirect />}</Fragment>
+  <Fragment slot="head">
+    <noscript><style is:inline>.stage .ask, .stage .ask-below { display: none; } .stage .hub-list { display: flex; } #typed::before { content: attr(data-text); }</style></noscript>
+  </Fragment>
+  <main class="stage" id="stage">
+    <img class="poster" src="/assets/poster.webp" alt="" aria-hidden="true" width="992" height="963" fetchpriority="high">
+    <canvas class="scene" id="scene" aria-hidden="true"></canvas>
+    <div class="labels" id="labels" aria-hidden="true"></div>
+    <svg class="leader" id="leader" aria-hidden="true"><polyline id="leaderLine" points=""/><circle id="leaderDot" r="3"/></svg>
+    <div class="card" id="card" role="tooltip" hidden></div>
+    <section class="answer" id="answer" hidden aria-live="polite">
+      <header><p class="ans-q" id="ansQ"></p><span class="ans-actions"><button type="button" class="ans-restart" id="ansNew">{t.hero.newConversation}</button><button type="button" id="ansClose" title={t.hero.close}>×</button></span></header>
+      <p class="ans-text" id="ansText"></p>
+      <ol class="ans-sources" id="ansSources"></ol>
+    </section>
+    <svg class="cite-lines" id="cite" aria-hidden="true"><polyline id="citeLine" points=""/><circle id="citeDot" r="4"/></svg>
+    <aside class="telemetry" id="telemetry" hidden aria-live="polite">
+      <header><span id="teleTitle">{t.hero.telemetry}</span><button type="button" id="teleClose" title={t.hero.close}>×</button></header>
+      <ol></ol>
+    </aside>
+    <LangSwitch locale={locale} path="/" />
+    <section class="intro" id="intro">
+      <p class="term"><span class="term-path">~/andre $</span> <span id="typed" data-text={t.hero.typed}></span><span class="cursor" aria-hidden="true">_</span></p>
+      <h1 class="name">André de Castro Zorzo</h1>
+      <p class="role" id="role">{t.hero.role}</p>
+    </section>
+    <form class="ask" id="ask" autocomplete="off">
+      <label class="sr-only" for="q" id="qLabel">{t.hero.askLabel}</label>
+      <span aria-hidden="true">&gt;</span>
+      <input id="q" type="text" aria-describedby="askPrivacy" maxlength="500" enterkeyhint="search" spellcheck="false">
+      <button type="submit" id="askGo" title={t.hero.send}>↵</button>
+    </form>
+    <div class="ask-below" id="askBelow">
+      <p class="ask-note ask-error" id="askError" role="alert" hidden></p>
+      <p class="ask-note" id="askNote" role="status" hidden></p>
+      <p class="ask-privacy" id="askPrivacy">{t.hero.privacy}</p>
+      <ul class="ans-examples ask-examples" id="askExamples"></ul>
+    </div>
+    <div class="turnstile" id="turnstile" aria-hidden="true"></div>
+    <nav class="hub-list" id="hubList" aria-label="Links">
+      <a href="/andre-zorzo-resume.pdf" download>{t.hero.resume}</a>
+      <a href="https://www.linkedin.com/in/andrezorzo">LinkedIn</a>
+      <a href="https://github.com/andrezorzo">GitHub</a>
+      <a href={localePath(locale, "/blog/")}>Blog</a>
+    </nav>
+    <p class="credit">3D brain: <a href="https://3d.nih.gov/entries/3DPX-003455" target="_blank" rel="noopener">Nevit Dilmen, NIH 3D</a> · <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a></p>
+    <a class="more" href="#content">{t.hero.more} ↓</a>
+  </main>
+
+  <div class="content" id="content">
+    <section class="block" id="career" aria-labelledby="career-sec-h">
+      <h2 id="career-sec-h"><span class="path" aria-hidden="true">~/andre/</span>{t.career.heading}</h2>
+      <p class="lede">{t.career.lede}</p>
+      <p class="lede-sub">{t.career.ledeSub}</p>
+      <div class="career" aria-labelledby="career-h">
+        <h3 id="career-h" class="strip-h">{t.career.strip}</h3>
+        <div class="strip" aria-hidden="true">
+          <div class="seg" style="left:.7%;width:3%"></div>
+          <div class="seg" style="left:5%;width:12%"></div>
+          <div class="seg big" style="left:17.1%;width:72.4%">Alert Logic · 18 {NBSP + t.career.years}</div>
+          <div class="seg" style="left:89.6%;width:3.6%"></div>
+          <div class="seg now" style="left:93.4%;width:6.6%"></div>
+        </div>
+        <div class="years" aria-hidden="true"><span style="left:0">2002</span><span style="left:17.1%">2006</span><span style="left:49.3%">2014</span><span style="left:89.5%;transform:translateX(-100%)">2024</span><span class="end">{t.career.now}</span></div>
+
+        <ol class="roles">
+          <li class="current">
+            <b>Titan Shark Technology Group</b>
+            <span class="when">2025 – {t.career.present}</span>
+            <p>{t.career.roles.titan}</p>
+          </li>
+          <li>
+            <b>Aleo</b>
+            <span class="when">2024 – 2025</span>
+            <p>{t.career.roles.aleo}</p>
+          </li>
+          <li class="alert">
+            <b>Alert Logic</b>
+            <span class="when">2006 – 2024</span>
+            <p>{t.career.roles.alert}</p>
+          </li>
+          <li>
+            <b>InStrodi</b>
+            <span class="when">2003 – 2006</span>
+            <p>{t.career.roles.instrodi}</p>
+          </li>
+          <li>
+            <b>{t.career.roles.governmentName}</b>
+            <span class="when">2002</span>
+            <p>{t.career.roles.government}</p>
+          </li>
+        </ol>
+      </div>
+      <div class="narrative" id="narrative">
+        <CorpusSection name="narrative" locale={locale} />
+      </div>
+    </section>
+
+    <section class="block" id="work" aria-labelledby="work-h">
+      <h2 id="work-h"><span class="path" aria-hidden="true">~/andre/</span>{t.work.heading}</h2>
+      <div class="work">
+        <article>
+          <h3>{t.work.soc.title}</h3>
+          <p class="ctx">Alert Logic</p>
+          <p>{t.work.soc.body}</p>
+          <ul class="tags"><li>Python</li><li>Redis</li><li>AWS</li></ul>
+        </article>
+        <article>
+          <h3>{t.work.correlation.title}</h3>
+          <p class="ctx">Alert Logic</p>
+          <p>{t.work.correlation.body}</p>
+          <ul class="tags"><li>ETL</li><li>Elasticsearch</li><li>Kibana</li></ul>
+        </article>
+        <article>
+          <h3>{t.work.datacenter.title}</h3>
+          <p class="ctx">Alert Logic</p>
+          <p>{t.work.datacenter.body}</p>
+          <ul class="tags"><li>AWS ECS</li><li>{t.work.distributed}</li></ul>
+        </article>
+        <article>
+          <h3>{t.work.cms.title}</h3>
+          <p class="ctx">Titan Shark</p>
+          <p>{t.work.cms.body}</p>
+          <ul class="tags"><li>AWS Lambda</li><li>MCP</li><li>React</li></ul>
+        </article>
+      </div>
+    </section>
+
+    <section class="block" id="projects" aria-labelledby="proj-h">
+      <h2 id="proj-h"><span class="path" aria-hidden="true">~/andre/</span>{t.projects.heading}</h2>
+      <ul class="repos" id="repos">
+        <li>
+          <a class="repo-name" href="https://github.com/andrezorzo/prosa">prosa</a>
+          <span class="desc">{t.projects.prosa}</span>
+          <span class="lang-tag">Python</span>
+        </li>
+      </ul>
+      <p class="note">{t.projects.noteBefore}<a href="https://github.com/andrezorzo">GitHub</a>{t.projects.noteAfter}</p>
+    </section>
+
+    <section class="block" id="faq" aria-labelledby="faq-h">
+      <h2 id="faq-h"><span class="path" aria-hidden="true">~/andre/</span>{t.faq.heading}</h2>
+      <CorpusSection name="faq" locale={locale} />
+    </section>
+
+    <section class="block contact" id="contact" aria-labelledby="contact-h">
+      <h2 id="contact-h"><span class="path" aria-hidden="true">~/andre/</span>{t.contact.heading}</h2>
+      <p>{t.contact.body}</p>
+      <ul class="links">
+        <li><a class="primary" href="mailto:andre_zorzo@yahoo.com">{t.contact.email}</a></li>
+        <li><a href="https://www.linkedin.com/in/andrezorzo">LinkedIn</a></li>
+        <li><a href="https://github.com/andrezorzo">GitHub</a></li>
+        <li><a href="https://www.instagram.com/zorzo.dev.br">Instagram</a></li>
+        <li><a href="/andre-zorzo-resume.pdf" download>{t.contact.resume}</a></li>
+      </ul>
+    </section>
+    <footer class="foot">
+      <p>© <span id="yr">2026</span> André de Castro Zorzo</p>
+      <p class="foot-privacy" id="footPrivacy">{t.footer.privacy}</p>
+      <!-- English in both languages on purpose: the Llama license asks for this exact phrase, "Built with Llama". -->
+      <p class="foot-credit">Built with Llama</p>
+    </footer>
+  </div>
+  <script>
+    import "../scripts/main.js";
+  </script>
+  <script is:inline>
+    /* the module never ran (blocked, old browser, script error): the still image and the plain links stay, and the
+       typed line shows whole */
+    (function () {
+      var stage = document.getElementById("stage");
+      document.getElementById("yr").textContent = new Date().getFullYear();
+      setTimeout(function () {
+        if (stage.classList.contains("ready")) return;
+        stage.classList.add("no-gl", "no-js");
+        var typed = document.getElementById("typed");
+        typed.textContent = typed.getAttribute("data-text");
+      }, 6000);
+    })();
+  </script>
+</Base>

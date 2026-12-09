@@ -4,11 +4,11 @@
 """Brain point cloud for the hero (zorzo-site LLD, "Brain data").
 
 Source mesh: "Brain Model", Nevit Dilmen, NIH 3D (3DPX-003455), from MRI. License CC BY-SA 4.0
-(https://creativecommons.org/licenses/by-sa/4.0/). The derived point data (assets/data/brain.json) is shared
+(https://creativecommons.org/licenses/by-sa/4.0/). The derived point data (public/assets/data/brain.json) is shared
 under the same license, with attribution. The mesh (43 MB) is not committed: download it to tools/src/
 from https://3d.nih.gov/api/files/968627 and save it as brain3455.glb.
 
-Everything here comes from the mesh alone; the corpus is placed in the browser (assets/js/scene/layout.js):
+Everything here comes from the mesh alone; the corpus is placed in the browser (src/scripts/scene/layout.js):
   dust    surface points + convexity (gyri crests bright, sulci dim)
   pools   per region, crest points in farthest-point order: the first k are evenly spread, so the browser
           gives a region's k chunks its first k points
@@ -113,4 +113,4 @@ out = {
 }
 sys.path.insert(0, str(HERE))
 from pack_brain import pack   # big arrays → flat integers, compact JSON
-pack(out, ROOT / "assets" / "data")
+pack(out, ROOT / "public" / "assets" / "data")

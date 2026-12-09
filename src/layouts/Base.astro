@@ -1,0 +1,54 @@
+---
+// Every page's frame (docs/lld.md, "Modules"): one language per page, its head (the vendored fonts, the
+// hreflang alternates, the zorzo-api commit the build read) and the script that saves the language a switch
+// leads to.
+import "../styles/styles.css";
+import { apiCommit } from "../lib/zorzo-api.mjs";
+import { localePath, strings } from "../i18n/index.mjs";
+
+interface Props {
+  locale: "en" | "pt";
+  /** the page's path in English: "/", "/blog/", "/blog/<round>/" */
+  path: string;
+  title: string;
+  description: string;
+  ogTitle?: string;
+  ogDescription?: string;
+  ogType: "profile" | "website" | "article";
+}
+const { locale, path, title, description, ogTitle = title, ogDescription = description, ogType } = Astro.props;
+const url = (l: "en" | "pt") => new URL(localePath(l, path), Astro.site).href;
+const ICON = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2315233B'/%3E%3Cpath d='M9 10h14L9 22h14' stroke='%23E8A317' stroke-width='3.2' fill='none' stroke-linejoin='round'/%3E%3C/svg%3E";
+---
+<!doctype html>
+<html lang={strings[locale].lang}>
+<head>
+  <meta charset="utf-8">
+  <slot name="first" />
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{title}</title>
+  <meta name="description" content={description}>
+  <meta property="og:title" content={ogTitle}>
+  <meta property="og:description" content={ogDescription}>
+  <meta property="og:url" content={url(locale)}>
+  <meta property="og:type" content={ogType}>
+  <meta name="theme-color" content="#000104">
+  <meta name="zorzo-api-commit" content={apiCommit()}>
+  <link rel="alternate" hreflang={strings.en.hreflang} href={url("en")}>
+  <link rel="alternate" hreflang={strings.pt.hreflang} href={url("pt")}>
+  <link rel="alternate" hreflang="x-default" href={url("en")}>
+  <link rel="icon" href={ICON}>
+  <link rel="preload" href="/assets/fonts/jetbrains-mono-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/assets/fonts/fonts.css">
+  <slot name="head" />
+</head>
+<body>
+  <slot />
+  <script is:inline>
+    /* the language switch saves the choice it leads to, which the root's redirect follows */
+    document.querySelectorAll(".lang a[data-lang]").forEach(function (a) {
+      a.addEventListener("click", function () { try { localStorage.setItem("lang", a.getAttribute("data-lang")); } catch (e) {} });
+    });
+  </script>
+</body>
+</html>

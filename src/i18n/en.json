@@ -1,0 +1,85 @@
+{
+  "lang": "en",
+  "hreflang": "en",
+  "name": "English",
+  "head": {
+    "title": "André de Castro Zorzo",
+    "description": "Senior backend engineer. Python, AWS, distributed systems and AI integration (MCP). Remote for US teams since 2006.",
+    "ogTitle": "André de Castro Zorzo — Backend Engineer",
+    "ogDescription": "Python, AWS, distributed systems and AI integration. Remote for US teams since 2006."
+  },
+  "hero": {
+    "typed": "building intelligent systems",
+    "role": "Senior backend engineer · Applied AI",
+    "askLabel": "Ask about André's work",
+    "send": "Ask",
+    "close": "Close",
+    "telemetry": "telemetry",
+    "newConversation": "New conversation",
+    "privacy": "Mostly free AI tiers: questions may be used to train models. Don't type personal data.",
+    "resume": "Résumé (PDF)",
+    "more": "career · work · faq · contact"
+  },
+  "career": {
+    "heading": "career",
+    "lede": "Senior backend engineer. I build systems that have to stay up: real-time pipelines, serverless APIs on AWS, and the plumbing that lets AI agents use them.",
+    "ledeSub": "Passo Fundo, Brazil. Working remotely with US-based teams since 2006.",
+    "strip": "24 years, to scale",
+    "years": "years",
+    "now": "now",
+    "present": "present",
+    "roles": {
+      "titan": "AWS backend from scratch for a no-code web builder and CMS. Serverless REST API, MCP integration for AI-assisted editing.",
+      "aleo": "Tooling for a zero-knowledge Layer 1: on-chain data ingestion in Python, a public REST API and explorer, network monitoring.",
+      "alert": "From the PHP customer console to the Python, cloud-native platform behind a 24/7 SOC protecting 4,000+ organizations.",
+      "instrodi": "Co-developed Cyclos, an open-source platform for community currencies, in PHP and then Java. PHP/MySQL systems and the company's CMS.",
+      "governmentName": "Rio Grande do Sul State Government",
+      "government": "First job: the state intranet portal in PHP, plus the Linux servers it ran on."
+    }
+  },
+  "work": {
+    "heading": "selected-work",
+    "soc": { "title": "The SOC floor display", "body": "A real-time incident display projected on the operations floor, aggregating dozens of incidents per minute across every customer. Redis as the primary store, fed by a polling loop and a push endpoint, so analysts never acted on a stale view." },
+    "correlation": { "title": "Cross-customer threat correlation", "body": "Took over an unfinished ETL pipeline, shipped it on my own and ran it for years. It fed Elasticsearch so analysts could spot one attack hitting many customers at once." },
+    "datacenter": { "title": "Multi-datacenter for UK compliance", "body": "Full visibility and failover across datacenters, plus the move from EC2 to ECS." },
+    "distributed": "Distributed systems",
+    "cms": { "title": "A CMS that AI agents can drive", "body": "Serverless REST API on Lambda and API Gateway, exposed through MCP so an AI assistant can create and edit site content directly." }
+  },
+  "projects": {
+    "heading": "projects",
+    "prosa": "Semantic search over technical PDFs that answers with the exact section and page.",
+    "noteBefore": "New projects land on ",
+    "noteAfter": " first."
+  },
+  "faq": { "heading": "faq" },
+  "contact": {
+    "heading": "contact",
+    "body": "Building something that needs a backend engineer who has kept systems running for two decades? Send me a note.",
+    "email": "Email me",
+    "resume": "Download résumé (PDF)"
+  },
+  "footer": {
+    "privacy": "Answers use the free tiers of OpenRouter and Google, and a paid model on OpenRouter, with a daily cap, when those run out. Questions and the passages sent with them may be used by these providers to train their models."
+  },
+  "blog": {
+    "blurb": "Build notes: what I measured, what I got wrong, what changed.",
+    "empty": "First post coming soon.",
+    "results": "Measurements",
+    "stage": "Stage",
+    "provenance": "Measured at commit {commit} · eval set {eval_set} · corpus version {corpus} · models config {config}.",
+    "candidate": "Candidate",
+    "run": "Run date",
+    "probe": "Probe",
+    "requests": "Requests",
+    "failures": "Failures",
+    "unmeasured": "Failed to measure",
+    "passed": "passed",
+    "failed": "failed",
+    "target": "target",
+    "reported": "reported",
+    "notMeasured": "not measured",
+    "none": "none",
+    "kinds": { "rate_limited": "rate limited", "timeout": "timeout", "empty": "empty", "schema_miss": "schema miss", "other": "other" },
+    "decimal": "."
+  }
+}

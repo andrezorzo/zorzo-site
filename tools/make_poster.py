@@ -4,7 +4,7 @@
 """Render the static brain poster (fallback when WebGL is missing, and first paint before three.js loads).
 
 Opens the hero in headless Chrome at a portrait viewport where the brain geometry is known
-(cx = W/2, cy = 0.31 H, u = min(0.46 W, 0.27 H), see targetGeo in assets/js/scene/scene.js), hides everything but the
+(cx = W/2, cy = 0.31 H, u = min(0.46 W, 0.27 H), see targetGeo in src/scripts/scene/scene.js), hides everything but the
 canvas, shoots it on black (the page blends it with `screen`) and crops the box x ∈ [-BX, BX], y ∈ [-TOP, BOT] in brain units (u).
 styles.css places the image with the same box. Needs the site served at URL (npm run serve).
 
@@ -16,7 +16,7 @@ from PIL import Image
 from playwright.async_api import async_playwright
 
 URL = sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:4173/"
-OUT = Path(__file__).resolve().parent.parent / "assets" / "poster.webp"
+OUT = Path(__file__).resolve().parent.parent / "public" / "assets" / "poster.webp"
 W, H, DPR = 1000, 1400, 2
 BX, TOP, BOT = 1.05, 0.7, 1.34          # crop box in brain units, must match .poster in styles.css
 

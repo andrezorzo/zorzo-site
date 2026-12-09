@@ -22,33 +22,35 @@ contract live in [zorzo-api](https://github.com/andrezorzo/zorzo-api), which is 
 
 ## Commands
 
-Run from the repository root. The site has no build: what is in the repository is what is served.
+Run from the repository root. The site is built by Astro into `dist/` (`docs/lld.md`, "Stack"); the build reads
+zorzo-api's domain folder from the checkout at `ZORZO_API_DIR` (default `../zorzo-api`) and records its commit.
 
 | What | Command |
 | --- | --- |
-| Serve the site locally | `npm run serve`, then open http://127.0.0.1:4173; `/api/*` goes to the API at `API_URL` (default http://127.0.0.1:8000, zorzo-api's compose or `uv run python -m rag_api`) and `/dash/*` to the dashboard at `DASH_URL` (default http://127.0.0.1:8001, zorzo-api's compose `dashboard` service) |
+| Install | `npm ci && npx playwright install chromium` |
+| Build the site | `npm run build` (into `dist/`; `ZORZO_API_DIR=DIR` for another zorzo-api checkout). A post, results file or corpus section that breaks a rule fails the build, naming the file (`docs/lld.md`, "Blog", "Corpus sections") |
+| Make a zorzo-api checkout for the build | `npm run fetch-api` (a sparse clone of `main` into `.zorzo-api/`), then `ZORZO_API_DIR=.zorzo-api npm run build` |
+| Serve the site locally | `npm run serve` (builds, then serves `dist/`), then open http://127.0.0.1:4173 (English) or http://127.0.0.1:4173/pt/; `/data/` and `/demo-data/` come from the repository, `/api/*` goes to the API at `API_URL` (default http://127.0.0.1:8000, zorzo-api's compose or `uv run python -m rag_api`) and `/dash/*` to the dashboard at `DASH_URL` (default http://127.0.0.1:8001, zorzo-api's compose `dashboard` service) |
 | Use the API's published data instead of the demo copy | `cp -r ../zorzo-api/var/data ./data` (after an ingest with `--activate`; see zorzo-api `apps/ingest/AGENTS.md`) |
-| Install the test tools | `npm ci && npx playwright install chromium` |
-| Browser tests | `npm test` |
+| Browser tests | `npm test` (builds the site with the fixture rounds into `dist-test/`, then serves it on port 4174, apart from `npm run serve`) |
+| Build tests | `npm run test:build` (`astro build` / `astro sync` on the fixture rounds and the fixture zorzo-api, in temporary folders) |
+| Add a blog post | a round folder in `src/content/rounds/<YYYY-MM-DD>-<slug>/` with its results files and the reviewed `post-en.md` / `post-pt.md`; `npm run build` checks it |
 | Refresh the test fixture | in zorzo-api, ingest `tests/fixtures/corpus` with `EMBEDDER=fake APP_ENV=local --activate` into an empty database and `DATA_DIR`, then copy that folder to `tests/fixtures/data/` |
 | Refresh the recorded streams | with that database, run the API with `EMBEDDER=fake RERANKER=fake APP_ENV=local` (a `LIMITS_FILE` copy with a short `ping_interval` puts `: ping` comments in the streams), then `python3 tools/record_streams.py http://127.0.0.1:<port>`; the error stream stays as written |
 | Rebuild the brain data | download the mesh (see `tools/build_brain.py`), then `uv run tools/build_brain.py` |
 | Rebuild the still image | `npm run serve`, then `uv run tools/make_poster.py` |
-| Rebuild the FAQ and narrative sections | `uv run tools/build_sections.py` (reads `../zorzo-api/domains/zorzo/src/domain_zorzo`; `--domain DIR` for another checkout), then commit `index.html` |
-| Check the FAQ and narrative sections | `uv run tools/build_sections.py --check` (exit 1 names the stale sections) |
-| Build the blog pages | `uv run tools/build_posts.py` (reads `blog/rounds/`, and `link_hosts` from `../zorzo-api/domains/zorzo/src/domain_zorzo`; `--domain DIR` for another checkout), then commit `blog/*.html` |
-| Check the blog pages | `uv run tools/build_posts.py --check` (exit 1 names the stale or missing pages) |
-| Tests of the sections and blog tools | `uv run --with pytest==9.1.1 pytest tests/tools` |
 
 ## Code practices
 
-- How the front is built (modules, the brain's data, the fallback without 3D) is in `docs/lld.md`; read it
-  before changing `assets/js/`.
+- How the front is built (the Astro build, modules, the brain's data, the fallback without 3D) is in
+  `docs/lld.md`; read it before changing `src/`.
 - The interface gets answers only through `ask(question, {signal, token})` and its stream events (`data/api.js`); it
   never calls `fetch` for the API itself. The scene and the data never import the interface.
 - Nothing loads from another origin: libraries and fonts are vendored with their license files. The one
   exception is Cloudflare Turnstile's script, which Cloudflare forbids serving from anywhere else (`docs/lld.md`, "Stack").
-- Text the visitor reads goes through `i18n.js`, in both languages.
+- Text the visitor reads exists in both languages: the page's text in `src/i18n/en.json` and `pt.json`, the
+  text the scripts draw in `src/scripts/i18n.js`. Each page holds one language; every fetched or linked path is
+  absolute, so a page under `/pt/` reads the same files.
 
 ## Web platform
 

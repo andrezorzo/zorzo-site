@@ -1,0 +1,14 @@
+---
+// A FAQ or narrative block, rendered from zorzo-api's corpus file of the page's language by the content sync
+// (src/markdown/, the section rules). Heading ids, which the Markdown pipeline adds, are dropped, so no id inside
+// the generated text can clash with the page's own (#faq, #narrative).
+import { getEntry } from "astro:content";
+import { strings } from "../i18n/index.mjs";
+
+interface Props { name: "faq" | "narrative"; locale: "en" | "pt" }
+const { name, locale } = Astro.props;
+const entry = await getEntry("sections", `corpus/${name}-${locale}`);
+if (!entry?.rendered) throw new Error(`corpus/${name}-${locale}.md: not rendered`);
+const html = entry.rendered.html.replace(/<(h[1-6]) id="[^"]*">/g, "<$1>");
+---
+<div class="doc" lang={strings[locale].lang} set:html={html} />

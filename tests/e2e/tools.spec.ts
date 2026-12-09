@@ -66,7 +66,7 @@ for (const { locale, lang } of [{ locale: "en-US", lang: "en" as const }, { loca
 
     test("each tool event shows its fixed label and status in the steps list", async ({ page }) => {
       await ask(page, "tools");
-      await expect(page.locator("html")).toHaveAttribute("data-lang", lang);
+      await expect(page.locator("html")).toHaveAttribute("lang", lang === "pt" ? "pt-BR" : "en");   // the Portuguese browser lands on /pt/
       expect(await toolLines(page, 4)).toEqual(text.lines);
     });
 

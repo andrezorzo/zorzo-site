@@ -1,0 +1,28 @@
+---
+// A round's post in one language: the date, the title, the prose (the reviewed Markdown through the post rules,
+// src/markdown/) and the measurements from the results files. Heading ids, which the Markdown pipeline adds,
+// are dropped, as in the corpus sections.
+import Base from "../layouts/Base.astro";
+import BlogBar from "./BlogBar.astro";
+import Results from "./Results.astro";
+import { localePath } from "../i18n/index.mjs";
+
+interface Props { round: any; locale: "en" | "pt" }
+const { round, locale } = Astro.props;
+const post = round.posts[locale];
+const AUTHOR = "André de Castro Zorzo";
+const path = `/blog/${round.name}/`;
+const html = (post.rendered?.html ?? "").replace(/<(h[1-6]) id="[^"]*">/g, "<$1>");
+---
+<Base locale={locale} path={path} title={`${post.data.title} · ${AUTHOR}`} description={post.data.title} ogType="article">
+  <main class="content blog">
+    <BlogBar locale={locale} path={path} />
+    <article class="post">
+      <p class="post-date"><time datetime={round.date}>{round.date}</time></p>
+      <h1>{post.data.title}</h1>
+      <div class="doc" set:html={html} />
+      <Results results={round.results} locale={locale} />
+    </article>
+    <footer class="foot"><p><a href={localePath(locale, "/")}>{AUTHOR}</a></p></footer>
+  </main>
+</Base>

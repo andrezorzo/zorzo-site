@@ -1,0 +1,117 @@
+// What the build tests share: fixture copies in temporary folders, the fixture zorzo-api made into a git
+// repository (so the build can read its commit), and astro sync / build run as the site's scripts run them.
+
+import { execFileSync, spawnSync } from "node:child_process";
+import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
+const FIXTURES = path.join(ROOT, "tests", "fixtures");
+export const DOMAIN = "domains/zorzo/src/domain_zorzo";
+export const FIRST = "2026-12-04-first-round";
+export const SECOND = "2026-12-18-second-round";
+const BUILD_TIMEOUT_MS = 180_000;
+
+const temps = [];
+// A build's output and its content cache live inside the project, on its disk: Astro moves files into the output
+// with a rename, and an output outside the project puts its prerender files in the shared .astro/ instead.
+// Runs still share the project's .astro/ (types.d.ts, content-assets.mjs, content-modules.mjs, which every sync
+// rewrites and every build reads), so the test files run one at a time (npm run test:build).
+const BUILD_PARENT = path.join(ROOT, ".test-tmp");
+export function tempDir(prefix) {
+  const parent = prefix === "dist" || prefix === "cache" ? BUILD_PARENT : tmpdir();
+  mkdirSync(parent, { recursive: true });
+  const dir = mkdtempSync(path.join(parent, `zorzo-site-${prefix}-`));
+  temps.push(dir);
+  return dir;
+}
+/** Removes every temporary folder made so far (call it in an `after` hook). */
+export function cleanUp() {
+  while (temps.length) rmSync(temps.pop(), { recursive: true, force: true });
+}
+
+const git = (dir, ...args) => execFileSync("git", ["-C", dir, "-c", "user.name=fixture", "-c", "user.email=fixture@example.invalid", "-c", "commit.gpgsign=false", ...args], { encoding: "utf8" }).trim();
+
+/** A copy of tests/fixtures/zorzo-api committed into a new git repository: { dir, commit }. */
+export function fixtureApi() {
+  const dir = tempDir("api");
+  cpSync(path.join(FIXTURES, "zorzo-api"), dir, { recursive: true });
+  git(dir, "init", "-q");
+  git(dir, "add", "-A");
+  git(dir, "commit", "-qm", "fixture");
+  return { dir, commit: git(dir, "rev-parse", "HEAD") };
+}
+
+/** A copy of tests/fixtures/rounds, with only the named rounds when `names` is given ([] for none). */
+export function fixtureRounds(names) {
+  const dir = tempDir("rounds");
+  cpSync(path.join(FIXTURES, "rounds"), dir, { recursive: true });
+  if (names) for (const name of readdirSync(dir)) if (!names.includes(name)) rmSync(path.join(dir, name), { recursive: true });
+  return dir;
+}
+
+/** Runs `astro <command>` on these rounds and this zorzo-api checkout: { status, output, out }. */
+export function astro(command, { rounds, api, out = command === "build" ? tempDir("dist") : undefined }) {
+  // each run has its own, empty content cache, so nothing from another run's content is reused
+  const args = [command, ...(out ? ["--outDir", out] : [])];
+  const result = spawnSync(path.join(ROOT, "node_modules", ".bin", "astro"), args, {
+    cwd: ROOT,
+    encoding: "utf8",
+    timeout: BUILD_TIMEOUT_MS,
+    env: { ...process.env, SITE_ROUNDS: rounds, ZORZO_API_DIR: api, ASTRO_CACHE_DIR: tempDir("cache"), ASTRO_TELEMETRY_DISABLED: "1", NO_COLOR: "1", FORCE_COLOR: "0" },
+  });
+  return { status: result.status, output: `${result.stdout}\n${result.stderr}`, out };
+}
+
+/** A built page's HTML, by its URL path ("/", "/pt/blog/"). */
+export const page = (out, urlPath) => readFileSync(path.join(out, urlPath, "index.html"), "utf8");
+
+/** The text of an HTML fragment: tags dropped, entities of text decoded, whitespace collapsed. */
+export function textOf(html) {
+  return html.replace(/<script[\s\S]*?<\/script>/g, " ").replace(/<style[\s\S]*?<\/style>/g, " ").replace(/<[^>]+>/g, " ")
+    .replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16))).replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(Number(d)))
+    .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&amp;/g, "&")
+    .replace(/\s+/g, " ").trim();
+}
+
+/** The content of the element with this id, up to its matching close tag. */
+export function byId(html, id) {
+  const start = html.search(new RegExp(`<([a-z0-9]+)[^>]*\\bid="${id}"`));
+  if (start < 0) return null;
+  const tag = /^<([a-z0-9]+)/.exec(html.slice(start))[1];
+  const re = new RegExp(`<${tag}\\b|</${tag}>`, "g");
+  re.lastIndex = start;
+  let depth = 0, m;
+  while ((m = re.exec(html))) {
+    depth += m[0].startsWith("</") ? -1 : 1;
+    if (depth === 0) return html.slice(start, m.index + m[0].length);
+  }
+  return null;
+}
+
+/** Every start tag of a fragment: [{ tag, attrs: { name: value } }]. */
+export function startTags(html) {
+  return [...html.matchAll(/<([a-z][a-z0-9]*)((?:\s+[^\s=>]+(?:="[^"]*")?)*)\s*\/?>/g)].map(([, tag, rest]) => ({
+    tag,
+    attrs: Object.fromEntries([...rest.matchAll(/([^\s=>]+)(?:="([^"]*)")?/g)].map(([, k, v]) => [k, v ?? ""])),
+  }));
+}
+
+/** The cells of a page's tables, as text. */
+export const cells = (html) => [...html.matchAll(/<t[hd]\b[^>]*>([\s\S]*?)<\/t[hd]>/g)].map(([, c]) => textOf(c));
+
+/** Replaces `old` with `now` in a file, which must hold `old`. */
+export function edit(file, old, now) {
+  const text = readFileSync(file, "utf8");
+  if (!text.includes(old)) throw new Error(`${file} doesn't hold ${JSON.stringify(old)}`);
+  writeFileSync(file, text.replace(old, now));
+}
+
+/** Rewrites a results file through `change(data)`. */
+export function editResults(file, change) {
+  const data = JSON.parse(readFileSync(file, "utf8"));
+  change(data);
+  writeFileSync(file, JSON.stringify(data));
+}

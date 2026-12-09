@@ -6,3 +6,11 @@ playwright-report/
 # the source mesh of tools/build_brain.py (43 MB, CC BY-SA 4.0), downloaded on demand
 tools/src/
 __pycache__/
+# the build's output (npm run build, npm run build:test) and Astro's generated types
+dist/
+dist-test/
+# the build tests' outputs and content caches (tests/build/helpers.mjs, npm run build:test)
+.test-tmp/
+.astro/
+# the zorzo-api checkout npm run fetch-api makes for the build
+.zorzo-api/

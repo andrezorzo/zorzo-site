@@ -1,0 +1,21 @@
+---
+// At / only, before the first paint (zorzo-api LLD "Interface language"): ?lang=pt opens /pt/ and ?lang=en stays,
+// neither saved; else a saved Portuguese choice opens /pt/; else, with no saved choice, a browser whose first
+// language is Portuguese opens /pt/. The hash goes along, and location.replace keeps Back working. /pt/ never
+// redirects.
+---
+<script is:inline>
+  (function () {
+    var q = new URLSearchParams(location.search).get("lang"), pt = q === "pt";
+    if (q !== "pt" && q !== "en") {
+      var saved = null;
+      try { saved = localStorage.getItem("lang"); } catch (e) {}
+      if (saved === "pt") pt = true;
+      else if (saved !== "en") {
+        var first = (navigator.languages && navigator.languages[0]) || navigator.language || "";
+        pt = first.toLowerCase().indexOf("pt") === 0;
+      }
+    }
+    if (pt) location.replace("/pt/" + location.hash);
+  })();
+</script>
