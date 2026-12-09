@@ -1,14 +1,15 @@
 // F05-T01, AC1: the site built by Astro from the fixture rounds and the fixture zorzo-api, one language per page,
 // English at / and Portuguese under /pt/; and the rendering rules of the posts' tables and of the corpus sections
 // (zorzo-api LLD "FAQ and career narrative on the site"; docs/lld.md, "Blog" and "Corpus sections").
+// zorzo-api F04-T09, AC2, AC4 and AC5: the corpus posts, their figures and their series (docs/lld.md, "Blog").
 //
 // Run with: npm run test:build
 
 import assert from "node:assert/strict";
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { after, before, describe, test } from "node:test";
-import { astro, byId, cells, cleanUp, DOMAIN, edit, editResults, FIRST, fixtureApi, fixtureRounds, page, ROOT, SECOND, startTags, textOf } from "./helpers.mjs";
+import { astro, byId, cells, cleanUp, commitApi, DOMAIN, edit, editResults, FIRST, fixtureApi, fixtureFigures, fixtureRounds, page, ROOT, SECOND, startTags, textOf } from "./helpers.mjs";
 
 const SITE = "https://zorzo.dev.br";
 const en = JSON.parse(readFileSync(path.join(ROOT, "src", "i18n", "en.json"), "utf8"));
@@ -231,4 +232,122 @@ describe("the Markdown rules", () => {
     for (const kept of ["Quoted.", "code block", "alt words"]) assert.ok(textOf(post).includes(kept));
     assert.match(post, /<h6>five<\/h6>/);
   });
+});
+
+// zorzo-api F04-T09: a corpus document of kind `post` is a blog page in each language, read from the checkout.
+describe("corpus posts", () => {
+  const NOTES = "/blog/notes-on-the-site/";
+  const POST = {
+    en: { title: "Notes on the site", updated: "Updated 2026-12-09", gate: "The gate", next: "The answer",
+      sentence: "Every question passes the gate before it reaches a model.", alt: "The gate checks every question", caption: "The gate, drawn" },
+    pt: { title: "Notas sobre o site", updated: "Atualizado em 2026-12-09", gate: "O portão", next: "A resposta",
+      sentence: "Toda pergunta passa pelo portão antes de chegar a um modelo.", alt: "O portão confere cada pergunta", caption: "O portão, desenhado" },
+  };
+  let out, api;
+  before(() => {
+    api = fixtureApi({ posts: true });
+    const result = astro("build", { rounds: fixtureRounds(), api: api.dir, figures: fixtureFigures() });
+    assert.equal(result.status, 0, result.output);
+    out = result.out;
+  });
+
+  test("a corpus post is a page in each language, built from the corpus file", () => {
+    for (const locale of ["en", "pt"]) {
+      const html = page(out, at(locale, NOTES)), want = POST[locale];
+      assert.equal(/<html lang="([^"]+)"/.exec(html)[1], STRINGS[locale].lang);
+      assert.match(html, new RegExp(`<h1>${want.title}</h1>`));
+      assert.match(html, /<time datetime="2026-12-09">/);
+      const text = textOf(html);
+      assert.ok(text.includes(want.updated), `${at(locale, NOTES)} says "${want.updated}"`);
+      assert.ok(text.includes(want.sentence), `${at(locale, NOTES)} has the corpus file's prose`);
+      assert.ok(!text.includes(POST[locale === "en" ? "pt" : "en"].sentence), "only its own language");
+      // `#` sits under the page's h1, with no heading id
+      assert.match(html, new RegExp(`<h2>${want.gate}</h2>`));
+      assert.doesNotMatch(html, /<h[1-6] id=/);
+      const alternates = Object.fromEntries([...html.matchAll(/<link rel="alternate" hreflang="([^"]+)" href="([^"]+)">/g)].map(([, h, u]) => [h, u]));
+      assert.deepEqual(alternates, { en: `${SITE}${NOTES}`, "pt-BR": `${SITE}/pt${NOTES}`, "x-default": `${SITE}${NOTES}` });
+      assert.doesNotMatch(html, /post-results|class="results"/);
+      assert.doesNotMatch(html, /class="series/, "a post outside a series shows no series line");
+      assert.ok(startTags(html).some(({ tag, attrs }) => tag === "a" && attrs.href === "https://github.com/andrezorzo/zorzo-api"));
+      assert.match(html, new RegExp(`<meta name="zorzo-api-commit" content="${api.commit}">`));
+    }
+  });
+
+  test("a figure from zorzo-site closes its section in each language", () => {
+    for (const locale of ["en", "pt"]) {
+      const html = page(out, at(locale, NOTES)), want = POST[locale];
+      const figures = [...html.matchAll(/<figure\b[\s\S]*?<\/figure>/g)];
+      assert.equal(figures.length, 1, `one figure on ${at(locale, NOTES)}`);
+      const [img] = startTags(figures[0][0]).filter(({ tag }) => tag === "img");
+      assert.equal(img.attrs.alt, want.alt);
+      assert.match(img.attrs.width, /^\d+$/);
+      assert.match(img.attrs.height, /^\d+$/);
+      assert.equal(img.attrs.loading, "lazy");
+      assert.ok(textOf(figures[0][0]).includes(want.caption));
+      const at_ = figures[0].index;
+      const gate = html.indexOf(`<h2>${want.gate}</h2>`), next = html.indexOf(`<h2>${want.next}</h2>`);
+      const lastParagraph = html.lastIndexOf("</p>", at_);
+      assert.ok(gate < lastParagraph && lastParagraph < at_ && at_ < next, "after the section's last paragraph, before the next h2");
+    }
+    for (const lang of ["en", "pt"]) {
+      const file = readFileSync(path.join(api.dir, DOMAIN, "corpus", `notes-on-the-site-${lang}.md`), "utf8");
+      assert.ok(!file.includes("gate.png") && !file.includes("!["), "the corpus file holds no image");
+    }
+  });
+
+  test("a series shows its name and links its parts in order in each language", () => {
+    const series = { en: "A fixture series", pt: "Uma série de teste" };
+    const words = { en: ["part", "of", "Previous", "Next"], pt: ["parte", "de", "Anterior", "Próximo"] };
+    for (const locale of ["en", "pt"]) {
+      const [part, of, previous, next] = words[locale];
+      const one = page(out, at(locale, "/blog/series-one/")), two = page(out, at(locale, "/blog/series-two/"));
+      assert.ok(textOf(one).includes(`${series[locale]} · ${part} 1 ${of} 2`));
+      assert.ok(textOf(two).includes(`${series[locale]} · ${part} 2 ${of} 2`));
+      const links = (html) => startTags(byId(html, "series-nav") ?? "").filter(({ tag }) => tag === "a").map(({ attrs }) => [attrs.rel, attrs.href]);
+      assert.deepEqual(links(one), [["next", at(locale, "/blog/series-two/")]]);
+      assert.deepEqual(links(two), [["prev", at(locale, "/blog/series-one/")]]);
+      assert.ok(textOf(byId(one, "series-nav")).includes(next) && !textOf(byId(one, "series-nav")).includes(previous));
+      assert.ok(textOf(byId(two, "series-nav")).includes(previous) && !textOf(byId(two, "series-nav")).includes(next));
+      assert.equal(byId(page(out, at(locale, NOTES)), "series-nav"), null);
+    }
+  });
+
+  test("a corpus document that isn't a post is no blog page", () => {
+    for (const locale of ["en", "pt"]) assert.ok(!existsSync(path.join(out, at(locale, "/blog/site-notes/"))));
+    assert.deepEqual(readdirSync(path.join(out, "blog")).sort(), [FIRST, SECOND, "index.html", "notes-on-the-site", "series-one", "series-two"].sort());
+    assert.ok(textOf(byId(page(out, "/"), "faq")).includes("Which languages does he use?"));
+    assert.ok(textOf(byId(page(out, "/"), "narrative")).includes("André builds systems that have to stay up."));
+  });
+
+  test("the index lists the corpus posts apart from the rounds", () => {
+    const headings = { en: ["How it works", "Model rounds"], pt: ["Como funciona", "Rodadas de modelos"] };
+    for (const locale of ["en", "pt"]) {
+      const html = page(out, at(locale, "/blog/"));
+      const [posts, rounds] = headings[locale];
+      assert.ok(html.indexOf(`<h2>${posts}</h2>`) < html.indexOf('class="corpus-list"'));
+      assert.ok(html.indexOf('class="corpus-list"') < html.indexOf(`<h2>${rounds}</h2>`));
+      assert.ok(html.indexOf(`<h2>${rounds}</h2>`) < html.indexOf('class="post-list"'));
+      const list = /<ol class="corpus-list">([\s\S]*?)<\/ol>\s*<h2>/.exec(html)[1];
+      const hrefs = startTags(list).filter(({ tag }) => tag === "a").map(({ attrs }) => attrs.href);
+      // newest `updated` first; a series by its newest part, its parts in order
+      assert.deepEqual(hrefs, [at(locale, NOTES), at(locale, "/blog/series-one/"), at(locale, "/blog/series-two/")]);
+      assert.ok(textOf(list).includes(locale === "en" ? "A fixture series" : "Uma série de teste"));
+      const rows = [...html.matchAll(/<li><time datetime="([^"]+)">[^<]*<\/time> <a href="([^"]+)">/g)].map(([, , href]) => href);
+      assert.deepEqual(rows.slice(-2), [at(locale, `/blog/${SECOND}/`), at(locale, `/blog/${FIRST}/`)]);
+    }
+  });
+});
+
+test("a changed corpus file changes its page at the next build", () => {
+  const api = fixtureApi({ posts: ["notes-on-the-site"] });
+  const before = astro("build", { rounds: fixtureRounds([]), api: api.dir });
+  assert.equal(before.status, 0, before.output);
+  assert.ok(textOf(page(before.out, "/blog/notes-on-the-site/")).includes("The gate fails closed."));
+  edit(path.join(api.dir, DOMAIN, "corpus", "notes-on-the-site-en.md"), "The gate fails closed.", "The gate refuses when in doubt.");
+  const commit = commitApi(api.dir);
+  const after_ = astro("build", { rounds: fixtureRounds([]), api: api.dir });
+  assert.equal(after_.status, 0, after_.output);
+  const html = page(after_.out, "/blog/notes-on-the-site/");
+  assert.ok(textOf(html).includes("The gate refuses when in doubt.") && !textOf(html).includes("The gate fails closed."));
+  assert.match(html, new RegExp(`<meta name="zorzo-api-commit" content="${commit}">`));
 });

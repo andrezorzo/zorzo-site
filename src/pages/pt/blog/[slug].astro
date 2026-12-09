@@ -1,0 +1,10 @@
+---
+// A blog page in Portuguese: a round's post or a corpus post (docs/lld.md, "Blog").
+import BlogPost from "../../../components/BlogPost.astro";
+import CorpusPost from "../../../components/CorpusPost.astro";
+import { blogPaths } from "../../../lib/blog.mjs";
+
+export const getStaticPaths = () => blogPaths("pt");
+const { round, post, locale } = Astro.props;
+---
+{round ? <BlogPost round={round} locale={locale} /> : <CorpusPost post={post} locale={locale} />}

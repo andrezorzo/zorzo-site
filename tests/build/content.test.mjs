@@ -1,15 +1,16 @@
 // F05-T01, AC2: the build refuses a round, a post or a corpus section that breaks a rule, exiting non-zero with
-// an error that names the file (docs/lld.md, "Blog" and "Corpus sections"). Each case changes one thing in a
+// an error that names the file (docs/lld.md, "Blog" and "Corpus sections"). zorzo-api F04-T09, AC3 to AC5: a
+// corpus post, its series or its figures that break a rule. Each case changes one thing in a
 // copy of the fixture rounds or of the fixture zorzo-api; the refusals all happen in the content sync, so they
 // run `astro sync`, and the cases that must build run `astro build`.
 //
 // Run with: npm run test:build
 
 import assert from "node:assert/strict";
-import { copyFileSync, cpSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, cpSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { after, before, describe, test } from "node:test";
-import { astro, cells, cleanUp, DOMAIN, edit, editResults, FIRST, fixtureApi, fixtureRounds, page, ROOT, tempDir } from "./helpers.mjs";
+import { astro, cells, cleanUp, DOMAIN, edit, editResults, FIRST, fixtureApi, fixtureFigures, fixtureRounds, page, ROOT, tempDir } from "./helpers.mjs";
 
 after(cleanUp);
 
@@ -221,4 +222,99 @@ describe("the corpus sections", () => {
     assert.notEqual(result.status, 0, result.output);
     assert.ok(result.output.includes(`${nested} is not the top of a git checkout`), result.output);
   });
+});
+
+// zorzo-api F04-T09: the corpus post fixtures (tests/fixtures/corpus-posts/) and their figures, one change each.
+const corpusFile = (dir, name) => path.join(dir, DOMAIN, "corpus", name);
+
+/** Syncs a fixture zorzo-api with every corpus post and the fixture figures, after `change({ corpus, figures })`. */
+function syncPosts(change) {
+  const changed = fixtureApi({ posts: true });
+  const figures = fixtureFigures();
+  change({ corpus: (name) => corpusFile(changed.dir, name), figures });
+  return astro("sync", { rounds: fixtureRounds(), api: changed.dir, figures });
+}
+function refusesPosts(change, name) {
+  const result = syncPosts(change);
+  assert.notEqual(result.status, 0, `expected a refusal:\n${result.output}`);
+  assert.ok(result.output.includes(name), `the error names ${name}:\n${result.output}`);
+}
+
+/** Moves a fixture post pair to another base, its doc_keys and source_urls with it. */
+function rebase(corpus, from, to) {
+  for (const lang of ["en", "pt"]) {
+    const text = readFileSync(corpus(`${from}-${lang}.md`), "utf8").replaceAll(from, to);
+    rmSync(corpus(`${from}-${lang}.md`));
+    writeFileSync(corpus(`${to}-${lang}.md`), text);
+  }
+}
+
+test("the fixture corpus posts and figures sync", () => {
+  const result = syncPosts(() => {});
+  assert.equal(result.status, 0, result.output);
+});
+
+describe("a corpus post", () => {
+  for (const [id, flag] of [["false", "reviewed_by_owner: false\n"], ["missing", ""]]) {
+    test(`refuses a corpus post with reviewed_by_owner ${id}`, () => {
+      refusesPosts(({ corpus }) => edit(corpus("notes-on-the-site-pt.md"), "reviewed_by_owner: true\n", flag), "notes-on-the-site-pt.md");
+    });
+  }
+
+  for (const [id, file, old, now] of [
+    ["a lang other than its file's", "notes-on-the-site-pt.md", "lang: pt", "lang: en"],
+    ["a doc_key other than its file name", "notes-on-the-site-en.md", "doc_key: notes-on-the-site-en", "doc_key: notes-en"],
+    ["a missing title", "notes-on-the-site-en.md", "title: Notes on the site\n", ""],
+    ["a missing updated date", "notes-on-the-site-en.md", "updated: 2026-12-09\n", ""],
+    ["an updated timestamp", "notes-on-the-site-en.md", "updated: 2026-12-09", "updated: 2026-12-09T10:00:00Z"],
+    ["an impossible updated date", "notes-on-the-site-en.md", "updated: 2026-12-09", "updated: 2026-11-34"],
+    ["a source_url of another page", "notes-on-the-site-pt.md", "https://zorzo.dev.br/pt/blog/notes-on-the-site/", "https://zorzo.dev.br/blog/notes-on-the-site/"],
+    ["a missing source_url", "notes-on-the-site-en.md", "source_url: https://zorzo.dev.br/blog/notes-on-the-site/\n", ""],
+    ["raw HTML", "notes-on-the-site-en.md", "The gate fails closed.", "The gate <b>fails</b> closed."],
+    ["a link outside link_hosts", "notes-on-the-site-en.md", "(https://github.com/andrezorzo/zorzo-api)", "(https://evil.example/x)"],
+    ["a heading repeating the title", "notes-on-the-site-en.md", "# The gate", "# Notes on the site\n\n# The gate"],
+  ]) {
+    test(`refuses a corpus post with ${id}`, () => refusesPosts(({ corpus }) => edit(corpus(file), old, now), file));
+  }
+
+  test("refuses a corpus post without its other language", () => {
+    refusesPosts(({ corpus }) => rmSync(corpus("notes-on-the-site-pt.md")), "notes-on-the-site-en.md");
+  });
+
+  test("refuses a corpus post whose twin isn't a post", () => {
+    refusesPosts(({ corpus }) => edit(corpus("notes-on-the-site-pt.md"), "kind: post", "kind: site_doc"), "notes-on-the-site-en.md");
+  });
+
+  test("refuses a corpus post named like a round", () => {
+    refusesPosts(({ corpus }) => rebase(corpus, "notes-on-the-site", FIRST), FIRST);
+  });
+});
+
+describe("a corpus post's series", () => {
+  for (const [id, file, old, now] of [
+    ["two parts with the same number", "series-two-en.md", "part: 2", "part: 1"],
+    ["a skipped part", "series-two-pt.md", "part: 2", "part: 3"],
+    ["a pair with different parts", "series-two-pt.md", "part: 2", "part: 1"],
+    ["twins with two series names", "series-two-pt.md", "series: Uma série de teste", "series: Outra série"],
+    ["a series without its part", "series-two-en.md", "part: 2\n", ""],
+    ["a part without its series", "series-two-en.md", "series: A fixture series\n", ""],
+  ]) {
+    test(`refuses ${id}`, () => refusesPosts(({ corpus }) => edit(corpus(file), old, now), file.replace(/-(en|pt)\.md$/, "")));
+  }
+});
+
+describe("a post's figures", () => {
+  const FIGURES = "notes-on-the-site/figures.yaml";
+  const figuresFile = (figures) => path.join(figures, "notes-on-the-site", "figures.yaml");
+  for (const [id, change] of [
+    ["a section the post doesn't have in one language", (f) => edit(figuresFile(f), "pt: O portão}", "pt: A porta}")],
+    ["a missing image file", (f) => rmSync(path.join(f, "notes-on-the-site", "gate.png"))],
+    ["an empty alt text", (f) => edit(figuresFile(f), "en: The gate checks every question,", "en: \"\",")],
+    ["a folder that names no corpus post", (f) => renameSync(path.join(f, "notes-on-the-site"), path.join(f, "no-such-post"))],
+  ]) {
+    test(`refuses ${id}`, () => {
+      const name = id.startsWith("a folder") ? "no-such-post/figures.yaml" : FIGURES;
+      refusesPosts(({ figures }) => change(figures), name);
+    });
+  }
 });

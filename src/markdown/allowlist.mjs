@@ -11,12 +11,11 @@ const KEPT = new Set([
 ]);
 
 /**
- * "post" or "section", from the file the plugin is running on: a file in the domain's corpus folder is a section,
- * any other file is a post, so a file the build doesn't expect gets the stricter rules.
+ * "post" or "section", from the file the plugin is running on: the four FAQ and narrative files are sections, any
+ * other file is a post (a round's text, a corpus post), so a file the build doesn't expect gets the stricter rules.
  */
-export function modeOf(file, corpusDir) {
-  const where = String(file.path ?? "");
-  return corpusDir && where.startsWith(corpusDir.endsWith("/") ? corpusDir : `${corpusDir}/`) ? "section" : "post";
+export function modeOf(file, sectionFiles = []) {
+  return sectionFiles.includes(String(file.path ?? "")) ? "section" : "post";
 }
 
 /** The file's name as the build's error shows it. */
@@ -43,9 +42,9 @@ function apply(node, parent, fn) {
   return replaced.flatMap((n) => (n === node ? [n] : apply(n, parent, fn)));
 }
 
-export default function allowlist({ corpusDir } = {}) {
+export default function allowlist({ sectionFiles } = {}) {
   return (tree, file) => {
-    const post = modeOf(file, corpusDir) === "post";
+    const post = modeOf(file, sectionFiles) === "post";
     filterTree(tree, (node, parent) => {
       const inline = PHRASING_PARENTS.has(parent.type);
       switch (node.type) {

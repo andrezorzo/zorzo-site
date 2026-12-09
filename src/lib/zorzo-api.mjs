@@ -1,9 +1,10 @@
-// What the build reads from zorzo-api (docs/lld.md, "Stack" and "Corpus sections"): the checkout named by
+// What the build reads from zorzo-api (docs/lld.md, "Stack", "Corpus sections" and "Blog"): the checkout named by
 // ZORZO_API_DIR (default ../zorzo-api, beside this repository), of which only the domain folder is read, and the
 // commit the build used, recorded on every page. Any missing piece stops the build, naming the path.
 
+import { extractFrontmatter } from "@astrojs/markdown-remark";
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync, realpathSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, realpathSync } from "node:fs";
 import path from "node:path";
 import { parse } from "yaml";
 
@@ -23,6 +24,36 @@ export function domainDir() {
     throw new Error(`zorzo-api: ${path.join(dir, "domain.yaml")} not found; set ZORZO_API_DIR to a zorzo-api checkout (npm run fetch-api makes one in .zorzo-api)`);
   }
   return dir;
+}
+
+/** The four corpus files the home page's sections are built from (FAQ and narrative), absolute. */
+export function sectionFiles() {
+  const corpus = path.join(domainDir(), "corpus");
+  return ["faq", "narrative"].flatMap((name) => ["en", "pt"].map((lang) => path.join(corpus, `${name}-${lang}.md`)));
+}
+
+// A corpus file's name is its doc_key, <base>-<lang>; only such a name can be a glob pattern safely
+const POST_NAME = /^[a-z0-9][a-z0-9-]*-(?:en|pt)\.md$/;
+
+/**
+ * The corpus files of kind `post`, by name: the kind in their front matter is the only mark of a blog post (zorzo-api
+ * LLD "Configuration", "Domain values"), never the file name. A file whose front matter can't be read isn't a post
+ * here (the ingest refuses it); a post whose name isn't a doc_key stops the build.
+ */
+export function corpusPostFiles() {
+  const corpus = path.join(domainDir(), "corpus");
+  return readdirSync(corpus).filter((name) => name.endsWith(".md")).sort().filter((name) => {
+    let kind;
+    try {
+      const front = extractFrontmatter(readFileSync(path.join(corpus, name), "utf8"));
+      kind = front === undefined ? undefined : parse(front)?.kind;
+    } catch {
+      return false;
+    }
+    if (kind !== "post") return false;
+    if (!POST_NAME.test(name)) throw new Error(`${name}: a corpus post's file is named <base>-<en|pt>.md, its doc_key`);
+    return true;
+  });
 }
 
 /** The domain's link_hosts, lowercased: the hosts a link in a post or a section may point to. */

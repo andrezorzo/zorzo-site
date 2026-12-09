@@ -1,0 +1,6 @@
+# A figure of the fixture post notes-on-the-site, closing the section it names in each language.
+figures:
+  - image: ./gate.png
+    section: {en: The gate, pt: O portão}
+    alt: {en: The gate checks every question, pt: O portão confere cada pergunta}
+    caption: {en: "The gate, drawn", pt: "O portão, desenhado"}

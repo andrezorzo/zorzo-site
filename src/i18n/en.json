@@ -68,6 +68,12 @@
   },
   "blog": {
     "blurb": "Build notes: what I measured, what I got wrong, what changed.",
+    "posts": "How it works",
+    "rounds": "Model rounds",
+    "updated": "Updated {date}",
+    "series": "{series} · part {n} of {m}",
+    "previous": "Previous",
+    "next": "Next",
     "empty": "First post coming soon.",
     "results": "Measurements",
     "stage": "Stage",

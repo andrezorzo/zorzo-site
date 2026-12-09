@@ -6,9 +6,9 @@ import { modeOf } from "./allowlist.mjs";
 const SHIFT = { post: 1, section: 2 };
 const MAX_DEPTH = 6;
 
-export default function headings({ corpusDir } = {}) {
+export default function headings({ sectionFiles } = {}) {
   return (tree, file) => {
-    const shift = SHIFT[modeOf(file, corpusDir)];
+    const shift = SHIFT[modeOf(file, sectionFiles)];
     const visit = (node) => {
       if (node.type === "heading") node.depth = Math.min(node.depth + shift, MAX_DEPTH);
       node.children?.forEach(visit);

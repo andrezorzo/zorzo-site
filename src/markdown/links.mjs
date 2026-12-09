@@ -18,10 +18,10 @@ export function allowedLink(href, linkHosts) {
   return !!host && linkHosts.some((allowed) => host === allowed || host.endsWith(`.${allowed}`));
 }
 
-export default function links({ linkHosts = [], corpusDir } = {}) {
+export default function links({ linkHosts = [], sectionFiles } = {}) {
   const hosts = linkHosts.map((h) => h.toLowerCase());
   return (tree, file) => {
-    const post = modeOf(file, corpusDir) === "post";
+    const post = modeOf(file, sectionFiles) === "post";
     const source = String(file.value ?? "");
     const definitions = new Map();
     filterTree(tree, (node) => {

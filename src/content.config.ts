@@ -1,6 +1,6 @@
-// The site's content (docs/lld.md, "Blog" and "Corpus sections"): the eval rounds' posts and results files, and
-// the FAQ and career narrative from zorzo-api's domain folder. A file that breaks a rule fails the content sync,
-// and so the build, with an error naming it.
+// The site's content (docs/lld.md, "Blog" and "Corpus sections"): the eval rounds' posts and results files, the
+// FAQ and career narrative from zorzo-api's domain folder, the corpus posts (zorzo-api F04-T09) and their figures.
+// A file that breaks a rule fails the content sync, and so the build, with an error naming it.
 
 import { extractFrontmatter } from "@astrojs/markdown-remark";
 import { defineCollection } from "astro:content";
@@ -9,7 +9,7 @@ import { z } from "astro/zod";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { isMap, isScalar, parseDocument } from "yaml";
-import { domainDir } from "./lib/zorzo-api.mjs";
+import { corpusPostFiles, domainDir } from "./lib/zorzo-api.mjs";
 
 const LANGS = ["en", "pt"] as const;
 const STAGES = ["route", "answer", "judge"] as const;
@@ -20,6 +20,9 @@ const DAY_MS = 86_400_000;
 
 /** The rounds folder: src/content/rounds, or SITE_ROUNDS (the tests build fixture rounds). */
 const roundsDir = path.resolve(process.env.SITE_ROUNDS || "src/content/rounds");
+/** The figures folder, one folder per corpus post: src/content/figures, or SITE_FIGURES (the tests). */
+const figuresDir = path.resolve(process.env.SITE_FIGURES || "src/content/figures");
+const SITE = "https://zorzo.dev.br";
 
 /** A real calendar date written YYYY-MM-DD. */
 function isDate(value: string) {
@@ -114,18 +117,18 @@ function checkRoundName(filePath: string) {
  * YAML options, and `date` is its own plain or quoted scalar (no alias, no key from a `<<` merge). YAML would read
  * an unquoted timestamp or an impossible date (2026-11-34) as a Date, so the written text is what's checked.
  */
-function writtenDate(filePath: string, file: string) {
+function writtenDate(filePath: string, file: string, key = "date") {
   const source = readFileSync(filePath, "utf8");
   const front = extractFrontmatter(source);
   const start = front === undefined ? -1 : source.indexOf(front);
   if (start < 3 || source.slice(start - 3, start) !== "---") throw new Error(`${file}: the front matter must be YAML, between --- lines`);
   const contents = parseDocument(front!, { customTags: ["timestamp"], merge: true, schema: "core" }).contents;
-  const pair = isMap(contents) ? contents.items.find((p) => isScalar(p.key) && p.key.value === "date") : undefined;
+  const pair = isMap(contents) ? contents.items.find((p) => isScalar(p.key) && p.key.value === key) : undefined;
   const node = pair?.value;
-  if (!isScalar(node) || !node.range) throw new Error(`${file}: date must be written as YYYY-MM-DD, as its own value`);
+  if (!isScalar(node) || !node.range) throw new Error(`${file}: ${key} must be written as YYYY-MM-DD, as its own value`);
   if (node.type === "QUOTE_DOUBLE" || node.type === "QUOTE_SINGLE") return String(node.value);
   if (node.type === "PLAIN") return front!.slice(node.range[0], node.range[1]);
-  throw new Error(`${file}: date must be written as YYYY-MM-DD, as its own value`);
+  throw new Error(`${file}: ${key} must be written as YYYY-MM-DD, as its own value`);
 }
 
 function checkPost(filePath: string, data: z.infer<typeof postSchema>) {
@@ -195,4 +198,147 @@ const sections = defineCollection({
   schema: z.looseObject({ reviewed_by_owner: z.literal(true), lang: z.enum(LANGS) }),
 });
 
-export const collections = { posts, results, sections };
+// The corpus posts: zorzo-api's corpus files of kind `post` (corpusPostFiles), each a blog page in its language. The
+// ingest gate stays the authority on their front matter; what the blog needs is checked here (zorzo-api LLD
+// "Published data", "Corpus posts on the blog"; docs/lld.md, "Blog"), and the ingest's other keys pass.
+const CORPUS_POST = /^(.+)-(en|pt)\.md$/;
+const otherLang = (lang: string) => (lang === "en" ? "pt" : "en");
+const pageUrl = (base: string, lang: string) => `${SITE}${lang === "en" ? "" : "/pt"}/blog/${base}/`;
+
+/**
+ * The text of each top-level (`#`) heading of a Markdown body, outside code fences, as the page shows it: inline
+ * code, emphasis and link markup dropped. A figure names its section by this text.
+ */
+function topHeadings(body: string) {
+  const headings: string[] = [];
+  let fence: string | null = null;
+  for (const line of body.split(/\r?\n/)) {
+    const marker = /^ {0,3}(`{3,}|~{3,})/.exec(line)?.[1];
+    if (marker && (fence === null || (marker[0] === fence[0] && marker.length >= fence.length))) {
+      fence = fence === null ? marker : null;
+      continue;
+    }
+    if (fence !== null) continue;
+    const heading = /^ {0,3}#[ \t]+(.*?)(?:[ \t]+#+)?[ \t]*$/.exec(line);
+    if (heading) headings.push(plainHeading(heading[1]));
+  }
+  return headings;
+}
+const plainHeading = (text: string) => text.replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/[`*_]/g, "").trim();
+
+/** Every heading of the body, at any level, outside code fences. */
+function allHeadings(body: string) {
+  return topHeadings(body.replace(/^ {0,3}#{2,6}[ \t]/gm, "# "));
+}
+
+const bodyOf = (filePath: string) => readFileSync(filePath, "utf8").replace(/^\uFEFF?\s*---\r?\n[\s\S]*?\r?\n---\r?\n?/, "");
+
+const corpusPostSchema = z.looseObject({
+  doc_key: text,
+  title: text.transform((s) => s.trim()),
+  kind: z.literal("post"),
+  lang: z.enum(LANGS),
+  reviewed_by_owner: z.literal(true),
+  // YAML reads an unquoted date as a Date: checkCorpusPost puts the date as written in its place
+  updated: z.union([z.date(), z.string()]),
+  source_url: z.string(),
+  series: text.transform((s) => s.trim()).optional(),
+  part: z.number().int().min(1).optional(),
+}).superRefine((d, ctx) => {
+  if ((d.series === undefined) !== (d.part === undefined)) {
+    ctx.addIssue({ code: "custom", message: "series and part go together: both or neither", path: [d.series === undefined ? "series" : "part"] });
+  }
+});
+
+function checkCorpusPost(filePath: string, data: z.infer<typeof corpusPostSchema>) {
+  const file = path.basename(filePath);
+  const [, base, lang] = CORPUS_POST.exec(file)!;
+  if (data.lang !== lang) throw new Error(`${file}: lang must be the file's language (${lang})`);
+  if (data.doc_key !== `${base}-${lang}`) throw new Error(`${file}: doc_key must be the file's name (${base}-${lang})`);
+  const updated = writtenDate(filePath, file, "updated");
+  if (!isDate(updated)) throw new Error(`${file}: updated must be a real date written YYYY-MM-DD`);
+  if (data.source_url !== pageUrl(base, lang)) throw new Error(`${file}: source_url must be the post's page, ${pageUrl(base, lang)}`);
+  if (allHeadings(bodyOf(filePath)).includes(data.title)) throw new Error(`${file}: a heading repeats the title; the page writes the title, and the post's sections start at #`);
+  return { ...data, updated };
+}
+
+/** The posts as a whole: each with its twin, no base named like a round, and the series rules. */
+function checkCorpusPosts(ctx: LoadContext) {
+  const all = new Map([...ctx.store.values()].map((e) => [e.id, e.data as any]));
+  const rounds = existsSync(roundsDir) ? readdirSync(roundsDir) : [];
+  for (const [id, data] of all) {
+    const [, base, lang] = CORPUS_POST.exec(`${id}.md`)!;
+    const twin = all.get(`${base}-${otherLang(lang)}`);
+    if (!twin) throw new Error(`${id}.md: a corpus post needs its other language, ${base}-${otherLang(lang)}.md, also of kind post`);
+    if (rounds.includes(base)) throw new Error(`${id}.md and the round ${path.join(roundsDir, base)}: a corpus post can't take a round's name`);
+    if (twin.part !== data.part) throw new Error(`${id}.md: part must be the same as ${base}-${otherLang(lang)}.md's`);
+  }
+  for (const lang of LANGS) {
+    const series = new Map<string, [string, any][]>();
+    for (const [id, data] of all) {
+      if (data.lang === lang && data.series !== undefined) series.set(data.series, [...(series.get(data.series) ?? []), [id, data]]);
+    }
+    for (const [name, members] of series) {
+      const sorted = members.sort((a, b) => a[1].part - b[1].part);
+      sorted.forEach(([id, data], i) => {
+        if (data.part !== i + 1) throw new Error(`${id}.md: the parts of the series "${name}" must be 1 to ${sorted.length}, each once (part ${data.part})`);
+      });
+      const twinNames = new Set(sorted.map(([id]) => all.get(id.replace(/-(en|pt)$/, `-${otherLang(lang)}`))?.series));
+      if (twinNames.size !== 1) {
+        throw new Error(`${sorted.map(([id]) => `${id}.md`).join(", ")}: the twins of one series must share one series name in ${otherLang(lang)}`);
+      }
+    }
+  }
+}
+
+const corpusPosts = defineCollection({
+  loader: checked(glob({ pattern: corpusPostFiles(), base: path.join(domainDir(), "corpus"), generateId: idOf }), checkCorpusPost, checkCorpusPosts),
+  schema: corpusPostSchema,
+});
+
+// A corpus post's figures: src/content/figures/<base>/figures.yaml, its images beside it, read by Astro's image
+// pipeline (astro:assets). Each figure closes the section it names in each language (docs/lld.md, "Blog").
+const perLang = z.strictObject({ en: text, pt: text });
+
+/** Each figures file against the corpus posts: its folder names a post, and each section is a heading of it. */
+function checkFigures(ctx: LoadContext) {
+  const corpus = path.join(domainDir(), "corpus");
+  const posts = new Set(corpusPostFiles());
+  for (const entry of ctx.store.values()) {
+    const file = entry.id, base = path.dirname(entry.id);
+    for (const lang of LANGS) {
+      if (!posts.has(`${base}-${lang}.md`)) throw new Error(`${file}: the folder names no corpus post (${base}-${lang}.md)`);
+      const headings = topHeadings(bodyOf(path.join(corpus, `${base}-${lang}.md`)));
+      (entry.data as any).figures.forEach((figure: any, i: number) => {
+        if (!headings.includes(figure.section[lang])) {
+          throw new Error(`${file}: figure ${i + 1}'s section "${figure.section[lang]}" is no top-level heading of ${base}-${lang}.md`);
+        }
+      });
+    }
+  }
+}
+
+const IMAGE_PREFIX = "__ASTRO_IMAGE_";   // how the content sync writes an image() path it leaves to the build
+const IMAGE_FILE = /\.(png|jpe?g|webp|avif|svg)$/i;
+
+/** Each figure's image is a file of an image type in the figures file's folder tree; the sync alone doesn't open it. */
+function checkFigureImages(filePath: string, data: any) {
+  const file = path.relative(figuresDir, filePath);
+  data.figures.forEach((figure: any, i: number) => {
+    const written = typeof figure.image === "string" ? figure.image.replace(IMAGE_PREFIX, "") : null;
+    if (written === null) return;   // resolved by the image pipeline, which already found the file
+    const where = path.resolve(path.dirname(filePath), written);
+    if (written.includes("://") || !IMAGE_FILE.test(written) || !existsSync(where)) {
+      throw new Error(`${file}: figure ${i + 1}'s image ${written} is no PNG, JPEG, WebP, AVIF or SVG file beside it`);
+    }
+  });
+}
+
+const figures = defineCollection({
+  loader: checked(glob({ pattern: "*/figures.yaml", base: figuresDir, generateId: ({ entry }) => entry }), checkFigureImages, checkFigures),
+  schema: ({ image }) => z.strictObject({
+    figures: z.array(z.strictObject({ image: image(), section: perLang, alt: perLang, caption: perLang.optional() })).min(1),
+  }),
+});
+
+export const collections = { posts, results, sections, corpusPosts, figures };

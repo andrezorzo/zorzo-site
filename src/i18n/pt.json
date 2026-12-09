@@ -68,6 +68,12 @@
   },
   "blog": {
     "blurb": "Notas de construção: o que eu medi, o que errei, o que mudou.",
+    "posts": "Como funciona",
+    "rounds": "Rodadas de modelos",
+    "updated": "Atualizado em {date}",
+    "series": "{series} · parte {n} de {m}",
+    "previous": "Anterior",
+    "next": "Próximo",
     "empty": "Primeiro post em breve.",
     "results": "Medições",
     "stage": "Estágio",
