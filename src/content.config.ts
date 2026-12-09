@@ -5,7 +5,7 @@
 import { defineCollection } from "astro:content";
 import { glob } from "astro/loaders";
 import { z } from "astro/zod";
-import { existsSync, readdirSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { domainDir } from "./lib/zorzo-api.mjs";
 
@@ -107,8 +107,16 @@ function checkRoundName(filePath: string) {
   return match[1];
 }
 
+/** The front matter's `date` as written: YAML rolls an impossible date over (2026-02-30 → 2026-03-02). */
+function writtenDate(filePath: string) {
+  const head = /^\uFEFF?---\r?\n([\s\S]*?)\r?\n---/.exec(readFileSync(filePath, "utf8"))?.[1] ?? "";
+  return /^date:[ \t]*(['"]?)([^'"#\r\n]*?)\1[ \t]*(?:#.*)?$/m.exec(head)?.[2];
+}
+
 function checkPost(filePath: string, data: z.infer<typeof postSchema>) {
   const date = checkRoundName(filePath), file = roundFile(filePath);
+  const written = writtenDate(filePath);
+  if (written === undefined || !isDate(written)) throw new Error(`${file}: date must be a real YYYY-MM-DD date`);
   const lang = POST_FILE.exec(path.basename(filePath))?.[1];
   if (data.lang !== lang) throw new Error(`${file}: lang must be the file's language (${lang})`);
   if (data.date !== date) throw new Error(`${file}: date must be the folder's date (${date})`);

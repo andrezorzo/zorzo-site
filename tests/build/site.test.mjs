@@ -206,7 +206,7 @@ describe("the Markdown rules", () => {
     assert.deepEqual([...new Set(tags.map(({ tag }) => tag))].filter((t) => !SECTION_TAGS.has(t)), []);
     assert.deepEqual([...new Set(tags.flatMap(({ tag, attrs }) => Object.keys(attrs).map((a) => `${tag} ${a}`)))].filter((a) => !ATTRS.has(a)), []);
     const text = textOf(faq);
-    for (const kept of ["A quoted line.", "inline code", "indented code", "fenced code", "a brain picture", "Line one", "line two.", "Left", "Right", "[ ] a task", "struck text", "deep heading"]) {
+    for (const kept of ["A quoted line.", "inline code", "indented code", "fenced code", "a brain picture", "Line one", "line two.", "Left", "Right", "[ ] a task", "~~struck~~ text", "deep heading"]) {
       assert.ok(text.includes(kept), `keeps "${kept}"`);
     }
     assert.match(faq, /<h6>deep heading<\/h6>/);   // h6 shifted two levels stays h6

@@ -29,7 +29,8 @@ export default defineConfig({
   devToolbar: { enabled: false },
   markdown: {
     syntaxHighlight: false,
-    // smart punctuation off, so the text stays as written; GFM for tables (its other constructs keep their text)
+    // smart punctuation off, so the text stays as written; GFM for tables (its other constructs keep their text as
+    // written: allowlist.mjs)
     processor: unified({
       smartypants: false,
       gfm: true,

@@ -6,10 +6,10 @@
 // Run with: npm run test:build
 
 import assert from "node:assert/strict";
-import { copyFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, cpSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { after, before, describe, test } from "node:test";
-import { astro, cells, cleanUp, DOMAIN, edit, editResults, FIRST, fixtureApi, fixtureRounds, page, tempDir } from "./helpers.mjs";
+import { astro, cells, cleanUp, DOMAIN, edit, editResults, FIRST, fixtureApi, fixtureRounds, page, ROOT, tempDir } from "./helpers.mjs";
 
 after(cleanUp);
 
@@ -39,6 +39,8 @@ describe("a post", () => {
     ["a wrong lang", "en", "lang: en", "lang: pt"],
     ["a missing lang", "en", "lang: en\n", ""],
     ["a wrong date", "en", "date: 2026-12-04", "date: 2026-12-05"],
+    // YAML rolls 2026-11-34 over to the folder's date, 2026-12-04: the date as written is what counts
+    ["an impossible date", "en", "date: 2026-12-04", "date: 2026-11-34"],
     ["a missing date", "en", "date: 2026-12-04\n", ""],
     ["a missing title", "pt", "title: Qual modelo roteia as perguntas\n", ""],
     ["an empty title", "pt", "title: Qual modelo roteia as perguntas", "title: \"  \""],
@@ -183,5 +185,15 @@ describe("the corpus sections", () => {
     const result = astro("build", { rounds: fixtureRounds([]), api: path.join(notGit, "checkout") });
     assert.notEqual(result.status, 0, result.output);
     assert.ok(result.output.includes("no git commit"), result.output);
+  });
+
+  test("refuses a plain folder inside another git repository", () => {
+    // git would report the outer repository's commit, not the checkout's
+    const outer = fixtureApi();
+    const nested = path.join(outer.dir, "nested");
+    cpSync(path.join(ROOT, "tests", "fixtures", "zorzo-api"), nested, { recursive: true });
+    const result = astro("build", { rounds: fixtureRounds([]), api: nested });
+    assert.notEqual(result.status, 0, result.output);
+    assert.ok(result.output.includes(`${nested} is not the top of a git checkout`), result.output);
   });
 });

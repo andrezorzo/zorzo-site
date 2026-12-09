@@ -32,7 +32,7 @@ zorzo-api's domain folder from the checkout at `ZORZO_API_DIR` (default `../zorz
 | Make a zorzo-api checkout for the build | `npm run fetch-api` (a sparse clone of `main` into `.zorzo-api/`), then `ZORZO_API_DIR=.zorzo-api npm run build` |
 | Serve the site locally | `npm run serve` (builds, then serves `dist/`), then open http://127.0.0.1:4173 (English) or http://127.0.0.1:4173/pt/; `/data/` and `/demo-data/` come from the repository, `/api/*` goes to the API at `API_URL` (default http://127.0.0.1:8000, zorzo-api's compose or `uv run python -m rag_api`) and `/dash/*` to the dashboard at `DASH_URL` (default http://127.0.0.1:8001, zorzo-api's compose `dashboard` service) |
 | Use the API's published data instead of the demo copy | `cp -r ../zorzo-api/var/data ./data` (after an ingest with `--activate`; see zorzo-api `apps/ingest/AGENTS.md`) |
-| Browser tests | `npm test` (builds the site with the fixture rounds into `dist-test/`, then serves it) |
+| Browser tests | `npm test` (builds the site with the fixture rounds into `dist-test/`, then serves it on port 4174, apart from `npm run serve`) |
 | Build tests | `npm run test:build` (`astro build` / `astro sync` on the fixture rounds and the fixture zorzo-api, in temporary folders) |
 | Add a blog post | a round folder in `src/content/rounds/<YYYY-MM-DD>-<slug>/` with its results files and the reviewed `post-en.md` / `post-pt.md`; `npm run build` checks it |
 | Refresh the test fixture | in zorzo-api, ingest `tests/fixtures/corpus` with `EMBEDDER=fake APP_ENV=local --activate` into an empty database and `DATA_DIR`, then copy that folder to `tests/fixtures/data/` |

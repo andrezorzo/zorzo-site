@@ -1,7 +1,7 @@
 // The constructs a post or a section keeps (zorzo-api LLD "FAQ and career narrative on the site"; docs/lld.md,
 // "Blog"): headings, paragraphs, lists, tables, strong, em and links, with no attribute but a link's checked href
 // (links.mjs) and an ordered list's start. Any other construct keeps only its text: an image its alt text, code
-// its content as a paragraph, a blockquote its blocks; a rule goes. Raw HTML is text in a section and refuses a
+// its content as a paragraph, a blockquote its blocks, a strikethrough its text with its tildes; a rule goes. Raw HTML is text in a section and refuses a
 // post, whose text the owner reviews in this repository.
 
 const PHRASING_PARENTS = new Set(["paragraph", "heading", "tableCell", "emphasis", "strong", "delete", "link", "linkReference"]);
@@ -64,8 +64,12 @@ export default function allowlist({ corpusDir } = {}) {
         case "thematicBreak":
           return [];
         case "blockquote":
-        case "delete":
           return node.children;
+        case "delete": {   // strikethrough keeps its text as written, tildes included
+          const start = node.position?.start.offset;
+          const marker = start !== undefined && String(file.value ?? "").startsWith("~~", start) ? "~~" : "~";
+          return [text(marker), ...node.children, text(marker)];
+        }
         case "footnoteReference":
           return [text(`[^${node.label ?? node.identifier}]`)];
         case "footnoteDefinition":

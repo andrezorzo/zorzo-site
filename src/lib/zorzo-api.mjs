@@ -3,7 +3,7 @@
 // commit the build used, recorded on every page. Any missing piece stops the build, naming the path.
 
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync } from "node:fs";
 import path from "node:path";
 import { parse } from "yaml";
 
@@ -47,13 +47,16 @@ export function apiCommit() {
   if (commit) return commit;
   const dir = apiDir();
   const git = (...args) => execFileSync("git", ["-C", dir, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
-  let head, status;
+  let head, status, top;
   try {
+    top = git("rev-parse", "--show-toplevel").trim();
     head = git("rev-parse", "HEAD").trim();
     status = git("status", "--porcelain", "--", DOMAIN);
   } catch {
     throw new Error(`zorzo-api: ${dir} has no git commit to record; the build reads a git checkout of zorzo-api`);
   }
+  // a plain folder inside another repository would report that repository's commit
+  if (realpathSync(top) !== realpathSync(dir)) throw new Error(`zorzo-api: ${dir} is not the top of a git checkout (git finds ${top}); no git commit to record`);
   if (!COMMIT.test(head)) throw new Error(`zorzo-api: ${dir} has no git commit to record`);
   commit = status.trim() ? `${head}-dirty` : head;
   return commit;

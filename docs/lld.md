@@ -41,7 +41,7 @@ prefetch are not used). Every fetched or linked path is absolute (`/assets/data/
 checkout; the build reads only `domains/zorzo/src/domain_zorzo/` (`domain.yaml`'s `link_hosts`, and `corpus/` for
 the FAQ and narrative) and stops, naming the path, when it is missing (`src/lib/zorzo-api.mjs`). Every page
 records the checkout's commit in `<meta name="zorzo-api-commit">`: `git rev-parse HEAD`, with `-dirty` appended
-when `git status --porcelain` lists anything in the domain folder; a folder that is not a git checkout stops the
+when `git status --porcelain` lists anything in the domain folder; a folder that is not the top of a git checkout (a plain folder inside another repository included) stops the
 build. `npm run fetch-api` (`tools/fetch-zorzo-api.sh`) makes a depth-1, blob-filtered, sparse clone of the public
 repository at `main` into `.zorzo-api/` (git-ignored), holding only the domain folder, for CI and the deploy.
 
@@ -307,7 +307,7 @@ data", "FAQ and career narrative on the site". How it does it:
   path: a file in the domain's `corpus/` is a section, any other a post): `allowlist.mjs` keeps headings,
   paragraphs, lists, `strong`, `em`, tables and links, with no attributes but a checked `href` and an ordered
   list's `start` when it is not 1; an image keeps its alt text, code its content as a paragraph, a blockquote its
-  inner blocks, GFM's strikethrough, task boxes and footnotes their text, and a rule is dropped; raw HTML stays
+  inner blocks, GFM's strikethrough its text with its tildes, task boxes and footnotes their text, and a rule is dropped; raw HTML stays
   text, escaped when written. `links.mjs` keeps a link only when it is `http`/`https` to a `link_hosts` entry or a
   subdomain of one, and otherwise keeps its text; a bare URL or email in the text (a GFM autolink literal) stays
   text. `headings.mjs` does the shift.
@@ -327,7 +327,8 @@ zorzo-api's F02-T14 plan (`docs/features/02-transparency/tasks/14-model-eval-per
 - **Who writes the text:** Claude drafts `post-en.md` and `post-pt.md` from the results; André reviews them and
   sets `reviewed_by_owner: true`. The numbers are never in the text: the tables come from the results files.
 - **Refusals:** the content sync fails, and so the build, with an error naming the file, when a text's front
-  matter is not exactly `title` (non-empty), `date` (the folder's date), `lang` (the file's language) and
+  matter is not exactly `title` (non-empty), `date` (the folder's date, written as a real date: YAML would roll
+  2026-11-34 over), `lang` (the file's language) and
   `reviewed_by_owner: true`; when a text has raw HTML or a link to a host outside `link_hosts` (or not
   `http`/`https`), since a post is text the owner reviews in this repository and a silent change would hide the
   mistake; when a results file is not JSON or does not match its strict schema (zod, `astro/zod`) field for field
