@@ -29,13 +29,25 @@ HOP_BY_HOP = {"connection", "keep-alive", "transfer-encoding", "upgrade"}   # ne
 class Handler(SimpleHTTPRequestHandler):
     def translate_path(self, path):
         # normalized first, so /data/../.env or /data/%2e%2e/... is not taken for a repository folder
-        clean = posixpath.normpath(unquote(urlsplit(path).path))
+        raw = unquote(urlsplit(path).path)
+        clean = posixpath.normpath(raw)
         for prefix in REPO_FOLDERS:
             if (clean + "/").startswith(prefix):
-                mapped = self._from(ROOT, path)   # unresolved, so a trailing '/' on a file still gives a 404
-                target, folder = Path(mapped).resolve(), (ROOT / prefix.strip("/")).resolve()
-                return mapped if target == folder or folder in target.parents else NOT_FOUND
+                return self._repo_file(prefix, path, raw)
         return super().translate_path(path)
+
+    def _repo_file(self, prefix, path, raw):
+        """A regular file inside the repository folder, resolved; anything else (a folder, a listing, a symlink
+        out of the folder, a trailing '/', a name the filesystem refuses) maps to a path that gives a 404."""
+        if raw.endswith("/"):
+            return NOT_FOUND
+        try:
+            target = Path(self._from(ROOT, path)).resolve()
+            folder = (ROOT / prefix.strip("/")).resolve()
+            inside = folder in target.parents and target.is_file()
+        except (ValueError, OSError):
+            return NOT_FOUND
+        return str(target) if inside else NOT_FOUND
 
     def _from(self, root, path):
         directory, self.directory = self.directory, str(root)
