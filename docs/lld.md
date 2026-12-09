@@ -29,6 +29,7 @@ Status labels used below: **existing**, **planned**, **to detail**.
 | Three.js 0.170.0, vendored in `src/vendor/three/` (license in `public/assets/vendor/three/`) | The brain, bundled with the modules. Served from this site (zorzo-api ADR 0003, single origin): no request to a CDN on page load |
 | JetBrains Mono 400 and 500 (latin, latin-ext), vendored in `public/assets/fonts/` | The only typeface. From `@fontsource/jetbrains-mono` 5.3.0, OFL-1.1 |
 | Playwright and `node:test`, through npm, for tests only | Browser tests against the built site with recorded data and no backend (zorzo-api spec F01, seam 2); build tests that run `astro build` and `astro sync` on fixture content |
+| wrangler 4.167.0, through npm, for tests only | `wrangler pages dev`, Pages' local runtime, runs the edge function and applies `_routes.json` as production does, so the edge tests check the routing without a deploy (section 9). It pins workerd 1.20261123.1, whose date is `wrangler.toml`'s `compatibility_date` |
 | Cloudflare Turnstile, loaded from `challenges.cloudflare.com` | The bot check every question carries (zorzo-api LLD "Security"). Cloudflare forbids serving the script from anywhere else, so it is the one exception below |
 
 The page loads nothing from another origin except Turnstile's script, and that only on the first interaction with
@@ -54,13 +55,14 @@ astro.config.mjs     site, i18n, directory output, trailing slashes, the Markdow
 src/
   content.config.ts  the collections: posts, results, sections, and the checks that need a file's path
   markdown/          remark plugins: allowlist.mjs, links.mjs, headings.mjs (section 6 and 7)
-  lib/               zorzo-api.mjs (checkout, link_hosts, commit), blog.mjs (rounds for the pages)
+  lib/               zorzo-api.mjs (checkout, link_hosts, commit), blog.mjs (rounds for the pages),
+                     not-found.mjs (moves the Portuguese 404 page to pt/404.html)
   i18n/              en.json, pt.json: the page text at build; index.mjs: locales and each page's path per locale
   layouts/Base.astro head (fonts, alternates, the commit), the script that saves the switch's choice
   components/        HomePage, BlogIndex, BlogPost, Results (a round's tables), CorpusSection, LangSwitch,
                      BlogBar, RootRedirect
-  pages/             index.astro, blog/index.astro, blog/[round].astro, and the same under pt/: each a page kind
-                     in one locale
+  pages/             index.astro, blog/index.astro, blog/[round].astro, 404.astro, and the same under pt/: each
+                     a page kind in one locale
   styles/styles.css  the site's styles, bundled
   scripts/           the browser modules, bundled into /_astro/ with hashed names:
     main.js          boot: intro, published data, then the brain when it can run
@@ -72,7 +74,10 @@ src/
                      panel), health.js (online, degraded, offline), turnstile.js (the bot-check token)
     data/            published.js (manifest → corpus, examples; entity links), api.js (the API client)
 public/              copied as is: fonts, poster, brain and entity data with their licenses, the résumé, the
-                     Three.js license
+                     Three.js license, _routes.json (section 9)
+functions/           Pages Functions: one catch-all entry per edge prefix (section 9)
+edge/                the edge function's logic, imported by functions/
+wrangler.toml        the Function's runtime config (section 9)
 ```
 
 **Routes, one language per page.** `/`, `/blog/`, `/blog/<round>/` in English and `/pt/`, `/pt/blog/`,
@@ -372,7 +377,67 @@ zorzo-api's F02-T14 plan (`docs/features/02-transparency/tasks/14-model-eval-per
 - The fonts are OFL-1.1 (`public/assets/fonts/LICENSE`); Three.js is MIT (`public/assets/vendor/three/LICENSE`).
 - The source mesh (43 MB) is not committed: `tools/build_brain.py` says where to download it.
 
-## 9. Open questions
+## 9. Edge function
+
+Situation: existing (F05-T02). What the edge answers is zorzo-api's: `docs/lld.md`, section 3 "Security" (edge
+access) and section "Errors" for the body. This section is how this repository builds and tests it.
+
+**Structure.**
+
+- `functions/api/[[path]].js`, `functions/dash/[[path]].js` and `functions/data/[[path]].js` are one-line
+  entries, each exporting `onRequest` from a module in `edge/`. Pages routes each prefix and everything under it
+  to its file.
+- The logic lives in `edge/`, outside `functions/`, so the tests and later tasks import it without Pages taking
+  it for a route; the Functions bundle follows the imports.
+- Situation: existing. All three export `unwired` from `edge/unwired.js`, which answers every method and path
+  `503`, `Content-Type: application/json`, the "Errors" body with code `unavailable` and `trace_id` null, and
+  `Cache-Control: no-store`. The front reads that as offline and an empty corpus, with no change to it.
+- Situation: planned. zorzo-api F05-T03 points `api` and `dash` at `edge/backend.js`, and F05-T04 points
+  `data` at `edge/data.js`.
+- There is no `functions/_middleware.js`. A rule for every Function route goes there.
+
+**`_routes.json`** (`public/_routes.json`, so it lands at the root of `dist/`):
+`{"version":1,"include":["/api/*","/dash/*","/data/*"],"exclude":[]}`.
+
+- A rule `/api/*` matches `/api`, `/api/` and everything below, and not `/apix`. A path it doesn't match goes
+  to the static files without running any Function code.
+- It is written by hand, so it is the reviewed list: a new file under `functions/` never widens what invokes
+  the Function. A new prefix is a change to this file and to the edge tests' list.
+
+**Static paths and 404.** Every other path is a file of `dist/`, the slash redirect of a folder's `index.html`
+(`/blog` → `/blog/`), or `404` with the nearest `404.html` up the tree: `src/pages/404.astro` builds `404.html`
+(English) and `src/pages/pt/404.astro` builds `pt/404.html` (Portuguese), each with the layout, a line and a link
+home (strings `notFound` in `src/i18n/<locale>.json`). Without a top-level `404.html` Pages would answer any
+unknown path with `/index.html` and `200`. Astro writes the Portuguese page to `pt/404/index.html`, so the
+integration in `src/lib/not-found.mjs` moves it to `pt/404.html` after the build, and fails the build when it is
+missing.
+
+**`wrangler.toml`** at the root owns the Function's runtime config, in production and in the local runtime alike,
+so the tests run with production's settings: `name = "zorzo-site"`, `pages_build_output_dir = "dist"`,
+`compatibility_date = "2026-11-23"`. With `pages_build_output_dir` set, the file is the source of truth for the
+fields it holds, which the dashboard then only shows. `.node-version` (`24`, the CI's Node) sets the Node of the
+Pages build.
+
+**The test seam** (`tests/edge/runtime.mjs`, `startEdge({ site = "dist-test", args = [], port })`):
+
+- copies `functions/`, `edge/` and `wrangler.toml` into a temporary project under `.test-tmp/` (so an npm
+  import from `edge/` resolves to this repository's `node_modules/`), and links its `dist` to the built site;
+- adds a probe `functions/_middleware.js` that sets `X-Test-Function: 1` on every answer that ran Function
+  code, then chains the real middleware's `onRequest`, if one exists. A static path never carries the header, so
+  the tests tell "no Function code ran" from "a Function passed the request through", with no test hook in the
+  code that ships;
+- starts `wrangler pages dev` with no directory (it reads `pages_build_output_dir`), on `port` or a free
+  `127.0.0.1` port, with `WRANGLER_SEND_METRICS=false`, plus `args` (later tasks pass their vars, `--r2`,
+  `--persist-to`);
+- resolves to `{ url, stop }` once the runtime answers; `stop()` ends the runtime's process group and removes the
+  project.
+
+`tests/edge/routes.test.mjs` (`npm run test:edge`, needs `dist-test/` from `npm run build:test`) requests each
+prefix (bare included) and each kind of static path, and checks the status, the headers, the probe and the
+body (a static answer is byte for byte the built file). `tests/edge/serve.mjs` serves the same runtime on port
+4175 for Playwright's `edge` project, which runs only `tests/e2e/edge-*.spec.ts`, with nothing intercepted.
+
+## 10. Open questions
 
 - Deploy (Pages builds the site from this repository with `npm run fetch-api && ZORZO_API_DIR=.zorzo-api npm run
   build` and serves `dist/`) is planned with the deploy feature (zorzo-api F05-T02). The modules are bundled into
