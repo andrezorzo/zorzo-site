@@ -2,11 +2,13 @@
 // the FAQ and career narrative from zorzo-api's domain folder. A file that breaks a rule fails the content sync,
 // and so the build, with an error naming it.
 
+import { extractFrontmatter } from "@astrojs/markdown-remark";
 import { defineCollection } from "astro:content";
 import { glob } from "astro/loaders";
 import { z } from "astro/zod";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
+import { isScalar, parseDocument } from "yaml";
 import { domainDir } from "./lib/zorzo-api.mjs";
 
 const LANGS = ["en", "pt"] as const;
@@ -107,16 +109,21 @@ function checkRoundName(filePath: string) {
   return match[1];
 }
 
-/** The front matter's `date` as written: YAML rolls an impossible date over (2026-02-30 → 2026-03-02). */
-function writtenDate(filePath: string) {
-  const head = /^\uFEFF?---\r?\n([\s\S]*?)\r?\n---/.exec(readFileSync(filePath, "utf8"))?.[1] ?? "";
-  return /^date:[ \t]*(['"]?)([^'"#\r\n]*?)\1[ \t]*(?:#.*)?$/m.exec(head)?.[2];
+/**
+ * Whether an unquoted (timestamp) `date` has a real calendar date as written: YAML rolls an impossible one over
+ * (2026-02-30 → 2026-03-02). The front matter is read the way Astro reads it (its extractor, its YAML options).
+ */
+function writtenDateIsReal(filePath: string) {
+  const front = extractFrontmatter(readFileSync(filePath, "utf8")) ?? "";
+  const node = parseDocument(front, { customTags: ["timestamp"], merge: true, schema: "core" }).get("date", true);
+  if (!isScalar(node) || !(node.value instanceof Date) || !node.range) return true;   // a quoted date: the schema checks it
+  const day = /^\d{4}-\d{2}-\d{2}/.exec(front.slice(node.range[0], node.range[1]))?.[0];
+  return day !== undefined && isDate(day);
 }
 
 function checkPost(filePath: string, data: z.infer<typeof postSchema>) {
   const date = checkRoundName(filePath), file = roundFile(filePath);
-  const written = writtenDate(filePath);
-  if (written === undefined || !isDate(written)) throw new Error(`${file}: date must be a real YYYY-MM-DD date`);
+  if (!writtenDateIsReal(filePath)) throw new Error(`${file}: date must be a real YYYY-MM-DD date`);
   const lang = POST_FILE.exec(path.basename(filePath))?.[1];
   if (data.lang !== lang) throw new Error(`${file}: lang must be the file's language (${lang})`);
   if (data.date !== date) throw new Error(`${file}: date must be the folder's date (${date})`);

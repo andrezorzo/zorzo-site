@@ -10,11 +10,11 @@ live, and `/dash/*` to the dashboard, so the trace link opens on the same origin
 PORT defaults to 4173; the API address comes from API_URL (default http://127.0.0.1:8000) and the dashboard's from
 DASH_URL (default http://127.0.0.1:8001, zorzo-api's compose `dashboard` service). Binds to 127.0.0.1.
 """
-import argparse, http.client, os
+import argparse, http.client, os, posixpath
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import unquote, urlsplit
 
 ROOT = Path(__file__).resolve().parent.parent
 API = urlsplit(os.environ.get("API_URL", "http://127.0.0.1:8000"))
@@ -22,13 +22,19 @@ DASH = urlsplit(os.environ.get("DASH_URL", "http://127.0.0.1:8001"))
 UPSTREAMS = {"/api/": API, "/dash/": DASH}                                # path prefix → where it goes
 REPO_FOLDERS = ("/data/", "/demo-data/")                                  # served from the repository, not the build
 FORWARDED = ("Content-Type", "Accept")                                    # request headers the upstreams read
+NOT_FOUND = "/nonexistent/zorzo-serve"                                   # a path that isn't there: a 404
 HOP_BY_HOP = {"connection", "keep-alive", "transfer-encoding", "upgrade"}   # never copied back
 
 
 class Handler(SimpleHTTPRequestHandler):
     def translate_path(self, path):
-        if any(urlsplit(path).path.startswith(prefix) for prefix in REPO_FOLDERS):
-            return self._from(ROOT, path)   # the same mapping, rooted at the repository
+        # normalized first, so /data/../.env or /data/%2e%2e/... is not taken for a repository folder
+        clean = posixpath.normpath(unquote(urlsplit(path).path))
+        for prefix in REPO_FOLDERS:
+            if (clean + "/").startswith(prefix):
+                target = Path(self._from(ROOT, path)).resolve()
+                folder = (ROOT / prefix.strip("/")).resolve()
+                return str(target) if target == folder or folder in target.parents else NOT_FOUND
         return super().translate_path(path)
 
     def _from(self, root, path):

@@ -25,6 +25,14 @@ function refuses(change, name) {
   assert.ok(result.output.includes(name), `the error names ${name}:\n${result.output}`);
 }
 
+/** Syncs a copy of the fixture rounds after `change(roundsDir)`, and expects it to pass. */
+function accepts(change) {
+  const rounds = fixtureRounds();
+  change(rounds);
+  const result = astro("sync", { rounds, api: api.dir });
+  assert.equal(result.status, 0, result.output);
+}
+
 const post = (rounds, lang) => path.join(rounds, FIRST, `post-${lang}.md`);
 const results = (rounds) => path.join(rounds, FIRST, "route-flash-lite.json");
 
@@ -47,6 +55,17 @@ describe("a post", () => {
     ["an extra key", "pt", "lang: pt\n", "lang: pt\nauthor: someone\n"],
   ]) {
     test(`refuses a front matter with ${id}`, () => refuses((r) => edit(post(r, lang), old, now), `post-${lang}.md`));
+  }
+
+  // the date as written is read from the YAML Astro parses, so any front matter Astro reads passes
+  for (const [id, old, now] of [
+    ["a timestamp date", "date: 2026-12-04", "date: 2026-12-04T10:00:00Z"],
+    ["a space-separated timestamp date", "date: 2026-12-04", "date: 2026-12-04 09:00:00"],
+    ["a quoted date key", "date: 2026-12-04", "\"date\": 2026-12-04"],
+    ["the date on the next line", "date: 2026-12-04", "date:\n  2026-12-04"],
+    ["a blank line before the front matter", "---\ntitle:", "\n---\ntitle:"],
+  ]) {
+    test(`accepts a front matter with ${id}`, () => accepts((r) => edit(post(r, "en"), old, now)));
   }
 
   test("refuses raw HTML in a text", () => {
