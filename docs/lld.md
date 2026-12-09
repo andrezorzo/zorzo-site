@@ -265,7 +265,7 @@ Situation: existing.
   GitHub profile and the first site spec) converted to the published format by `tools/convert_mock_corpus.py`,
   so the brain looks as it does today until the real corpus exists. `demo-data/` is never deployed.
 - **Two builds in the tests.** The build tests (`tests/build/`, `node:test`, `npm run test:build`) run `astro
-  build` and `astro sync` into temporary folders, with `SITE_ROUNDS` pointing at a copy of `tests/fixtures/rounds/`
+  build` and `astro sync` into temporary folders, each run with its own content cache (`ASTRO_CACHE_DIR`), with `SITE_ROUNDS` pointing at a copy of `tests/fixtures/rounds/`
   and `ZORZO_API_DIR` at a copy of `tests/fixtures/zorzo-api/` made into a git repository at the start, so the
   commit can be read: `site.test.mjs` checks the pages, the alternates, the sections, the tables and the Markdown
   rules; `content.test.mjs` changes one thing per case and expects the refusal naming the file. The browser tests

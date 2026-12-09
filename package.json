@@ -5,7 +5,7 @@
   "license": "MIT",
   "scripts": {
     "build": "ASTRO_TELEMETRY_DISABLED=1 astro build --force",
-    "build:test": "ASTRO_TELEMETRY_DISABLED=1 SITE_ROUNDS=tests/fixtures/rounds astro build --force --outDir dist-test",
+    "build:test": "rm -rf .test-tmp/cache-dist-test && ASTRO_TELEMETRY_DISABLED=1 ASTRO_CACHE_DIR=.test-tmp/cache-dist-test SITE_ROUNDS=tests/fixtures/rounds astro build --outDir dist-test",
     "serve": "npm run build && python3 tools/serve.py 4173",
     "fetch-api": "sh tools/fetch-zorzo-api.sh",
     "test": "playwright test",

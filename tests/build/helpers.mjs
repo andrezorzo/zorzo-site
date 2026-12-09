@@ -15,10 +15,13 @@ export const SECOND = "2026-12-18-second-round";
 const BUILD_TIMEOUT_MS = 180_000;
 
 const temps = [];
-// a build's output stays on the project's disk: Astro moves its files there with a rename
-const OUT_PARENT = path.join(ROOT, "node_modules", ".cache", "build-tests");
+// A build's output and its content cache live inside the project, on its disk: Astro moves files into the output
+// with a rename, and an output outside the project puts its prerender files in the shared .astro/ instead.
+// Runs still share the project's .astro/ (types.d.ts, content-assets.mjs, content-modules.mjs, which every sync
+// rewrites and every build reads), so the test files run one at a time (npm run test:build).
+const BUILD_PARENT = path.join(ROOT, ".test-tmp");
 export function tempDir(prefix) {
-  const parent = prefix === "dist" ? OUT_PARENT : tmpdir();
+  const parent = prefix === "dist" || prefix === "cache" ? BUILD_PARENT : tmpdir();
   mkdirSync(parent, { recursive: true });
   const dir = mkdtempSync(path.join(parent, `zorzo-site-${prefix}-`));
   temps.push(dir);
@@ -51,12 +54,13 @@ export function fixtureRounds(names) {
 
 /** Runs `astro <command>` on these rounds and this zorzo-api checkout: { status, output, out }. */
 export function astro(command, { rounds, api, out = command === "build" ? tempDir("dist") : undefined }) {
-  const args = [command, "--force", ...(out ? ["--outDir", out] : [])];
+  // each run has its own, empty content cache, so nothing from another run's content is reused
+  const args = [command, ...(out ? ["--outDir", out] : [])];
   const result = spawnSync(path.join(ROOT, "node_modules", ".bin", "astro"), args, {
     cwd: ROOT,
     encoding: "utf8",
     timeout: BUILD_TIMEOUT_MS,
-    env: { ...process.env, SITE_ROUNDS: rounds, ZORZO_API_DIR: api, ASTRO_TELEMETRY_DISABLED: "1", NO_COLOR: "1", FORCE_COLOR: "0" },
+    env: { ...process.env, SITE_ROUNDS: rounds, ZORZO_API_DIR: api, ASTRO_CACHE_DIR: tempDir("cache"), ASTRO_TELEMETRY_DISABLED: "1", NO_COLOR: "1", FORCE_COLOR: "0" },
   });
   return { status: result.status, output: `${result.stdout}\n${result.stderr}`, out };
 }

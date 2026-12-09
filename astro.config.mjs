@@ -15,6 +15,9 @@ const hosts = linkHosts();
 
 export default defineConfig({
   site: "https://zorzo.dev.br",
+  // where the content sync keeps its data store (default node_modules/.astro). Its cache key ignores ZORZO_API_DIR,
+  // SITE_ROUNDS and our plugins' code, so a build on other content gets its own folder (the tests, build:test)
+  cacheDir: process.env.ASTRO_CACHE_DIR || undefined,
   output: "static",
   trailingSlash: "always",
   build: { format: "directory" },
