@@ -6,7 +6,8 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { after, before, test } from "node:test";
-import { PROBE_HEADER, ROOT, startEdge } from "./runtime.mjs";
+import { ROOT } from "../build/helpers.mjs";
+import { PROBE_HEADER, startEdge } from "./runtime.mjs";
 
 const SITE = path.join(ROOT, "dist-test");
 const ROUND = "2026-12-04-first-round";

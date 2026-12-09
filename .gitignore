@@ -14,5 +14,3 @@ dist-test/
 .astro/
 # the zorzo-api checkout npm run fetch-api makes for the build
 .zorzo-api/
-# wrangler's local state (npm run test:edge)
-.wrangler/

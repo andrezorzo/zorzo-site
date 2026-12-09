@@ -8,11 +8,9 @@
 
 import { spawn } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
-import { createServer } from "node:net";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { freePort, ROOT } from "../build/helpers.mjs";
 
-export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 export const PROBE_HEADER = "X-Test-Function";
 const PROJECT_PARTS = ["functions", "edge", "wrangler.toml"];
 const REAL_FUNCTIONS = "real-functions";   // the probe's copy of functions/, beside it so relative imports resolve
@@ -30,29 +28,17 @@ async function probe(context) {
 export const onRequest = [probe${chained ? ", ...[].concat(real)" : ""}];
 `;
 
-/** A port nobody listens on at 127.0.0.1 right now. */
-function freePort() {
-  return new Promise((resolve, reject) => {
-    const server = createServer();
-    server.once("error", reject);
-    server.listen(0, "127.0.0.1", () => {
-      const { port } = server.address();
-      server.close(() => resolve(port));
-    });
-  });
-}
-
 /** The temporary project: the repository's edge files, the probe, and `dist` linked to the built site. */
 function makeProject(site) {
   // inside the repository (git-ignored), so an import of an npm package from edge/ resolves to its node_modules
   const parent = path.join(ROOT, ".test-tmp");
   mkdirSync(parent, { recursive: true });
   const dir = mkdtempSync(path.join(parent, "edge-"));
-  for (const part of PROJECT_PARTS) {
-    if (existsSync(path.join(ROOT, part))) cpSync(path.join(ROOT, part), path.join(dir, part), { recursive: true });
-  }
+  for (const part of PROJECT_PARTS) cpSync(path.join(ROOT, part), path.join(dir, part), { recursive: true });
+  // wrangler keeps its .wrangler/ folder (bundles, tmp) at the nearest package.json up from where it runs: this one
+  // keeps it in the temporary project instead of the repository's root
+  writeFileSync(path.join(dir, "package.json"), '{ "private": true }\n');
   const functions = path.join(dir, "functions");
-  mkdirSync(functions, { recursive: true });
   const middleware = path.join(functions, "_middleware.js");
   const chained = existsSync(middleware);
   if (chained) {
