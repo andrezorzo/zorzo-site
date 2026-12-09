@@ -2,9 +2,9 @@ import { expect, test } from "./fixtures";
 
 // The free-tier notice: visible under the box before a question is sent, with the providers named in the footer.
 
-const shown = { useInnerText: true };   // innerText skips the other language's hidden span
+const shown = { useInnerText: true };
 
-test.use({ locale: "en-US" });   // the page starts in the browser's language
+test.use({ locale: "en-US" });   // an English browser stays on /
 
 test("the free-tier notice shows under the box and names the providers in the footer", async ({ page }) => {
   await page.goto("/");
@@ -12,7 +12,7 @@ test("the free-tier notice shows under the box and names the providers in the fo
   await expect(page.locator("#askPrivacy")).toHaveText(/^\s*Mostly free AI tiers: questions may be used to train models/, shown);
   await expect(page.locator("#footPrivacy")).toContainText("free tiers of OpenRouter and Google", shown);
   await expect(page.locator("#q")).toHaveAttribute("aria-describedby", "askPrivacy");
-  await page.getByRole("button", { name: "PT", exact: true }).click();
+  await page.goto("/pt/");
   await expect(page.locator("#askPrivacy")).toHaveText(/^\s*Sobretudo free tiers de IA: perguntas podem ser usadas para treino/, shown);
   await expect(page.locator("#footPrivacy")).toContainText("free tiers de OpenRouter e Google", shown);
 });
@@ -28,7 +28,7 @@ for (const locale of ["en-US", "pt-BR"]) {
       test("the notice fits: three examples, and in portrait the box clear of the intro", async ({ page }) => {
         await page.goto("/");
         await expect(page.locator("#stage")).toHaveClass(/ready/);
-        await expect(page.locator("html")).toHaveAttribute("data-lang", locale.slice(0, 2));
+        await expect(page.locator("html")).toHaveAttribute("lang", locale === "pt-BR" ? "pt-BR" : "en");   // a Portuguese browser lands on /pt/
         await expect(page.locator("#askExamples li").first()).toBeVisible();
         await expect(page.locator("#askExamples li:visible")).toHaveCount(3);
         await expect(page.locator("#askPrivacy")).toBeVisible();

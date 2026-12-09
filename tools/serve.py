@@ -1,15 +1,16 @@
 """Serve the site locally with one origin, as CloudFront does in production (zorzo-api ADR 0003).
 
-Static files from the repository root, as `python3 -m http.server` would; `/api/*` forwarded to the API, with
-the response streamed as it arrives so the question's events show live, and `/dash/*` to the dashboard, so the
-trace link opens on the same origin.
+Static files from the built site (`dist/`, or `--root DIR`), as `python3 -m http.server` would; `/data/` and
+`/demo-data/` from the repository's folders, which the build leaves out (production serves `/data/` from the
+bucket); `/api/*` forwarded to the API, with the response streamed as it arrives so the question's events show
+live, and `/dash/*` to the dashboard, so the trace link opens on the same origin.
 
-  python3 tools/serve.py [PORT]      (or: npm run serve)
+  python3 tools/serve.py [PORT] [--root DIR]      (or: npm run serve, which builds first)
 
 PORT defaults to 4173; the API address comes from API_URL (default http://127.0.0.1:8000) and the dashboard's from
 DASH_URL (default http://127.0.0.1:8001, zorzo-api's compose `dashboard` service). Binds to 127.0.0.1.
 """
-import http.client, os, sys
+import argparse, http.client, os
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -19,11 +20,24 @@ ROOT = Path(__file__).resolve().parent.parent
 API = urlsplit(os.environ.get("API_URL", "http://127.0.0.1:8000"))
 DASH = urlsplit(os.environ.get("DASH_URL", "http://127.0.0.1:8001"))
 UPSTREAMS = {"/api/": API, "/dash/": DASH}                                # path prefix → where it goes
+REPO_FOLDERS = ("/data/", "/demo-data/")                                  # served from the repository, not the build
 FORWARDED = ("Content-Type", "Accept")                                    # request headers the upstreams read
 HOP_BY_HOP = {"connection", "keep-alive", "transfer-encoding", "upgrade"}   # never copied back
 
 
 class Handler(SimpleHTTPRequestHandler):
+    def translate_path(self, path):
+        if any(urlsplit(path).path.startswith(prefix) for prefix in REPO_FOLDERS):
+            return self._from(ROOT, path)   # the same mapping, rooted at the repository
+        return super().translate_path(path)
+
+    def _from(self, root, path):
+        directory, self.directory = self.directory, str(root)
+        try:
+            return super().translate_path(path)
+        finally:
+            self.directory = directory
+
     def upstream(self):
         return next((url for prefix, url in UPSTREAMS.items() if self.path.startswith(prefix)), None)
 
@@ -68,7 +82,13 @@ class Handler(SimpleHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    port = int(sys.argv[1]) if len(sys.argv) > 1 else 4173
-    server = ThreadingHTTPServer(("127.0.0.1", port), partial(Handler, directory=str(ROOT)))
-    print(f"http://127.0.0.1:{port}  (/api/* → {API.geturl()}, /dash/* → {DASH.geturl()})", flush=True)
+    parser = argparse.ArgumentParser(description="Serve the built site locally with one origin.")
+    parser.add_argument("port", nargs="?", type=int, default=4173)
+    parser.add_argument("--root", type=Path, default=ROOT / "dist", help="the built site (default: dist)")
+    args = parser.parse_args()
+    site = args.root.resolve()
+    if not (site / "index.html").is_file():
+        parser.error(f"{site} has no index.html: build the site first (npm run build)")
+    server = ThreadingHTTPServer(("127.0.0.1", args.port), partial(Handler, directory=str(site)))
+    print(f"http://127.0.0.1:{args.port}  {site}  (/api/* → {API.geturl()}, /dash/* → {DASH.geturl()})", flush=True)
     server.serve_forever()

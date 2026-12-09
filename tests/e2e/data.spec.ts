@@ -1,7 +1,7 @@
 import { askQuestion, corpus, examples, expect, manifest, serveStream, stream, test } from "./fixtures";
 
 // AC4: the page reads the data the ingest publishes, through the manifest, and shows the example questions of
-// the interface language.
+// the page's language.
 
 test("reads the published data through the manifest", async ({ page }) => {
   const requested: string[] = [];
@@ -21,15 +21,17 @@ test("reads the published data through the manifest", async ({ page }) => {
 
 test.describe("in Portuguese", () => {
   test.use({ locale: "pt-BR" });
-  test("shows the example questions of the interface language", async ({ page }) => {
+  test("each page shows the example questions of its language", async ({ page }) => {
     await serveStream(page, stream("no-passages"));
     const textsIn = (lang: string) => examples.filter((e) => e.lang === lang).map((e) => e.text);
-    await page.goto("/");
+    await page.goto("/");   // a Portuguese browser lands on /pt/
+    await expect(page).toHaveURL(/\/pt\/$/);
     await expect(page.locator("#stage")).toHaveClass(/ready/);
     await expect(page.locator("#askExamples button")).toHaveText(textsIn("pt"));
     expect(textsIn("pt")).toContain(await page.locator("#q").getAttribute("placeholder"));
 
-    await page.getByRole("button", { name: "EN", exact: true }).click();
+    await page.goto("/?lang=en");   // the English page: ?lang=en keeps a Portuguese browser on /
+    await expect(page.locator("#stage")).toHaveClass(/ready/);
     await expect(page.locator("#askExamples button")).toHaveText(textsIn("en"));
     expect(textsIn("en")).toContain(await page.locator("#q").getAttribute("placeholder"));
 

@@ -29,7 +29,7 @@ for (const { locale, lang } of [{ locale: "en-US", lang: "en" }, { locale: "pt-B
 
     test("a block names its layer and reason", async ({ page }) => {
       await ask(page, "blocked");
-      await expect(page.locator("html")).toHaveAttribute("data-lang", lang);
+      await expect(page.locator("html")).toHaveAttribute("lang", lang === "pt" ? "pt-BR" : "en");   // the Portuguese browser lands on /pt/
       const text = page.locator("#ansText");
       await expect(text).toHaveText(/(layer|camada) L2/);
       await expect(text).toHaveText(/attempt to change the agent's rules|tentativa de mudar as regras/);
@@ -40,21 +40,16 @@ for (const { locale, lang } of [{ locale: "en-US", lang: "en" }, { locale: "pt-B
       await expect(page.locator("#ansSources .src")).toHaveCount(0);
     });
 
-    test("a language switch rewrites the defenses link", async ({ page }) => {
-      const other = lang === "en" ? "pt" : "en";
+    test("the page in each language draws the block in its language", async ({ page }) => {
       await ask(page, "blocked");
-      await expect(page.locator(`#answer a[href='/dash/defenses?lang=${lang}']`)).toHaveCount(1);
-      await page.locator(`.lang button[data-lang='${other}']`).click();
-      await expect(page.locator(`#answer a[href='/dash/defenses?lang=${other}']`)).toHaveCount(1);
-      await expect(page.locator(`#answer a[href='/dash/defenses?lang=${lang}']`)).toHaveCount(0);
-      // The whole block note follows: the reason, the link's text and the mistake line, shown once.
-      const now = other === "en"
-        ? { reason: /layer L2/, link: "See the defenses page", mistake: "A mistake? Get in touch:", old: /camada|engano/ }
-        : { reason: /camada L2/, link: "Ver o painel de defesas", mistake: "Foi um engano? Fale comigo:", old: /layer|mistake/ };
+      // the whole block note: the reason, the link's text and the mistake line, shown once and only in this language
+      const now = lang === "en"
+        ? { reason: /layer L2/, link: "See the defenses page", mistake: "A mistake? Get in touch:", other: /camada|engano/ }
+        : { reason: /camada L2/, link: "Ver o painel de defesas", mistake: "Foi um engano? Fale comigo:", other: /layer|mistake/ };
       await expect(page.locator("#ansText")).toHaveText(now.reason);
       await expect(page.locator("#answer a[href^='/dash/defenses']")).toHaveText(now.link);
       await expect(page.locator("#answer")).toContainText(now.mistake);
-      await expect(page.locator("#answer")).not.toContainText(now.old);
+      await expect(page.locator("#answer")).not.toContainText(now.other);
       await expect(page.locator("#answer .ans-contact")).toHaveCount(1);
       await expectContactLinks(page);
     });

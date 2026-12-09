@@ -24,15 +24,26 @@ permissions:
   contents: read
 
 jobs:
+  # The site is built by Astro from this repository and zorzo-api's domain folder at main (docs/lld.md, "Stack"):
+  # the real build must pass, then the build tests (fixture rounds, fixture domain) and the browser tests, which
+  # build the site with the fixture rounds into dist-test/. (The job keeps its name: branch protection may require it.)
   browser-tests:
     runs-on: ubuntu-latest
+    env:
+      ZORZO_API_DIR: .zorzo-api
+      ASTRO_TELEMETRY_DISABLED: "1"
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: "24"
           cache: npm
       - run: npm ci
+      - run: npm run fetch-api
+      - run: npm run build
+      - run: npm run test:build
       - run: npx playwright install --with-deps chromium
       - run: npx playwright test
       - uses: actions/upload-artifact@v4
