@@ -12,18 +12,20 @@ import path from "node:path";
 import { after, before, describe, test } from "node:test";
 import { astro, cells, cleanUp, DOMAIN, edit, editResults, FIRST, fixtureApi, fixtureFigures, fixtureRounds, page, ROOT, tempDir } from "./helpers.mjs";
 
-after(cleanUp);
+after(() => cleanUp());
 
 let api;
 before(() => { api = fixtureApi(); });
 
-/** Syncs a copy of the fixture rounds after `change(roundsDir)`, and expects a refusal naming `name`. */
-function refuses(change, name) {
+/** Syncs a copy of the fixture rounds after `change(roundsDir)`, and expects a refusal naming `name` and giving
+ * `why` (a fragment of the message), so a case can't pass for another rule's reason. */
+function refuses(change, name, why) {
   const rounds = fixtureRounds();
   change(rounds);
   const result = astro("sync", { rounds, api: api.dir });
   assert.notEqual(result.status, 0, `expected a refusal:\n${result.output}`);
   assert.ok(result.output.includes(name), `the error names ${name}:\n${result.output}`);
+  assert.ok(result.output.includes(why), `the error says "${why}":\n${result.output}`);
 }
 
 /** Syncs a copy of the fixture rounds after `change(roundsDir)`, and expects it to pass. */
@@ -35,30 +37,31 @@ function accepts(change) {
 }
 
 const post = (rounds, lang) => path.join(rounds, FIRST, `post-${lang}.md`);
+const LINK_HOSTS_MESSAGE = "a link must point to one of the domain's link_hosts";
 const results = (rounds) => path.join(rounds, FIRST, "route-flash-lite.json");
 
 describe("a post", () => {
   for (const [id, flag] of [["false", "reviewed_by_owner: false\n"], ["missing", ""]]) {
     test(`refuses a text with reviewed_by_owner ${id}`, () => {
-      refuses((r) => edit(post(r, "pt"), "reviewed_by_owner: true\n", flag), "post-pt.md");
+      refuses((r) => edit(post(r, "pt"), "reviewed_by_owner: true\n", flag), "post-pt.md", "reviewed_by_owner: Invalid input: expected true");
     });
   }
 
-  for (const [id, lang, old, now] of [
-    ["a wrong lang", "en", "lang: en", "lang: pt"],
-    ["a missing lang", "en", "lang: en\n", ""],
-    ["a wrong date", "en", "date: 2026-12-04", "date: 2026-12-05"],
+  for (const [id, lang, old, now, why] of [
+    ["a wrong lang", "en", "lang: en", "lang: pt", "lang must be the file's language (en)"],
+    ["a missing lang", "en", "lang: en\n", "", "lang: Invalid option"],
+    ["a wrong date", "en", "date: 2026-12-04", "date: 2026-12-05", "date must be the folder's date"],
     // YAML rolls 2026-11-34 over to the folder's date, 2026-12-04: the date as written is what counts
-    ["an impossible date", "en", "date: 2026-12-04", "date: 2026-11-34"],
-    ["a timestamp date", "en", "date: 2026-12-04", "date: 2026-12-04T10:00:00Z"],
-    ["a space-separated timestamp date", "en", "date: 2026-12-04", "date: 2026-12-04 09:00:00"],
-    ["a date from a merge key", "en", "date: 2026-12-04", "<<: {date: 2026-12-04}"],
-    ["a missing date", "en", "date: 2026-12-04\n", ""],
-    ["a missing title", "pt", "title: Qual modelo roteia as perguntas\n", ""],
-    ["an empty title", "pt", "title: Qual modelo roteia as perguntas", "title: \"  \""],
-    ["an extra key", "pt", "lang: pt\n", "lang: pt\nauthor: someone\n"],
+    ["an impossible date", "en", "date: 2026-12-04", "date: 2026-11-34", "date must be a real date written YYYY-MM-DD"],
+    ["a timestamp date", "en", "date: 2026-12-04", "date: 2026-12-04T10:00:00Z", "date must be a real date written YYYY-MM-DD"],
+    ["a space-separated timestamp date", "en", "date: 2026-12-04", "date: 2026-12-04 09:00:00", "date must be a real date written YYYY-MM-DD"],
+    ["a date from a merge key", "en", "date: 2026-12-04", "<<: {date: 2026-12-04}", "date must be written as YYYY-MM-DD, as its own value"],
+    ["a missing date", "en", "date: 2026-12-04\n", "", "date: Did not match union"],
+    ["a missing title", "pt", "title: Qual modelo roteia as perguntas\n", "", "title: Required"],
+    ["an empty title", "pt", "title: Qual modelo roteia as perguntas", "title: \"  \"", "title: must be a non-empty text"],
+    ["an extra key", "pt", "lang: pt\n", "lang: pt\nauthor: someone\n", "Unrecognized key: \"author\""],
   ]) {
-    test(`refuses a front matter with ${id}`, () => refuses((r) => edit(post(r, lang), old, now), `post-${lang}.md`));
+    test(`refuses a front matter with ${id}`, () => refuses((r) => edit(post(r, lang), old, now), `post-${lang}.md`, why));
   }
 
   // the date as written is read from the YAML Astro parses, so any YAML front matter Astro reads passes
@@ -72,23 +75,23 @@ describe("a post", () => {
   }
 
   test("refuses a TOML front matter", () => {
-    refuses((r) => writeFileSync(post(r, "en"), '+++\ntitle = "Which model routes the questions"\ndate = 2026-12-04\nlang = "en"\nreviewed_by_owner = true\n+++\nText.\n'), "post-en.md");
+    refuses((r) => writeFileSync(post(r, "en"), '+++\ntitle = "Which model routes the questions"\ndate = 2026-12-04\nlang = "en"\nreviewed_by_owner = true\n+++\nText.\n'), "post-en.md", "the front matter must be YAML");
   });
 
   test("refuses raw HTML in a text", () => {
-    refuses((r) => edit(post(r, "en"), "## The chosen order", "<script>alert(1)</script>\n\n## The chosen order"), "post-en.md");
+    refuses((r) => edit(post(r, "en"), "## The chosen order", "<script>alert(1)</script>\n\n## The chosen order"), "post-en.md", "raw HTML is not allowed in a post");
   });
 
   test("refuses inline raw HTML in a text", () => {
-    refuses((r) => edit(post(r, "pt"), "O estágio **route**", "O estágio <b>route</b>"), "post-pt.md");
+    refuses((r) => edit(post(r, "pt"), "O estágio **route**", "O estágio <b>route</b>"), "post-pt.md", "raw HTML is not allowed in a post");
   });
 
   test("refuses a link to a host outside link_hosts", () => {
-    refuses((r) => edit(post(r, "en"), "(https://github.com/andrezorzo/zorzo-api)", "(https://evil.example/x)"), "post-en.md");
+    refuses((r) => edit(post(r, "en"), "(https://github.com/andrezorzo/zorzo-api)", "(https://evil.example/x)"), "post-en.md", LINK_HOSTS_MESSAGE);
   });
 
   test("refuses a link that isn't http or https", () => {
-    refuses((r) => edit(post(r, "en"), "(https://github.com/andrezorzo/zorzo-api)", "(javascript:alert(1))"), "post-en.md");
+    refuses((r) => edit(post(r, "en"), "(https://github.com/andrezorzo/zorzo-api)", "(javascript:alert(1))"), "post-en.md", LINK_HOSTS_MESSAGE);
   });
 });
 
@@ -102,71 +105,64 @@ describe("a results file", () => {
   const drop = (key) => (data) => { delete data[key]; };
 
   test("refuses a file that isn't JSON", () => {
-    refuses((r) => writeFileSync(results(r), "{not json"), "route-flash-lite.json");
+    refuses((r) => writeFileSync(results(r), "{not json"), "route-flash-lite.json", "failed to parse");
   });
 
-  for (const [id, change] of [
-    ["missing-field", drop("failed_to_measure")],
-    ["unknown-field", set("question", "what is it?")],
-    ["wrong-type", set("candidate", 5)],
-    ["unknown-stage", set("stage", "rerank")],
-    ["round-two-days-after-the-post", set("round", "2026-12-06")],
-    ["round-not-a-date", set("round", "2026-12-4")],
-    ["round-impossible-date", set("round", "2026-02-30")],
-    ["eval-set-not-a-version", set("eval_set", "9f2c".repeat(16))],
-    ["config-not-a-sha256", set("model_config_version", "abc1234")],
-    ["latency-not-an-int", set("calls", "p50_ms", 800.5)],
-    ["bool-as-int", set("corpus_version", true)],
-    ["bool-as-float", set("probe", "calls", 0, "seconds", true)],
-    ["unknown-failure", set("calls", "failures", "unknown", 1)],
-    ["negative-count", set("calls", "requests", -1)],
-    ["metric-missing-n", set("metrics", [{ name: "abstention", lang: "en", value: 0.9, target: 0.9, passed: true }])],
-    ["metric-unknown-lang", set("metrics", [{ name: "abstention", lang: "de", value: 0.9, target: 0.9, passed: true, n: 1 }])],
-    ["verdict-without-target", set("metrics", [{ name: "abstention", lang: "en", value: 0.9, target: null, passed: true, n: 1 }])],
-    ["target-without-verdict", set("metrics", [{ name: "abstention", lang: "en", value: 0.9, target: 0.9, passed: null, n: 1 }])],
-    ["metric-repeated-for-a-language", set("metrics", [
+  for (const [id, why, change] of [
+    ["missing-field", "failed_to_measure: Required", drop("failed_to_measure")],
+    ["unknown-field", "Unrecognized key: \"question\"", set("question", "what is it?")],
+    ["wrong-type", "candidate: Expected type", set("candidate", 5)],
+    ["unknown-stage", "stage: Invalid option", set("stage", "rerank")],
+    ["round-two-days-after-the-post", "round must be a date at most 1 day after the folder's date", set("round", "2026-12-06")],
+    ["round-not-a-date", "round: must be a YYYY-MM-DD date", set("round", "2026-12-4")],
+    ["round-impossible-date", "round: must be a YYYY-MM-DD date", set("round", "2026-02-30")],
+    ["eval-set-not-a-version", "eval_set: must be <domain>@<12 hex>", set("eval_set", "9f2c".repeat(16))],
+    ["config-not-a-sha256", "model_config_version: must be a 64-hex sha256", set("model_config_version", "abc1234")],
+    ["latency-not-an-int", "calls.p50_ms: Expected type", set("calls", "p50_ms", 800.5)],
+    ["bool-as-int", "corpus_version: Expected type", set("corpus_version", true)],
+    ["bool-as-float", "probe.calls.0.seconds: Expected type", set("probe", "calls", 0, "seconds", true)],
+    ["unknown-failure", "Unrecognized key: \"unknown\"", set("calls", "failures", "unknown", 1)],
+    ["negative-count", "calls.requests: Too small", set("calls", "requests", -1)],
+    ["metric-missing-n", "metrics.0.n: Required", set("metrics", [{ name: "abstention", lang: "en", value: 0.9, target: 0.9, passed: true }])],
+    ["metric-unknown-lang", "metrics.0.lang: Invalid option", set("metrics", [{ name: "abstention", lang: "de", value: 0.9, target: 0.9, passed: true, n: 1 }])],
+    ["verdict-without-target", "a metric has a target and a verdict, or neither", set("metrics", [{ name: "abstention", lang: "en", value: 0.9, target: null, passed: true, n: 1 }])],
+    ["target-without-verdict", "a metric has a target and a verdict, or neither", set("metrics", [{ name: "abstention", lang: "en", value: 0.9, target: 0.9, passed: null, n: 1 }])],
+    ["metric-repeated-for-a-language", "a metric is repeated for one language", set("metrics", [
       { name: "abstention", lang: "en", value: 0.9, target: 0.9, passed: true, n: 1 },
       { name: "abstention", lang: "en", value: 0.8, target: 0.9, passed: false, n: 1 },
     ])],
-    ["failed-probe-with-metrics", set("probe", "passed", false)],
-    ["probe-call-with-text", set("probe", "calls", [{ call: "route", lang: "en", answered: true, valid: true, tokens_out: 1, seconds: 0.1, answer: "the text" }])],
+    ["failed-probe-with-metrics", "a failed probe has no metrics", set("probe", "passed", false)],
+    ["probe-call-with-text", "Unrecognized key: \"answer\"", set("probe", "calls", [{ call: "route", lang: "en", answered: true, valid: true, tokens_out: 1, seconds: 0.1, answer: "the text" }])],
   ]) {
-    test(`refuses an invalid results file: ${id}`, () => refuses((r) => editResults(results(r), change), "route-flash-lite.json"));
+    test(`refuses an invalid results file: ${id}`, () => refuses((r) => editResults(results(r), change), "route-flash-lite.json", why));
   }
 
   test("refuses two results files with the same stage and candidate", () => {
-    refuses((r) => copyFileSync(results(r), path.join(r, FIRST, "route-flash-lite-again.json")), FIRST);
+    refuses((r) => copyFileSync(results(r), path.join(r, FIRST, "route-flash-lite-again.json")), FIRST, "two results files have the same stage and candidate");
   });
 });
 
 describe("a round", () => {
   test("refuses a round with no results file", () => {
-    refuses((r) => { for (const f of ["route-flash-lite.json", "route-tiny.json", "answer-llama.json"]) rmSync(path.join(r, FIRST, f)); }, FIRST);
+    refuses((r) => { for (const f of ["route-flash-lite.json", "route-tiny.json", "answer-llama.json"]) rmSync(path.join(r, FIRST, f)); }, FIRST, "the round has no results file");
   });
 
-  test("refuses a round missing a post", () => refuses((r) => rmSync(post(r, "pt")), FIRST));
+  test("refuses a round missing a post", () => refuses((r) => rmSync(post(r, "pt")), FIRST, "the round has no post-pt.md"));
 
   for (const name of ["first-round", "2026-12-04_first", "2026-13-04-first-round", "2026-12-04-First"]) {
-    test(`refuses a folder named ${name}`, () => refuses((r) => renameSync(path.join(r, FIRST), path.join(r, name)), name));
+    test(`refuses a folder named ${name}`, () => refuses((r) => renameSync(path.join(r, FIRST), path.join(r, name)), name, "a round folder is named <YYYY-MM-DD>-<slug>"));
   }
 
-  test("a run a day past the post builds", () => {
+  test("runs a day past the post and on earlier days build and show each run date", () => {
     // the folder's date is the owner's local date (UTC-3): a run at 21:30 there is already the next day in UTC
     const rounds = fixtureRounds([FIRST]);
     editResults(results(rounds), (d) => { d.round = "2026-12-05"; });
-    const result = astro("build", { rounds, api: api.dir });
-    assert.equal(result.status, 0, result.output);
-    assert.ok(cells(page(result.out, `/blog/${FIRST}/`)).includes("2026-12-05"));
-  });
-
-  test("runs on earlier days build and show each run date", () => {
-    const rounds = fixtureRounds([FIRST]);
-    editResults(results(rounds), (d) => { d.round = "2026-11-30"; });
+    editResults(path.join(rounds, FIRST, "route-tiny.json"), (d) => { d.round = "2026-11-30"; });
     editResults(path.join(rounds, FIRST, "answer-llama.json"), (d) => { d.round = "2026-12-02"; });
     const result = astro("build", { rounds, api: api.dir });
     assert.equal(result.status, 0, result.output);
     const all = cells(page(result.out, `/blog/${FIRST}/`));
-    assert.ok(all.includes("2026-11-30") && all.includes("2026-12-02"));
+    for (const day of ["2026-12-05", "2026-11-30", "2026-12-02"]) assert.ok(all.includes(day), `shows ${day}`);
   });
 });
 
@@ -188,6 +184,11 @@ describe("the corpus sections", () => {
 
   test("refuses a section file declaring another language", () => {
     refusesDomain((d) => edit(path.join(d, "corpus", "faq-pt.md"), "lang: pt", "lang: en"), "faq-pt.md");
+  });
+
+  test("refuses a section file whose front matter is not readable YAML", () => {
+    // a document that isn't a post (the FAQ, here) stops the build too, with the same message as a post's
+    refusesDomain((d) => edit(path.join(d, "corpus", "faq-en.md"), "lang: en\n", "lang: en\nlang: pt\n"), "faq-en.md: its front matter is not readable YAML");
   });
 
   test("refuses a missing section file", () => refusesDomain((d) => rmSync(path.join(d, "corpus", "faq-pt.md")), "faq-pt.md"));

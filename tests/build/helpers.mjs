@@ -141,6 +141,9 @@ export function startTags(html) {
   }));
 }
 
+/** The `<a href>` links of a fragment, as [href, text] pairs (a link with no other attribute and plain text). */
+export const links = (html) => [...html.matchAll(/<a href="([^"]+)">([^<]*)<\/a>/g)].map(([, href, text]) => [href, text]);
+
 /** The cells of a page's tables, as text. */
 export const cells = (html) => [...html.matchAll(/<t[hd]\b[^>]*>([\s\S]*?)<\/t[hd]>/g)].map(([, c]) => textOf(c));
 
