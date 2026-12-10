@@ -308,6 +308,44 @@ describe("a corpus post's series", () => {
   }
 });
 
+// F05-T07, AC1: the series pages live under /blog/series/<slug>/, so nothing else may take that folder or slug
+describe("a series page's path", () => {
+  test("a corpus post can't be named series", () => {
+    refusesPosts(({ corpus, figures }) => {
+      rmSync(path.join(figures, "notes-on-the-site"), { recursive: true });
+      rebase(corpus, "notes-on-the-site", "series");
+    }, "series-en.md");
+  });
+
+  test("two series can't share a slug", () => {
+    // "A Fixture Series!" makes the same slug as "A fixture series": a-fixture-series
+    const result = syncPosts(({ corpus }) => {
+      for (const lang of ["en", "pt"]) {
+        edit(corpus(`series-two-${lang}.md`), "part: 2", "part: 1");
+        if (lang === "en") edit(corpus("series-two-en.md"), "series: A fixture series", "series: A Fixture Series!");
+        else edit(corpus("series-two-pt.md"), "series: Uma série de teste", "series: Outra série");
+      }
+    });
+    assert.notEqual(result.status, 0, `expected a refusal:\n${result.output}`);
+    for (const name of ["series-one-en.md", "series-two-en.md"]) assert.ok(result.output.includes(name), `the error names ${name}:\n${result.output}`);
+  });
+
+  test("a series name with no letter or digit makes no slug", () => {
+    const result = syncPosts(({ corpus }) => edit(corpus("series-one-en.md"), "series: A fixture series", 'series: "?!"'));
+    assert.notEqual(result.status, 0, `expected a refusal:\n${result.output}`);
+    for (const name of ["series-one-en.md", '"?!"']) assert.ok(result.output.includes(name), `the error names ${name}:\n${result.output}`);
+  });
+
+  // the brain's built and evaluated hubs open these series' pages (src/scripts/hub-series.js)
+  for (const [base, slug] of [["built-one", "how-this-was-built"], ["evaluated-one", "how-the-site-is-evaluated"]]) {
+    test(`a corpus without the brain hub series ${slug} fails`, () => {
+      const result = syncPosts(({ corpus }) => { for (const lang of ["en", "pt"]) rmSync(corpus(`${base}-${lang}.md`)); });
+      assert.notEqual(result.status, 0, `expected a refusal:\n${result.output}`);
+      for (const text of [slug, "brain hub series"]) assert.ok(result.output.includes(text), `the error names ${text}:\n${result.output}`);
+    });
+  }
+});
+
 describe("a post's figures", () => {
   const FIGURES = "notes-on-the-site/figures.yaml";
   const figuresFile = (figures) => path.join(figures, "notes-on-the-site", "figures.yaml");

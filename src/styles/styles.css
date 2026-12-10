@@ -474,11 +474,11 @@ html.reveal .block.is-in > * { opacity: 1; transform: none; }
 .results th, .results td { padding: 8px 18px 8px 0; border-bottom: 1px solid var(--rule); text-align: left; vertical-align: top; white-space: nowrap; }
 .results thead th { font-weight: 500; color: var(--lilac); }
 .results tbody th { min-width: 16ch; max-width: 28ch; font-weight: 500; color: var(--mint-hi); white-space: normal; overflow-wrap: anywhere; }
-.post-list { list-style: none; margin: 32px 0 0; padding: 0; border-top: 1px solid var(--rule); }
-.post-list li { display: grid; gap: 2px 24px; grid-template-columns: 1fr; padding: 16px 0; border-bottom: 1px solid var(--rule); }
-@media (min-width: 720px) { .post-list li { grid-template-columns: 8rem 1fr; align-items: baseline; } }
-.post-list time { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
-.post-list a { min-width: 0; font-weight: 500; overflow-wrap: anywhere; }
+.post-list, .series-parts { list-style: none; margin: 32px 0 0; padding: 0; border-top: 1px solid var(--rule); }
+.post-list li, .series-parts li { display: grid; gap: 2px 24px; grid-template-columns: 1fr; padding: 16px 0; border-bottom: 1px solid var(--rule); }
+@media (min-width: 720px) { .post-list li, .series-parts li { grid-template-columns: 8rem 1fr; align-items: baseline; } }
+.post-list time, .series-parts time { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+.post-list a, .series-parts a { min-width: 0; font-weight: 500; overflow-wrap: anywhere; }
 .blog > h2 { margin: clamp(36px, 5vw, 56px) 0 0; font-weight: 500; font-size: 15px; letter-spacing: .04em; text-transform: uppercase; color: var(--lilac); }
 .blog > h2 + .post-list, .blog > h2 + .corpus-list { margin-top: 16px; }
 .corpus-list { list-style: none; margin: 32px 0 0; padding: 0; border-top: 1px solid var(--rule); }

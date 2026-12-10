@@ -12,7 +12,8 @@ Everything here comes from the mesh alone; the corpus is placed in the browser (
   dust    surface points + convexity (gyri crests bright, sulci dim)
   pools   per region, crest points in farthest-point order: the first k are evenly spread, so the browser
           gives a region's k chunks its first k points
-  hubs    fixed points for the static navigation cards
+  hubs    fixed points for the static navigation cards (the list is in tools/hubs.py, which also re-places
+          them in the committed brain.json without the mesh)
 
   uv run tools/build_brain.py [n_dust]
 """
@@ -93,16 +94,9 @@ pools = {r: (farthest_order(pts[(reg == r) & (fconv > 0.4)], POOL) * 1.015).roun
          for r in ("frontal", "temporal", "parietal", "occipital")}
 print({r: len(p) for r, p in pools.items()})
 
-def nearest_surface(q):
-    return pts[int(np.argmin(np.linalg.norm(pts - np.array(q), axis=1)))]
-HUBS = [
-    ("resume",   "frontal",   (-0.92, 0.18, 0.35)),
-    ("projects", "temporal",  (-0.10, -0.36, 0.55)),
-    ("how",      "parietal",  (0.10, 0.62, 0.30)),
-    ("blog",     "occipital", (0.82, 0.12, 0.30)),
-    ("contact",  "cerebellum", (0.50, -0.62, 0.30)),
-]
-hubs = [{"id": h, "region": r, "p": (nearest_surface(q) * 1.03).round(4).tolist()} for h, r, q in HUBS]
+sys.path.insert(0, str(HERE))
+from hubs import place   # the hub list and the snap to the surface, shared with tools/hubs.py
+hubs = place(pts)
 
 out = {
     "license": "Derived from 'Brain Model' by Nevit Dilmen (NIH 3D 3DPX-003455), CC BY-SA 4.0",
@@ -111,6 +105,5 @@ out = {
     "pools": pools,
     "hubs": hubs,
 }
-sys.path.insert(0, str(HERE))
 from pack_brain import pack   # big arrays → flat integers, compact JSON
 pack(out, ROOT / "public" / "assets" / "data")

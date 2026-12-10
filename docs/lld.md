@@ -59,20 +59,22 @@ src/
   markdown/          remark plugins: allowlist.mjs, links.mjs, headings.mjs (section 6 and 7), disclosure.mjs
                      (section 6)
   lib/               zorzo-api.mjs (checkout, link_hosts, commit, section files, corpus post files), blog.mjs
-                     (rounds and corpus posts for the pages, their series and figures),
+                     (rounds and corpus posts for the pages, their series, the series' slugs, and figures),
                      site.mjs (the site's origin), not-found.mjs (moves the Portuguese 404 page to pt/404.html)
   i18n/              en.json, pt.json: the page text at build; index.mjs: locales and each page's path per locale
   layouts/Base.astro head (fonts, alternates, the commit), the script that saves the switch's choice
   components/        HomePage, BlogIndex, BlogPage (a round or a corpus post), BlogPost, Results (a round's
-                     tables), CorpusPost, SeriesNav,
+                     tables), CorpusPost, SeriesNav, SeriesPage,
                      CorpusSection, LangSwitch, BlogBar, RootRedirect
-  pages/             index.astro, blog/index.astro, blog/[slug].astro, 404.astro, and the same under pt/: each
+  pages/             index.astro, blog/index.astro, blog/[slug].astro, blog/series/[series].astro, 404.astro,
+                     and the same under pt/: each
                      a page kind in one locale
   styles/styles.css  the site's styles, bundled
   scripts/           the browser modules, bundled into /_astro/ with hashed names:
     main.js          boot: intro, the parts, the career strip and the entrance of the sections below the hero,
                      published data, then the brain when it can run
     i18n.js          the text the scripts draw (PT, EN), in the page's language
+    hub-series.js    the slugs of the series the `built` and `evaluated` hubs open (plain data, also read by the build)
     text.js          question and chunk words (search and token flight share the split)
     util.js          $, accent-free lowercase, seeded random numbers
     scene/           the brain: layout.js (where chunks sit), shaders.js, scene.js (render, picking, impulses)
@@ -255,8 +257,17 @@ Situation: existing.
 version reaches the brain with no front build (zorzo-api ADR 0010).
 
 - **brain.json:** `dust` (7,000 surface points, denser on the gyri crests) with `bright` (convexity, 0–1);
-  `pools`, per region, crest points in farthest-point order; `hubs`, five fixed points for the navigation
-  cards. Coordinates are packed as integers over `q`. Built by `tools/build_brain.py` from the source mesh.
+  `pools`, per region, crest points in farthest-point order; `hubs`, seven fixed points for the navigation
+  cards (`resume`, `projects`, `how`, `blog`, `contact`, and `built` and `evaluated` on the back half, brain
+  `x > 0`, for two blog series). Coordinates are packed as integers over `q`. Built by `tools/build_brain.py` from
+  the source mesh.
+- **Hubs:** the list, each hub's region and the point where its search starts, and the snap to the nearest surface
+  point (pushed out ×1.03, 4 decimals) live in `tools/hubs.py`, which `build_brain.py` imports. `uv run
+  tools/hubs.py` re-places the hubs in the committed `brain.json` against its own `dust`, with no mesh, and leaves
+  `dust`, `bright` and `pools` as they are; a hub snapped to the 3-decimal `dust` differs from one snapped to the
+  mesh's points by under 0.001 brain units. A hub's card text is in `src/scripts/i18n.js`; an optional `label`
+  (shorter than the card's `title`, e.g. the series name for `built` and `evaluated`) is what its point's label
+  shows, so the seven labels don't overlap at 390 × 844 or 1440 × 900.
 - **Region of a chunk,** from its document kind:
 
   | Kind | Region |
@@ -289,8 +300,9 @@ Situation: existing.
 
 - The brain runs only when WebGL is available and the visitor has not asked for reduced motion. Otherwise the
   still image (`/assets/poster.webp`, made by `tools/make_poster.py`) stays, the hub links show as plain links
-  (the résumé, LinkedIn, GitHub, the blog and `/blog/how-the-site-works/`, the link of the brain's "How this site
-  works" card), and the question box, the steps panel and the answer panel work the same (F01 PRD, story S11).
+  (the résumé, LinkedIn, GitHub, the blog, `/blog/how-the-site-works/`, the link of the brain's "How this site
+  works" card, and the pages of the two series the `built` and `evaluated` cards open, named by the series in the
+  page's language), and the question box, the steps panel and the answer panel work the same (F01 PRD, story S11).
 - Any brain failure (a lost WebGL context, a shader the GPU can't compile, an exception in the frame loop)
   stops the loop, hides the canvas and tells the interface, which continues on the path without 3D.
 - If the module never runs (blocked script, old browser), an inline script shows the still image and the plain
@@ -415,9 +427,15 @@ this code, are in zorzo-api `docs/lld.md`, "Published data", "Corpus posts on th
   date written `YYYY-MM-DD` (read as written, like a round's `date`); has a `source_url` other than
   `https://zorzo.dev.br/blog/<base>/` (`en`) or `https://zorzo.dev.br/pt/blog/<base>/` (`pt`); has a heading that
   repeats its title; has raw HTML or a link outside `link_hosts` (the post rules); lacks its other language, or
-  its twin isn't of kind `post`; takes a round folder's name as its base (both are named); or breaks a series rule:
+  its twin isn't of kind `post`; takes a round folder's name as its base (both are named); is named `series`, the
+  folder of the series pages; or breaks a series rule:
   the two files of a pair have different parts, the parts of one series in one language aren't 1 to n each once,
-  or one series' twins carry two series names. A corpus post's file is named `<base>-<lang>.md`, its `doc_key`;
+  or one series' twins carry two series names, or two series' English names make one slug (the files of both are
+  named), or a series' English name has no letter or digit and so makes no slug (the file and the name are named).
+  When the corpus has posts, it also fails, naming the slug as a brain hub series, when either series of
+  `src/scripts/hub-series.js` (the `built` and `evaluated` hubs) is not among the corpus's series, so a renamed
+  series never leaves a card at a 404; a corpus with no post builds, an empty blog.
+  A corpus post's file is named `<base>-<lang>.md`, its `doc_key`;
   another name stops the build. A result's `tokens_out` and `seconds`,
   `value`, `target` and `passed` (`target` and `passed` null for a reported metric) and `p50_ms` / `p95_ms` may be
   null. A file's `round` is the UTC date of its run: a round's runs may span several days, and the folder's date is
@@ -441,7 +459,14 @@ this code, are in zorzo-api `docs/lld.md`, "Published data", "Corpus posts on th
 - **Series:** the posts with one `series` in a language, in `part` order. Each page shows "{series} · part {n} of
   {m}" / "{series} · parte {n} de {m}" and links the previous and next part ("Previous" / "Anterior", "Next" /
   "Próximo", `rel="prev"` / `rel="next"`, `SeriesNav.astro`) in its own language; a post outside a series shows
-  neither.
+  neither. In the series line only `{series}` is a link, to the series page; the key's text stays as written.
+- **Series pages:** `/blog/series/<slug>/` and `/pt/blog/series/<slug>/` (`SeriesPage.astro`, from
+  `getStaticPaths` over `seriesList()` in `src/lib/blog.mjs`), one per series, so a new `series` in the corpus gets
+  its page with no code change. The slug (`seriesSlug`) comes from the English name: lowercase, accents dropped,
+  every run of other characters a hyphen, none at the ends ("How this was built" → `how-this-was-built`). The page
+  has the bar, the series name as `h1` and its parts in order (`.series-parts`), each its `updated` date and its
+  title linking to its post; title `<series> · Blog · André de Castro Zorzo`, description the series name. There
+  is no index of all series: the blog index lists them.
 - **Figures:** `src/content/figures/<base>/figures.yaml` (or the folder `SITE_FIGURES` names, for the tests), with
   its images beside it, as the `figures` collection: a list, in page order, of `image` (a path relative to the file:
   PNG, JPEG, WebP, AVIF or SVG), `section` and `alt` (`{en, pt}`, non-empty) and an optional `caption` (`{en, pt}`).
@@ -452,15 +477,20 @@ this code, are in zorzo-api `docs/lld.md`, "Published data", "Corpus posts on th
   its section is no top-level heading of the post in a language, so a renamed heading never moves a figure
   silently. The corpus file holds no image (the ingest refuses one, zorzo-api LLD "6.1 Corpus version").
 - **Index:** first the corpus posts under "How it works" / "Como funciona" (`.corpus-list`), newest `updated`
-  first, a series shown as its name and its parts in order, placed by its newest part; then the rounds under
+  first, a series shown as its name (a link to its series page) and its parts in order, placed by its newest part; then the rounds under
   "Model rounds" / "Rodadas de modelos" (`.post-list`), newest first. The blurb stays, and "First post coming
   soon" shows only with neither posts nor rounds.
 - **The build is the check:** a changed round, post or corpus post changes its pages at the next build; there is
   no committed copy to compare. A merged corpus change starts a site build through zorzo-api's deploy hook
   (zorzo-api LLD "Published data").
-- **Hub:** the brain's `blog` hub card and the hub list without 3D link to the blog index of the page's language.
+- **Hub:** the brain's `blog` hub card and the hub list without 3D link to the blog index of the page's language;
+  the `built` and `evaluated` cards ("Blog · How this was built", "Blog · How the site is evaluated") and two links
+  of the hub list, after "How this site works", link to those series' pages in the page's language. Their slugs
+  have one source, `src/scripts/hub-series.js`, read by the cards (`i18n.js`), the hub list (`HomePage.astro`) and
+  the content sync, which refuses a corpus with posts but without either series; so the hub list has both links
+  whenever the corpus has posts, and none when it has no post (the blog index then says the first post is coming).
 - **Styles:** `.blog`, `.blog-bar`, `.post`, `.post-results`, `.table-scroll`, `.results`, `.post-list`,
-  `.corpus-list`, `.series`, `.series-nav` and `.post figure` (fits 360 px) in `src/styles/styles.css`. A table's cells don't wrap (the candidate's name does), so a wide table scrolls inside
+  `.corpus-list`, `.series`, `.series-nav`, `.series-parts` and `.post figure` (fits 360 px) in `src/styles/styles.css`. A table's cells don't wrap (the candidate's name does), so a wide table scrolls inside
   its `.table-scroll` box and the page has no sideways scroll at 360 px.
 - **Tests:** `tests/build/` (section 5), with the corpus post and figures fixtures, and `tests/e2e/blog.spec.ts`,
   against the fixture build.

@@ -10,6 +10,8 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { isMap, isScalar, parseDocument } from "yaml";
 import { localePath, otherLocale } from "./i18n/index.mjs";
+import { seriesSlug } from "./lib/blog.mjs";
+import { HUB_SERIES } from "./scripts/hub-series.js";
 import { SITE } from "./lib/site.mjs";
 import { corpusPostFiles, domainDir, SECTION_NAMES } from "./lib/zorzo-api.mjs";
 
@@ -216,6 +218,7 @@ const sections = defineCollection({
 // ingest gate stays the authority on their front matter; what the blog needs is checked here (zorzo-api LLD
 // "Published data", "Corpus posts on the blog"; docs/lld.md, "Blog"), and the ingest's other keys pass.
 const CORPUS_POST = /^(.+)-(en|pt)\.md$/;
+const SERIES_FOLDER = "series";   // /blog/series/<slug>/ holds the series pages
 const pageUrl = (base: string, lang: string) => `${SITE}${localePath(lang, `/blog/${base}/`)}`;
 /** The id of a corpus post's other language: notes-en ↔ notes-pt. */
 const twinId = (id: string) => id.replace(/-(en|pt)$/, (_, lang) => `-${otherLocale(lang)}`);
@@ -289,7 +292,27 @@ function checkCorpusPosts(ctx: LoadContext) {
     const base = CORPUS_POST.exec(`${id}.md`)![1], twin = all.get(twinId(id));
     if (!twin) throw new Error(`${id}.md: a corpus post needs its other language, ${twinId(id)}.md, also of kind post`);
     if (rounds.includes(base)) throw new Error(`${id}.md and the round ${path.join(roundsDir, base)}: a corpus post can't take a round's name`);
+    if (base === SERIES_FOLDER) throw new Error(`${id}.md: a corpus post can't be named ${SERIES_FOLDER}, the folder of the series pages (/blog/${SERIES_FOLDER}/)`);
     if (twin.part !== data.part) throw new Error(`${id}.md: part must be the same as ${twinId(id)}.md's`);
+  }
+  // a series' page is /blog/series/<slug>/, the slug from its English name: two names can't make one slug
+  const bySlug = new Map<string, [string, string][]>();   // slug → [file, English name]
+  for (const [id, data] of all) {
+    if (data.lang !== "en" || data.series === undefined) continue;
+    const slug = seriesSlug(data.series);
+    if (slug === "") throw new Error(`${id}.md: the series "${data.series}" makes no slug; its English name needs a letter or a digit (a-z, 0-9)`);
+    bySlug.set(slug, [...(bySlug.get(slug) ?? []), [`${id}.md`, data.series]]);
+  }
+  for (const [slug, members] of bySlug) {
+    const names = new Set(members.map(([, name]) => name));
+    if (names.size > 1) {
+      throw new Error(`${members.map(([file]) => file).sort().join(", ")}: the series ${[...names].map((n) => `"${n}"`).join(" and ")} make one slug, ${slug}`);
+    }
+  }
+  // the brain's built and evaluated hubs open these series' pages: a renamed series would leave their cards at a 404
+  // (a corpus with no post builds as an empty blog, the hub links left out)
+  for (const [hub, slug] of all.size ? Object.entries(HUB_SERIES) : []) {
+    if (!bySlug.has(slug)) throw new Error(`the brain hub series ${slug} (the ${hub} hub's card, src/scripts/hub-series.js) is not among the corpus's series`);
   }
   for (const lang of LANGS) {
     const series = new Map<string, [string, any][]>();

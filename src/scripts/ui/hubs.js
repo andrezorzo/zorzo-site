@@ -81,6 +81,7 @@ export function startHubs(scene, stage) {
   scene.onFrame(place);
   scene.onFail(() => { cardHub = -1; card.hidden = true; card.classList.remove("is-on"); leader.classList.remove("is-on"); });
 
-  scene.hubIds.forEach((id, j) => { labels[j].textContent = t().hubs[id].title; });
+  // a label may be shorter than its card's title (`label`), so the labels stay clear of each other
+  scene.hubIds.forEach((id, j) => { const h = t().hubs[id]; labels[j].textContent = h.label ?? h.title; });
   labelW = labels.map((el) => el.offsetWidth);   // measured once, not every frame
 }

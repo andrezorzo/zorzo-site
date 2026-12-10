@@ -1,14 +1,15 @@
 ---
-// A corpus post's series (zorzo-api F04-T09): its name and place, and the links to the previous and next part, in
+// A corpus post's series (zorzo-api F04-T09): its name, linking to its page, and place, and the links to the previous and next part, in
 // the page's language.
 import { localePath, strings } from "../i18n/index.mjs";
 
 interface Props { series: any; locale: "en" | "pt" }
 const { series, locale } = Astro.props;
 const t = strings[locale].blog;
-const line = t.series.replace("{series}", series.name[locale]).replace("{n}", String(series.part)).replace("{m}", String(series.of));
+// only {series} is a link, to the series page: the key's text and order stay as written
+const [before, after] = t.series.replace("{n}", String(series.part)).replace("{m}", String(series.of)).split("{series}");
 ---
-<p class="series">{line}</p>
+<p class="series">{before}<a href={localePath(locale, `/blog/series/${series.slug}/`)}>{series.name[locale]}</a>{after}</p>
 <nav class="series-nav" id="series-nav" aria-label={series.name[locale]}>
   {series.prev && <a rel="prev" href={localePath(locale, `/blog/${series.prev.slug}/`)}><span>{t.previous}</span> {series.prev.posts[locale].data.title}</a>}
   {series.next && <a rel="next" href={localePath(locale, `/blog/${series.next.slug}/`)}><span>{t.next}</span> {series.next.posts[locale].data.title}</a>}

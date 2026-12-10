@@ -99,10 +99,13 @@ export const test = base.extend<{ fixtureData: void }>({
 });
 export { expect };
 
-/** Opens the brain card whose label reads `title`: its label sits next to its point, and tapping the point opens it. */
-export async function openCard(page: Page, title: string) {
+/**
+ * Opens the brain card titled `title`, whose label reads `labelText` (by default the title): its label sits next to its
+ * point, and tapping the point opens it.
+ */
+export async function openCard(page: Page, title: string, labelText = title) {
   await expect(page.locator("#stage")).toHaveClass(/(^|\s)gl(\s|$)/);
-  const label = page.locator("#labels .label", { hasText: new RegExp(`^${title}$`) });
+  const label = page.locator("#labels .label", { hasText: new RegExp(`^${labelText}$`) });
   await expect(label).toBeVisible();
   const card = page.locator("#card");
   await expect(async () => {

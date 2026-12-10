@@ -1,0 +1,23 @@
+---
+// A series page in one language, /blog/series/<slug>/ (docs/lld.md, "Blog"): the bar, the series name and its
+// parts in order, each its title linking to its post, with its `updated` date as on the index.
+import Base from "../layouts/Base.astro";
+import BlogBar from "./BlogBar.astro";
+import { localePath } from "../i18n/index.mjs";
+
+interface Props { series: any; locale: "en" | "pt" }
+const { series, locale } = Astro.props;
+const AUTHOR = "André de Castro Zorzo";
+const path = `/blog/series/${series.slug}/`;
+const name = series.name[locale];
+---
+<Base locale={locale} path={path} title={`${name} · Blog · ${AUTHOR}`} description={name} ogType="website">
+  <main class="content blog">
+    <BlogBar locale={locale} path={path} />
+    <h1>{name}</h1>
+    <ol class="series-parts">
+      {series.parts.map((post: any) => <li><time datetime={post.dates[locale]}>{post.dates[locale]}</time> <a href={localePath(locale, `/blog/${post.slug}/`)}>{post.posts[locale].data.title}</a></li>)}
+    </ol>
+    <footer class="foot"><p><a href={localePath(locale, "/")}>{AUTHOR}</a></p></footer>
+  </main>
+</Base>
