@@ -23,27 +23,32 @@ export function initDisclose(root) {
   });
 }
 
-/** The details' height with `open` set to `open` (set back to open after, before any paint). */
-function heightWhen(details, open) {
-  details.open = open;
-  return details.getBoundingClientRect().height;
+/** The height of `details` closed: its summary's, plus its own padding and border (border-box sizing). */
+function closedHeight(details) {
+  const box = getComputedStyle(details);
+  const edges = ["paddingTop", "paddingBottom", "borderTopWidth", "borderBottomWidth"].reduce((sum, side) => sum + parseFloat(box[side]), 0);
+  return details.firstElementChild.getBoundingClientRect().height + edges;
 }
 
 function toggle(details) {
   const current = running.get(details);
   const closing = current ? !current.closing : details.open;
   const parts = [...details.children].slice(1);   // all but the summary
-  // where a turned-around animation is now, before it is cancelled
+  // every read before any write: where a turned-around animation is now, and the closed height
   const start = details.getBoundingClientRect().height;
   const fade = current && parts.length ? Number(getComputedStyle(parts[0]).opacity) : closing ? 1 : 0;
+  const shut = closedHeight(details);
   current?.animations.forEach((a) => a.cancel());
 
-  const shut = heightWhen(details, false);
-  const full = heightWhen(details, true);
+  let end = shut;
+  if (!closing) {
+    details.open = true;
+    end = details.getBoundingClientRect().height;   // the one layout an opening needs: its full height
+  }
   details.style.overflow = "hidden";
   const timing = { duration: DURATION_MS, easing: EASING, fill: "forwards" };
   const animations = [
-    details.animate({ height: [`${start}px`, `${closing ? shut : full}px`] }, timing),
+    details.animate({ height: [`${start}px`, `${end}px`] }, timing),
     ...parts.map((el) => el.animate({ opacity: [fade, closing ? 0 : 1] }, timing)),
   ];
   const state = { closing, animations };

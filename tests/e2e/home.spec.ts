@@ -1,4 +1,4 @@
-import { expect, test } from "./fixtures";
+import { expect, openCard, test } from "./fixtures";
 import type { Locator, Page } from "@playwright/test";
 
 // F05-T06: the home page below the brain. The text runs to the career strip's edge, the hero's navigation and the
@@ -6,6 +6,7 @@ import type { Locator, Page } from "@playwright/test";
 // scroll, with nothing moving under reduced motion and everything readable without JavaScript.
 
 const DESKTOP = { width: 1440, height: 900 };
+const NAV = "#stage nav.sections";   // the hero's navigation
 const PHONE = { width: 390, height: 844 };
 const EDGE_TOLERANCE = 2;     // px between a text box's right edge and the career strip's
 const HEADING_TOP_MAX = 64;   // px from the top of the viewport at which a section's heading counts as "at the top"
@@ -59,22 +60,6 @@ const PAGES = [
   },
 ];
 
-/** Opens the brain card whose label reads `title` (its label sits next to its point; tapping the point opens it). */
-async function openCard(page: Page, title: string) {
-  await expect(page.locator("#stage")).toHaveClass(/(^|\s)gl(\s|$)/);
-  const label = page.locator("#labels .label", { hasText: new RegExp(`^${title}$`) });
-  await expect(label).toBeVisible();
-  const card = page.locator("#card");
-  await expect(async () => {
-    const box = (await label.boundingBox())!;
-    const flipped = await label.evaluate((el) => el.classList.contains("flip"));
-    await page.mouse.click(flipped ? box.x + box.width + 8 : box.x - 6, box.y + 8);
-    await expect(card).toBeVisible({ timeout: 1000 });
-    await expect(card.locator("h3")).toHaveText(title, { timeout: 1000 });
-  }).toPass();
-  return card;
-}
-
 /** The URL's hash is the section's id and its heading sits at the top of the viewport, or as close as the page's
  * end allows (the last section is shorter than the screen, and no section is stretched to the screen's height). */
 async function expectLandedOn(page: Page, hash: string) {
@@ -89,6 +74,25 @@ async function expectLandedOn(page: Page, hash: string) {
 
 /** The parts of a `<details>` other than its summary. */
 const body = (details: Locator) => details.locator(":scope > :not(summary)");
+
+/** A click on the part's summary shows `content`; another closes the part and hides it. `whileOpen` runs in between. */
+async function expectOpensAndCloses(part: Locator, content: Locator, whileOpen?: () => Promise<void>) {
+  const summary = part.locator(":scope > summary");
+  await expect(part).not.toHaveAttribute("open");
+  await expect(content).toBeHidden();
+  await summary.click();
+  await expect(content).toBeVisible();
+  await whileOpen?.();
+  await summary.click();
+  await expect(part).not.toHaveAttribute("open");
+  await expect(content).toBeHidden();
+}
+
+/** Clicks the part's summary and counts the animations running in it right after. */
+const clickAndCountAnimations = (part: Locator) => part.evaluate((details) => {
+  details.querySelector("summary")!.click();
+  return details.getAnimations({ subtree: true }).length;
+});
 
 /** Every section and each of its children is visible and in place: nothing hidden, faded or moved. */
 async function expectSectionsAtRest(page: Page) {
@@ -119,11 +123,11 @@ test.describe("at 1440 px", () => {
     test.slow();   // sixteen page loads, four of them opening the brain's cards
     for (const { path, nav, cards } of PAGES) {
       await page.goto(path);
-      const links = page.locator("#stage nav.sections a");
+      const links = page.locator(`${NAV} a`);
       await expect(links).toHaveCount(nav.length);
       for (const [name, hash] of nav) {
         await page.goto(path);
-        const link = page.locator("#stage nav.sections").getByRole("link", { name, exact: true });
+        const link = page.locator(NAV).getByRole("link", { name, exact: true });
         await expect(link).toHaveAttribute("href", hash);
         await link.click();
         await expectLandedOn(page, hash);
@@ -148,14 +152,7 @@ test.describe("at 1440 px", () => {
       await expect(more).toHaveCount(1);
       const summary = more.locator(":scope > summary");
       await expect(summary).toHaveText(readMore, { useInnerText: true });
-      await expect(body(more).first()).toBeHidden();
-
-      await summary.click();
-      await expect(body(more).first()).toBeVisible();
-      await expect(summary).toHaveText(readLess, { useInnerText: true });
-      await summary.click();
-      await expect(more).not.toHaveAttribute("open");
-      await expect(body(more).first()).toBeHidden();
+      await expectOpensAndCloses(more, body(more).first(), () => expect(summary).toHaveText(readLess, { useInnerText: true }));
       await expect(summary).toHaveText(readMore, { useInnerText: true });
 
       await summary.focus();
@@ -190,13 +187,7 @@ test.describe("at 1440 px", () => {
         const hrefs = await item.locator("a").evaluateAll((as) => as.map((a) => a.getAttribute("href")));
         expect(hrefs, project.name).toEqual(project.links);
 
-        const details = item.getByText(project.details, { exact: true });
-        await expect(details).toBeHidden();
-        await summary.click();
-        await expect(details).toBeVisible();
-        await summary.click();
-        await expect(item).not.toHaveAttribute("open");
-        await expect(details).toBeHidden();
+        await expectOpensAndCloses(item, item.getByText(project.details, { exact: true }));
       }
       await expect(page.locator("#projects .note")).toContainText("GitHub");
     }
@@ -214,13 +205,7 @@ test.describe("at 1440 px", () => {
       expect(count).toBeGreaterThan(0);
       // every other heading is a question, inside its control
       await expect(faq.locator(":is(h4, h5, h6)")).toHaveCount(await faq.locator(".doc > details > summary > h4").count());
-      for (let i = 0; i < count; i++) {
-        const question = questions.nth(i);
-        await expect(question).not.toHaveAttribute("open");
-        await expect(body(question).first()).toBeHidden();
-        await question.locator(":scope > summary").click();
-        await expect(body(question).first()).toBeVisible();
-      }
+      for (let i = 0; i < count; i++) await expectOpensAndCloses(questions.nth(i), body(questions.nth(i)).first());
     }
   });
 
@@ -228,13 +213,10 @@ test.describe("at 1440 px", () => {
     await page.goto("/");
     await expect(page.locator("html")).toHaveClass(/(^|\s)reveal(\s|$)/);
     // a part runs its animation when it opens and when it closes
+    const more = page.locator("#narrative details.read-more");
     for (const step of ["open", "close"]) {
-      const running = await page.locator("#narrative details.read-more").evaluate((details) => {
-        details.querySelector("summary")!.click();
-        return details.getAnimations({ subtree: true }).length;
-      });
-      expect(running, step).toBeGreaterThan(0);
-      await expect.poll(() => page.locator("#narrative details.read-more").evaluate((d) => d.getAnimations({ subtree: true }).length)).toBe(0);
+      expect(await clickAndCountAnimations(more), step).toBeGreaterThan(0);
+      await expect.poll(() => more.evaluate((d) => d.getAnimations({ subtree: true }).length)).toBe(0);
     }
     // a section runs its entrance when it scrolls into view
     const faq = page.locator("#faq");
@@ -258,11 +240,7 @@ test.describe("with reduced motion", () => {
     await expect(page.locator("html")).not.toHaveClass(/(^|\s)reveal(\s|$)/);
     await expectSectionsAtRest(page);
     const more = page.locator("#narrative details.read-more");
-    const running = await more.evaluate((details) => {
-      details.querySelector("summary")!.click();
-      return details.getAnimations({ subtree: true }).length;
-    });
-    expect(running).toBe(0);
+    expect(await clickAndCountAnimations(more)).toBe(0);
     await expect(more).toHaveAttribute("open");
     await page.locator("#contact").scrollIntoViewIfNeeded();
     expect(await page.locator(".block").evaluateAll((bs) => bs.flatMap((b) => b.getAnimations({ subtree: true })).length)).toBe(0);
