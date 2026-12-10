@@ -62,6 +62,30 @@ test("the hub list links the how post", async ({ page }) => {
   }
 });
 
+// F05-T07, AC5: without the brain, the hub list also links the two series the brain's back points open
+test("the hub list links the series pages", async ({ page }) => {
+  await withoutWebGL(page);
+  for (const { path, links } of [
+    { path: "/", links: [["How this was built", "/blog/series/how-this-was-built/"], ["How the site is evaluated", "/blog/series/how-the-site-is-evaluated/"]] },
+    { path: "/pt/", links: [["Como este site foi feito", "/pt/blog/series/how-this-was-built/"], ["Como o site é avaliado", "/pt/blog/series/how-the-site-is-evaluated/"]] },
+  ]) {
+    await page.goto(path);
+    // after "How this site works"
+    const texts = await page.locator("#hubList a").allTextContents();
+    expect(texts.slice(-2)).toEqual(links.map(([name]) => name));
+    expect(texts.at(-3)).toBe(path === "/" ? "How this site works" : "Como este site funciona");
+    for (const [name, href] of links) {
+      await page.goto(path);
+      await expect(page.locator("#stage")).toHaveClass(/no-gl/);
+      const link = page.locator("#hubList").getByRole("link", { name, exact: true });
+      await expect(link).toHaveAttribute("href", href);
+      await link.click();
+      await expect(page).toHaveURL(new RegExp(`${href}$`));
+      await expect(page.locator("main h1")).toHaveText(name);
+    }
+  }
+});
+
 /** The hub list's box overlaps none of the name, the role and the sections' navigation. */
 async function expectHubListClear(page: import("@playwright/test").Page, path: string) {
   const hubs = (await page.locator("#hubList").boundingBox())!;

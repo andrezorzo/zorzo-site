@@ -6,6 +6,7 @@ import CorpusSection from "./CorpusSection.astro";
 import LangSwitch from "./LangSwitch.astro";
 import RootRedirect from "./RootRedirect.astro";
 import { localePath, strings } from "../i18n/index.mjs";
+import { seriesList } from "../lib/blog.mjs";
 
 interface Props { locale: "en" | "pt" }
 const { locale } = Astro.props;
@@ -19,6 +20,11 @@ const PROJECTS = [
   { key: "botb", name: "Battle of the Bits", lang: "JavaScript (Three.js)", links: [["botb.run", "https://botb.run"]] },
   { key: "artescalc", name: "ArtesCalc", lang: "TypeScript (React)", links: [] },   // a private repository
 ] as const;
+// the series the brain's `built` and `evaluated` cards open (src/scripts/i18n.js): without 3D, the hub list links
+// them too, by their name in the page's language, from the corpus
+const HUB_SERIES = ["how-this-was-built", "how-the-site-is-evaluated"];
+const allSeries = await seriesList();
+const hubSeries = HUB_SERIES.flatMap((slug) => allSeries.filter((series) => series.slug === slug));
 ---
 <Base locale={locale} path="/" title={t.head.title} description={t.head.description} ogTitle={t.head.ogTitle} ogDescription={t.head.ogDescription} ogType="profile">
   <Fragment slot="first">{locale === "en" && <RootRedirect />}</Fragment>
@@ -52,6 +58,7 @@ const PROJECTS = [
         <a href="https://github.com/andrezorzo">GitHub</a>
         <a href={localePath(locale, "/blog/")}>Blog</a>
         <a href={localePath(locale, "/blog/how-the-site-works/")}>{t.hero.how}</a>
+        {hubSeries.map((series) => <a href={localePath(locale, `/blog/series/${series.slug}/`)}>{series.name[locale]}</a>)}
       </nav>
     </section>
     <form class="ask" id="ask" autocomplete="off">

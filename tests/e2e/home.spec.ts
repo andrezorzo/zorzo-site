@@ -326,3 +326,43 @@ test.describe("on a phone", () => {
     }
   });
 });
+
+// F05-T07, AC5: with seven points on the brain, no label covers another, on a phone and on desktop, in each language
+const LABELS = 7;
+const STILL_PX = 0.5;   // a label that moved less than this between two looks is at rest
+for (const viewport of [PHONE, DESKTOP]) {
+  test.describe(`at ${viewport.width} × ${viewport.height}`, () => {
+    test.use({ viewport });
+
+    test("no point label overlaps another", async ({ page }) => {
+      for (const path of ["/", "/pt/"]) {
+        await page.goto(path);
+        await expect(page.locator("#stage")).toHaveClass(/(^|\s)gl(\s|$)/);
+        const labels = page.locator("#labels .label");
+        await expect(labels).toHaveCount(LABELS);
+        const boxes = () => labels.evaluateAll((els) => els.map((el) => {
+          const r = el.getBoundingClientRect();
+          return { text: el.textContent, x: r.x, y: r.y, w: r.width, h: r.height };
+        }));
+        // the brain at rest: the pointer at the canvas' centre keeps it in its profile view (no tilt, no idle sway)
+        const canvas = (await page.locator("#scene").boundingBox())!;
+        let still: Awaited<ReturnType<typeof boxes>> = [];
+        await expect(async () => {
+          await page.mouse.move(canvas.x + canvas.width / 2, canvas.y + canvas.height / 2);
+          const first = await boxes();
+          await page.waitForTimeout(250);
+          const second = await boxes();
+          expect(second.every((b, i) => Math.abs(b.x - first[i].x) < STILL_PX && Math.abs(b.y - first[i].y) < STILL_PX)).toBe(true);
+          still = second;
+        }).toPass({ timeout: 20_000 });
+        for (let i = 0; i < still.length; i++) {
+          for (let j = i + 1; j < still.length; j++) {
+            const a = still[i], b = still[j];
+            const overlap = a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+            expect(overlap, `${path}: "${a.text}" and "${b.text}"`).toBe(false);
+          }
+        }
+      }
+    });
+  });
+}
