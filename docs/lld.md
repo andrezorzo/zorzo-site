@@ -229,12 +229,12 @@ public links inside; the FAQ and the narrative get theirs from the build (sectio
   is less than the pop-up's height, checked again on each scroll while it shows) and clamped to the strip's box. A
   mouse or pen shows it on `pointermove` and clears it on `pointerleave`; a pen `pointerdown` shows it too and keeps
   it through that pen's `pointerleave` as it lifts, until a tap elsewhere or, for a pen that hovers, a `pointermove`
-  without contact (`buttons & 1` is 0) more than 4 px from the tap point, after which hover rules apply; a touch
-  `pointerdown` shows it, a second tap on the same stretch or one outside the strip closes it, and the page never
-  scrolls to the card. A change of the layout's width (`clientWidth`) closes it; a change of height alone (a phone's
-  address bar) or a pinch zoom doesn't. A card under the pointer or with focus lights its stretch; the module gives
-  each card `tabindex="0"`. Transitions take 150 ms, none with reduced motion; without JavaScript the pop-up never
-  shows and the cards aren't focusable.
+  or `pointerleave` without contact (`buttons & 1` is 0) more than 4 px from where it lifted (`pointerup`), after
+  which hover rules apply; a touch `pointerdown` shows it, a second tap on the same stretch or one outside the strip
+  closes it, and the page never scrolls to the card. A change of the layout's width (`clientWidth`) closes it; a
+  change of height alone (a phone's address bar) or a pinch zoom doesn't. A card under the pointer or with focus
+  lights its stretch; the module gives each card `tabindex="0"`. Transitions take 150 ms, none with reduced motion;
+  without JavaScript the pop-up never shows and the cards aren't focusable.
 - All three start in `main.js` before the published data and the brain, so none waits for them.
 
 **Example questions.** A list under the question box, in the page's language, hidden while an answer is

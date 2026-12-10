@@ -9,7 +9,7 @@
 
 // px between the pop-up and the strip, as in styles.css (.strip-tip)
 const TIP_GAP_PX = 6;
-// how far a pen moves without contact from where it tapped before it counts as hovering: a move at the lift point
+// how far a pen moves without contact from where it lifted before it counts as hovering: a move at the lift point
 // itself, which some platforms send even for a pen that can't hover, doesn't
 const PEN_HOVER_MOVE_PX = 4;
 
@@ -22,7 +22,8 @@ export function initCareer(root) {
   const cards = new Map([...root.querySelectorAll(".roles li[data-role]")].map((li) => [li.dataset.role, li]));
   const lightable = [...segs, ...cards.values()];
   let shown = null;   // the role the pop-up names
-  // where a pen tap opened it: that pen leaving the strip as it lifts doesn't close it, until it hovers
+  // where a pen tap opened it, then where it lifted: that pen leaving the strip as it lifts doesn't close it, until it
+  // hovers
   let tapped = null;
   // each stretch's span as a share of the strip's width, read on the first pointer event and again after a resize
   let spans = null;
@@ -55,6 +56,13 @@ export function initCareer(root) {
     spans = null;
     clear();
   });
+
+  /** A pen moving without contact (contact bit off, barrel button or not) away from where its tap lifted: it hovers,
+   * so its leaving the strip closes the pop-up again. A pen that can't hover sends no such event. */
+  function penHovers(event) {
+    return Boolean(tapped) && event.pointerType === "pen" && (event.buttons & 1) === 0
+      && Math.hypot(event.clientX - tapped.x, event.clientY - tapped.y) > PEN_HOVER_MOVE_PX;
+  }
 
   /** The span under `clientX`, or the nearest one when it falls in a gap; `box` is the strip's rect. */
   function pick(clientX, box) {
@@ -92,16 +100,17 @@ export function initCareer(root) {
 
   strip.addEventListener("pointermove", (event) => {
     if (event.pointerType === "touch") return;
-    // a pen moving without contact (contact bit off, barrel button or not) away from its tap point hovers, so its
-    // leaving the strip closes the pop-up again; a pen that can't hover sends no such move, and its tap survives
-    if (tapped && event.pointerType === "pen" && (event.buttons & 1) === 0
-      && Math.hypot(event.clientX - tapped.x, event.clientY - tapped.y) > PEN_HOVER_MOVE_PX) tapped = null;
+    if (penHovers(event)) tapped = null;
     const box = strip.getBoundingClientRect();
     show(pick(event.clientX, box), box);
   });
   strip.addEventListener("pointerleave", (event) => {
-    if (event.pointerType === "touch" || (event.pointerType === "pen" && tapped)) return;
+    if (event.pointerType === "touch" || (event.pointerType === "pen" && tapped && !penHovers(event))) return;
     clear();
+  });
+  // the hover is measured from where the pen lifts, so a tip that slides while it touches is still a tap
+  strip.addEventListener("pointerup", (event) => {
+    if (tapped && event.pointerType === "pen") tapped = { x: event.clientX, y: event.clientY };
   });
   // a tap shows the stretch and a second tap closes it; a pen without hover sends no pointermove, so its tap shows
   strip.addEventListener("pointerdown", (event) => {

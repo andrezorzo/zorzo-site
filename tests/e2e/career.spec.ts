@@ -14,6 +14,9 @@ const CARDS = ".roles li";
 const LIT = /(^|\s)is-lit(\s|$)/;
 const LIT_STRETCHES = `${STRIP} .seg.is-lit`;
 const LIT_CARDS = `${CARDS}.is-lit`;
+// a pen tip sliding this far while it touches is still a tap; this far from the lift point, it hovers
+const PEN_DRIFT_PX = 6;
+const PEN_AWAY_PX = 10;
 const STRIP_TOP_PX = 10;   // the strip this far from the top of the screen leaves no room above it
 const AMBER = "rgb(245, 213, 138)";   // --amber
 
@@ -146,6 +149,29 @@ test.describe("on a desktop", () => {
     await strip.dispatchEvent("pointermove", { pointerType: "pen", clientX: other.x, clientY: other.y, buttons: 2, bubbles: true });
     await expectShown(page, "instrodi", "InStrodi · 2003 – 2006");
     await strip.dispatchEvent("pointerleave", { pointerType: "pen", clientX: 5, clientY: 5 });
+    await expectCleared(page);
+  });
+
+  test("a pen that can't hover keeps the pop-up when its tip drifts before it lifts", async ({ page }) => {
+    await openStrip(page, "/");
+    const { x, y } = await center(page, "alert");
+    const strip = page.locator(STRIP);
+    const lift = x + PEN_DRIFT_PX;
+    await strip.dispatchEvent("pointerdown", { pointerType: "pen", clientX: x, clientY: y, buttons: 1, bubbles: true });
+    await strip.dispatchEvent("pointerup", { pointerType: "pen", clientX: lift, clientY: y, bubbles: true });
+    await strip.dispatchEvent("pointermove", { pointerType: "pen", clientX: lift, clientY: y, buttons: 0, bubbles: true });
+    await strip.dispatchEvent("pointerleave", { pointerType: "pen", clientX: lift, clientY: y, buttons: 0 });
+    await expectShown(page, "alert", "Alert Logic · 2006 – 2024");
+  });
+
+  test("a pen that hovers away closes the pop-up even with no move before it leaves", async ({ page }) => {
+    await openStrip(page, "/");
+    const { x, y } = await center(page, "alert");
+    const strip = page.locator(STRIP);
+    await strip.dispatchEvent("pointerdown", { pointerType: "pen", clientX: x, clientY: y, buttons: 1, bubbles: true });
+    await strip.dispatchEvent("pointerup", { pointerType: "pen", clientX: x, clientY: y, bubbles: true });
+    await expectShown(page, "alert", "Alert Logic · 2006 – 2024");
+    await strip.dispatchEvent("pointerleave", { pointerType: "pen", clientX: x + PEN_AWAY_PX, clientY: y, buttons: 0 });
     await expectCleared(page);
   });
 
