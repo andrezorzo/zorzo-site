@@ -4,8 +4,9 @@
   "description": "Static front of zorzo.dev.br, built by Astro into dist/ (docs/lld.md, \"Stack\").",
   "license": "MIT",
   "scripts": {
-    "build": "ASTRO_TELEMETRY_DISABLED=1 astro build --force",
-    "build:test": "rm -rf .test-tmp/cache-dist-test && ASTRO_TELEMETRY_DISABLED=1 ASTRO_CACHE_DIR=.test-tmp/cache-dist-test SITE_ROUNDS=tests/fixtures/rounds astro build --outDir dist-test",
+    "astro": "ASTRO_TELEMETRY_DISABLED=1 astro",
+    "build": "npm run astro -- build --force",
+    "build:test": "rm -rf .test-tmp/cache-dist-test && ASTRO_CACHE_DIR=.test-tmp/cache-dist-test SITE_ROUNDS=tests/fixtures/rounds npm run astro -- build --outDir dist-test",
     "serve": "npm run build && python3 tools/serve.py 4173",
     "fetch-api": "sh tools/fetch-zorzo-api.sh",
     "test": "playwright test",

@@ -27,13 +27,12 @@ jobs:
   # The site is built by Astro from this repository and zorzo-api's domain folder at main (docs/lld.md, "Stack"):
   # the real build must pass, then the build tests (fixture rounds, fixture domain) and the browser tests, which
   # build the site with the fixture rounds into dist-test/. The edge tests serve that build in wrangler pages dev with
-  # the edge function (npm run test:edge, and the Playwright `edge` project). (The job keeps its name: branch
-  # protection may require it.)
+  # the edge function (npm run test:edge, and the Playwright `edge` project). Astro's telemetry is off in the
+  # package.json `astro` script every build runs through. (The job keeps its name: branch protection may require it.)
   browser-tests:
     runs-on: ubuntu-latest
     env:
       ZORZO_API_DIR: .zorzo-api
-      ASTRO_TELEMETRY_DISABLED: "1"
       WRANGLER_SEND_METRICS: "false"
     steps:
       - uses: actions/checkout@v4
