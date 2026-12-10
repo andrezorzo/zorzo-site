@@ -61,3 +61,27 @@ test("the hub list links the how post", async ({ page }) => {
     await expect(page.locator(".post h1")).toBeVisible();
   }
 });
+
+// F05-T06: without the brain, the hub list sits below the name and role and wraps freely, so it never covers them,
+// nor the sections' navigation under it
+for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) {
+  test.describe(`at ${viewport.width} px`, () => {
+    test.use({ viewport });
+
+    test(`the hub list stays clear of the name and role at ${viewport.width} px`, async ({ page }) => {
+      await withoutWebGL(page);
+      for (const path of ["/", "/pt/"]) {
+        await page.goto(path);
+        await expect(page.locator("#stage")).toHaveClass(/(^|\s)ready(\s|$)/);
+        await expect(page.locator("#stage")).toHaveClass(/no-gl/);
+        const hubs = (await page.locator("#hubList").boundingBox())!;
+        for (const selector of [".name", "#role", "#stage nav.sections"]) {
+          const box = (await page.locator(selector).boundingBox())!;
+          const overlaps = hubs.x < box.x + box.width && box.x < hubs.x + hubs.width
+            && hubs.y < box.y + box.height && box.y < hubs.y + hubs.height;
+          expect(overlaps, `${path} ${selector}`).toBe(false);
+        }
+      }
+    });
+  });
+}
