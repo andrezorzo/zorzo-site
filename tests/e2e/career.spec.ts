@@ -132,6 +132,20 @@ test.describe("on a desktop", () => {
     await expectShown(page, "alert", "Alert Logic · 2006 – 2024");
   });
 
+  test("a pen that hovers closes the pop-up when it leaves the strip after a tap", async ({ page }) => {
+    await openStrip(page, "/");
+    const { x, y } = await center(page, "alert");
+    const other = await center(page, "instrodi");
+    const strip = page.locator(STRIP);
+    await strip.dispatchEvent("pointerdown", { pointerType: "pen", clientX: x, clientY: y, buttons: 1, bubbles: true });
+    await strip.dispatchEvent("pointerup", { pointerType: "pen", clientX: x, clientY: y, bubbles: true });
+    // lifted, it hovers over another stretch, then off the strip
+    await strip.dispatchEvent("pointermove", { pointerType: "pen", clientX: other.x, clientY: other.y, buttons: 0, bubbles: true });
+    await expectShown(page, "instrodi", "InStrodi · 2003 – 2006");
+    await strip.dispatchEvent("pointerleave", { pointerType: "pen", clientX: 5, clientY: 5 });
+    await expectCleared(page);
+  });
+
   test("a card under the pointer or the keyboard lights its stretch", async ({ page }) => {
     await openStrip(page, "/");
     await expect(page.locator(STRIP)).toHaveAttribute("aria-hidden", "true");

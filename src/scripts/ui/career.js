@@ -19,7 +19,7 @@ export function initCareer(root) {
   const cards = new Map([...root.querySelectorAll(".roles li[data-role]")].map((li) => [li.dataset.role, li]));
   const lightable = [...segs, ...cards.values()];
   let shown = null;   // the role the pop-up names
-  let tapped = false;  // opened by a pen tap: that pen leaving the strip as it lifts doesn't close it
+  let tapped = false;  // opened by a pen tap: that pen leaving the strip as it lifts doesn't close it, until it hovers
   // each stretch's span as a share of the strip's width, read on the first pointer event and again after a resize
   let spans = null;
 
@@ -88,6 +88,9 @@ export function initCareer(root) {
 
   strip.addEventListener("pointermove", (event) => {
     if (event.pointerType === "touch") return;
+    // a pen moving lifted can hover, so its leaving the strip closes the pop-up again (a pen that can't hover sends
+    // no such move, and its tap survives the lift)
+    if (event.pointerType === "pen" && event.buttons === 0) tapped = false;
     const box = strip.getBoundingClientRect();
     show(pick(event.clientX, box), box);
   });
