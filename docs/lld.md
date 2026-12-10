@@ -225,15 +225,16 @@ public links inside; the FAQ and the narrative get theirs from the build (sectio
   (`government`, `instrodi`, `alert`, `aleo`, `titan`). A pointer over the strip picks the stretch whose span holds
   its x, or the nearest one in a gap, so the short stretches can be hit; the stretch and its card get `is-lit`, and
   the pop-up (`.strip-tip`, inside the strip, so aria-hidden with it) reads the card's name and period joined by
-  " · ", placed above the stretch's center (below the strip, class `below`, when the room above the strip on screen is
-  less than the pop-up's height, checked again on each scroll while it shows) and clamped to the strip's box. A
+  " · ", placed above the stretch's center (below the strip, class `below`, when the room above the strip on screen
+  is less than the pop-up's height, checked again on each scroll while it shows) and clamped to the strip's box. A
   mouse or pen shows it on `pointermove` and clears it on `pointerleave`; a pen `pointerdown` shows it too and keeps
-  it through that pen's `pointerleave` as it lifts, until a tap elsewhere or, for a pen that hovers, a lifted
-  `pointermove` (`buttons` 0), after which hover rules apply; a touch `pointerdown` shows it, a second tap on the
-  same stretch or one outside the strip closes it, and the page never scrolls to the card. A change of the layout's
-  width (`clientWidth`) closes it; a change of height alone (a phone's address bar) or a pinch zoom doesn't. A card
-  under the pointer or with focus lights its stretch; the module gives each card `tabindex="0"`. Transitions take
-  150 ms, none with reduced motion; without JavaScript the pop-up never shows and the cards aren't focusable.
+  it through that pen's `pointerleave` as it lifts, until a tap elsewhere or, for a pen that hovers, a `pointermove`
+  without contact (`buttons & 1` is 0) more than 4 px from the tap point, after which hover rules apply; a touch
+  `pointerdown` shows it, a second tap on the same stretch or one outside the strip closes it, and the page never
+  scrolls to the card. A change of the layout's width (`clientWidth`) closes it; a change of height alone (a phone's
+  address bar) or a pinch zoom doesn't. A card under the pointer or with focus lights its stretch; the module gives
+  each card `tabindex="0"`. Transitions take 150 ms, none with reduced motion; without JavaScript the pop-up never
+  shows and the cards aren't focusable.
 - All three start in `main.js` before the published data and the brain, so none waits for them.
 
 **Example questions.** A list under the question box, in the page's language, hidden while an answer is

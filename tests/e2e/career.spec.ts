@@ -128,6 +128,8 @@ test.describe("on a desktop", () => {
     await expectShown(page, "alert", "Alert Logic · 2006 – 2024");
     // and, lifted, it leaves the strip at once: the pop-up stays until a tap elsewhere
     await page.locator(STRIP).dispatchEvent("pointerup", { pointerType: "pen", clientX: x, clientY: y, bubbles: true });
+    // some platforms send a move with no contact where the pen lifted, even for a pen that can't hover
+    await page.locator(STRIP).dispatchEvent("pointermove", { pointerType: "pen", clientX: x, clientY: y, buttons: 0, bubbles: true });
     await page.locator(STRIP).dispatchEvent("pointerleave", { pointerType: "pen", clientX: x, clientY: y });
     await expectShown(page, "alert", "Alert Logic · 2006 – 2024");
   });
@@ -140,7 +142,8 @@ test.describe("on a desktop", () => {
     await strip.dispatchEvent("pointerdown", { pointerType: "pen", clientX: x, clientY: y, buttons: 1, bubbles: true });
     await strip.dispatchEvent("pointerup", { pointerType: "pen", clientX: x, clientY: y, bubbles: true });
     // lifted, it hovers over another stretch, then off the strip
-    await strip.dispatchEvent("pointermove", { pointerType: "pen", clientX: other.x, clientY: other.y, buttons: 0, bubbles: true });
+    // its barrel button held (buttons 2): still no contact
+    await strip.dispatchEvent("pointermove", { pointerType: "pen", clientX: other.x, clientY: other.y, buttons: 2, bubbles: true });
     await expectShown(page, "instrodi", "InStrodi · 2003 – 2006");
     await strip.dispatchEvent("pointerleave", { pointerType: "pen", clientX: 5, clientY: 5 });
     await expectCleared(page);
