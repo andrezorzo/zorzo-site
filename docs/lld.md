@@ -23,7 +23,7 @@ Status labels used below: **existing**, **planned**, **to detail**.
 | Choice | Why |
 | --- | --- |
 | Astro 7.4.13, static output only (no server adapter), from npm | The pages, the blog and the corpus sections become static files in `dist/` (zorzo-api ADR 0021): content collections whose schemas refuse a bad post, our Markdown rules as remark plugins, one layout per page kind in both languages, and the ES modules bundled into hashed files. `build.format: "directory"` and `trailingSlash: "always"`, so each page is a folder's `index.html` at a slash URL; `site: https://zorzo.dev.br` for the absolute `hreflang` alternates |
-| Astro's i18n routing: `defaultLocale: "en"`, `locales: ["en", "pt"]`, `prefixDefaultLocale: false` | English at `/`, Portuguese under `/pt/`, one language per page (zorzo-api LLD "Interface language"). Astro writes no `hreflang` and never redirects by browser language in static output: the layout writes the alternates, and the root's script does the redirect (section 2) |
+| One page file per locale, no Astro i18n routing | English at `/`, Portuguese under `/pt/`, one language per page (zorzo-api LLD "Interface language"): each page under `src/pages/pt/` is its English page's twin, and `localePath` in `src/i18n/index.mjs` gives a page's path per locale. Astro's i18n config wrote nothing in this static output, so it is left out: the layout writes the alternates, and the root's script does the redirect (section 2) |
 | `@astrojs/markdown-remark` 7.3.10 (`markdown.processor: unified(...)`) | Astro's default Markdown processor runs no remark plugin; this one runs ours (`src/markdown/`). GFM on for tables, smart punctuation and syntax highlighting off, so the text stays as written |
 | `yaml` 2.9.1 | Reads `link_hosts` from zorzo-api's `domain.yaml` and each corpus file's `kind` at build (Astro's own YAML parser is not public API) |
 | Astro's image service (`astro:assets`, the default `sharp` service; `sharp` 0.35.6 is in the lockfile as Astro's optional dependency) | A corpus post's figures (section 7): `<Image>` writes the file under a hashed name with its `width` and `height`, so nothing is copied or measured by hand |
@@ -52,20 +52,24 @@ repository at `main` into `.zorzo-api/` (git-ignored), holding only the domain f
 Situation: existing (built by Astro since F05-T01; the home page below the hero since F05-T06).
 
 ```
-astro.config.mjs     site, i18n, directory output, trailing slashes, the Markdown processor and our plugins
+astro.config.mjs     site, directory output, trailing slashes, the Markdown processor and our plugins
 src/
   content.config.ts  the collections: posts, results, sections, corpusPosts, figures, and the checks that need a
                      file's path
   markdown/          remark plugins: allowlist.mjs, links.mjs, headings.mjs (section 6 and 7), disclosure.mjs
                      (section 6)
-  lib/               zorzo-api.mjs (checkout, link_hosts, commit, section files, corpus post files), blog.mjs
-                     (rounds and corpus posts for the pages, their series, the series' slugs, and figures),
-                     site.mjs (the site's origin), not-found.mjs (moves the Portuguese 404 page to pt/404.html)
-  i18n/              en.json, pt.json: the page text at build; index.mjs: locales and each page's path per locale
-  layouts/Base.astro head (fonts, alternates, the commit), the script that saves the switch's choice
+  lib/               zorzo-api.mjs (checkout, corpus folder, link_hosts, commit, section files, corpus post files),
+                     blog.mjs (rounds and corpus posts for the pages, their series, the series' slugs, and figures),
+                     markdown-file.mjs (a Markdown file's front matter and body, for the checks), rendered.mjs (an
+                     entry's HTML without heading ids), site.mjs (the site's origin and author), not-found.mjs
+                     (moves the Portuguese 404 page to pt/404.html)
+  i18n/              en.json, pt.json: the page text at build; index.mjs: each page's path per locale; locale.ts:
+                     the Locale type
+  layouts/Base.astro head (the root's redirect when asked, fonts, alternates, the commit), the script that saves the
+                     switch's choice
   components/        HomePage, BlogIndex, BlogPage (a round or a corpus post), BlogPost, Results (a round's
-                     tables), CorpusPost, SeriesNav, SeriesPage,
-                     CorpusSection, LangSwitch, BlogBar, RootRedirect
+                     tables), CorpusPost, SeriesNav, SeriesPage, BlogShell (a blog page's frame), PostRow (a dated
+                     list row), PathHeading (a ~/andre/ heading), CorpusSection, LangSwitch, BlogBar, RootRedirect
   pages/             index.astro, blog/index.astro, blog/[slug].astro, blog/series/[series].astro, 404.astro,
                      and the same under pt/: each
                      a page kind in one locale
@@ -76,7 +80,7 @@ src/
     i18n.js          the text the scripts draw (PT, EN), in the page's language
     hub-series.js    the slugs of the series the `built` and `evaluated` hubs open (plain data, also read by the build)
     text.js          question and chunk words (search and token flight share the split)
-    util.js          $, accent-free lowercase, seeded random numbers
+    util.js          $, accent-free lowercase, seeded random numbers, clamp
     scene/           the brain: layout.js (where chunks sit), shaders.js, scene.js (render, picking, impulses)
     ui/              intro.js, hubs.js (labels and cards), ask.js (box, examples, steps, token flight, answer
                      panel), health.js (online, degraded, offline), turnstile.js (the bot-check token),
@@ -193,13 +197,15 @@ LLD "Front against the API"; how this code does it:
   the page's corpus doesn't have shows by the title in the stream, which a cached stream doesn't carry.
 - An abstention shows "not in my sources" and the closest passages; a decline, its message. Both, like every
   other reply, end with the contact options of `done` (the `.ans-contact` list), with no separate `#contact`
-  note. `done.notice: no_context` replaces the abstention with its message and the example questions;
+  note; a `done` with no options gets one link to the page's `#contact` section in that list instead.
+  `done.notice: no_context` replaces the abstention with its message and the example questions;
   `done.notice: other_language` adds its line as a note right above the answer text.
 - A block shows its layer and reason in warn style, then one note, "See the defenses page · A mistake? Get in
   touch:", with the contact options of `done` right under it; the defenses link is `/dash/defenses?lang=<en|pt>`
   in the page's language, like the trace link (zorzo-api F04-T08).
 - A drafted answer whose `done` says `answered` with no claim is drawn as a failure: the "something went
-  wrong" message in warn style, the trace link from `done.trace_id`, and no contact options.
+  wrong" message in warn style, the trace link from `done.trace_id`, and no contact options. A `done` with
+  `notice: no_context` is not: it shows its message and the example questions, as above.
 - Every reply whose `done` names a trace ends with the link to it, `/dash/t/<id>?lang=<en|pt>` in the page's
   language (a failure puts it under its reason).
 - Every text from the stream goes into the page as text nodes (`textContent`, `append`), never as HTML.
@@ -319,8 +325,10 @@ Situation: existing.
 - **Locally:** `npm run serve` builds the site into `dist/`, then `tools/serve.py` serves it (`--root DIR` for
   another build), maps `/data/` and `/demo-data/` to the repository's folders, and forwards `/api/*` to the API
   (`API_URL`, by default `http://127.0.0.1:8000`), streaming the response, and `/dash/*` to the dashboard
-  (`DASH_URL`, by default `http://127.0.0.1:8001`, zorzo-api's compose `dashboard` service), so the page and the
-  trace link have one origin as in production. Without the API the page is offline; the brain still draws.
+  (`DASH_URL`, by default `http://127.0.0.1:8001`, zorzo-api's compose `dashboard` service; `GET`, `HEAD` and
+  `POST`, the bare `/dash` too), so the page and the trace link have one origin as in production. One normalized
+  path decides both the route and the file: a dot segment under `/data/` is a 404, and `/dash/../api/…` reaches
+  the API. A repository file is sent with `X-Content-Type-Options: nosniff`, typed by the name asked for. Without the API the page is offline; the brain still draws.
   `data/` is a copy of the API's `DATA_DIR` (git-ignored). When its manifest is missing (404), and only on a local
   host, the front reads `demo-data/`: the prototype's corpus (127 chunks of the résumé, the Prosa README, the
   GitHub profile and the first site spec) converted to the published format by `tools/convert_mock_corpus.py`,
@@ -413,12 +421,10 @@ this code, are in zorzo-api `docs/lld.md`, "Published data", "Corpus posts on th
   such as 2026-11-34, which YAML would roll over, is refused; a `+++` TOML front matter too), `lang` (the file's language) and
   `reviewed_by_owner: true`; when a text has raw HTML or a link to a host outside `link_hosts` (or not
   `http`/`https`), since a post is text the owner reviews in this repository and a silent change would hide the
-  mistake; when a results file is not JSON or does not match its strict schema (zod, `astro/zod`) field for field
-  (an unknown or missing field, a wrong type, a `bool` where a number goes, a negative count, a non-integer count,
-  a `stage` other than `route`, `answer` or `judge`, an `eval_set` that is not `<domain>@<12 hex>`, a
-  `model_config_version` that is not a 64-hex sha256, a `round` that is not a real `YYYY-MM-DD` date or is more
-  than one day after the folder's date, metrics after a failed probe, a metric with a target and no verdict or the
-  reverse, a metric repeated for one language); when two files of a round have the same stage and candidate; when
+  mistake; when a results file is not JSON or does not match its strict schema (zod, `astro/zod`) field for field:
+  the fields, their types and the rules between them are zorzo-api's results file (zorzo-api LLD "6.12 Eval
+  run", "Stage-candidate run"), with no unknown or missing field; besides, a `round` later than the day after the
+  folder's date and a metric value or target of 1e21 or more in size are refused; when two files of a round have the same stage and candidate; when
   a round has no results file or misses a post; when a folder name is not `<YYYY-MM-DD>-<slug>`. The schema sees
   only the data, so the checks against the file and folder names, and those across a round's files, run in a
   loader step around the glob loader (`checked` in `src/content.config.ts`).
@@ -430,7 +436,7 @@ this code, are in zorzo-api `docs/lld.md`, "Published data", "Corpus posts on th
   its twin isn't of kind `post`; takes a round folder's name as its base (both are named); is named `series`, the
   folder of the series pages; or breaks a series rule:
   the two files of a pair have different parts, the parts of one series in one language aren't 1 to n each once,
-  or one series' twins carry two series names, or two series' English names make one slug (the files of both are
+  or one series' twins carry two series names, or two series' English names make one slug (a file of each is
   named), or a series' English name has no letter or digit and so makes no slug (the file and the name are named).
   When the corpus has posts, it also fails, naming the slug as a brain hub series, when either series of
   `src/scripts/hub-series.js` (the `built` and `evaluated` hubs) is not among the corpus's series, so a renamed
@@ -439,10 +445,11 @@ this code, are in zorzo-api `docs/lld.md`, "Published data", "Corpus posts on th
   another name stops the build. A result's `tokens_out` and `seconds`,
   `value`, `target` and `passed` (`target` and `passed` null for a reported metric) and `p50_ms` / `p95_ms` may be
   null. A file's `round` is the UTC date of its run: a round's runs may span several days, and the folder's date is
-  the post's date, in the owner's local time (Brazil, UTC-3), so a run late in his evening carries the next UTC
-  day, which the one day of slack allows. JSON itself doesn't tell `1` from `1.0`, so a whole number is accepted
+  the post's date, in the owner's local time (Brazil, UTC-3), so a run in his evening can carry the next UTC day;
+  the one day of slack accepts any run on that next UTC day. JSON itself doesn't tell `1` from `1.0`, so a whole number is accepted
   where a float goes, and a repeated key keeps its last value.
-- **Output:** `/blog/` and `/pt/blog/`, the posts newest first, or "First post coming soon" / "Primeiro post em
+- **Output:** `/blog/` and `/pt/blog/`, the posts newest first (rounds by folder name, so two rounds of one date
+  list in reverse slug order), or "First post coming soon" / "Primeiro post em
   breve" when there is no round; `/blog/<round>/` and `/pt/blog/<round>/`, one page per round and language. Each
   post page has the bar (the way back and the switch), the date, the title, the prose (the Markdown through the
   post rules: `#` becomes `h2`, heading ids dropped) and, per stage in the order route, answer, judge, a table
@@ -562,9 +569,11 @@ prefix (bare included) and each kind of static path, and checks the status, the 
 body (a static answer is byte for byte the built file). `tests/edge/serve.mjs` serves the same runtime on port
 4175 for Playwright's `edge` project, which runs only `tests/e2e/edge-*.spec.ts`, with nothing intercepted.
 
+**Deploy.** Pages builds the site from this repository with `npm run fetch-api && ZORZO_API_DIR=.zorzo-api npm run
+build` and serves `dist/`, with the edge function above. The Pages project and its records are in zorzo-api
+F05-T02 (`infra/terraform/` and the task's folder). The modules are bundled into hashed file names, so a visitor
+never mixes old and new modules; the results files are not deployed.
+
 ## 10. Open questions
 
-- Deploy: Pages builds the site from this repository with `npm run fetch-api && ZORZO_API_DIR=.zorzo-api npm run
-  build` and serves `dist/`, with the edge function of section 9 "Edge function". The Pages project and its
-  records are in zorzo-api F05-T02 (`infra/terraform/` and the task's folder). The modules are bundled into
-  hashed file names, so a visitor never mixes old and new modules; the results files are not deployed.
+None.
