@@ -126,6 +126,10 @@ test.describe("on a desktop", () => {
     // a pen without hover sends no pointermove before its pointerdown
     await page.locator(STRIP).dispatchEvent("pointerdown", { pointerType: "pen", clientX: x, clientY: y, bubbles: true });
     await expectShown(page, "alert", "Alert Logic · 2006 – 2024");
+    // and, lifted, it leaves the strip at once: the pop-up stays until a tap elsewhere
+    await page.locator(STRIP).dispatchEvent("pointerup", { pointerType: "pen", clientX: x, clientY: y, bubbles: true });
+    await page.locator(STRIP).dispatchEvent("pointerleave", { pointerType: "pen", clientX: x, clientY: y });
+    await expectShown(page, "alert", "Alert Logic · 2006 – 2024");
   });
 
   test("a card under the pointer or the keyboard lights its stretch", async ({ page }) => {
@@ -174,6 +178,15 @@ test.describe("on a phone", () => {
       await expect(stretch(page, role)).toHaveClass(LIT);
       await expectTipOnScreen(page);
     }
+  });
+
+  test("an open pop-up drops below the strip when a scroll takes the strip to the top", async ({ page }) => {
+    await openStrip(page, "/");
+    await tap(page, "alert");
+    await expectShown(page, "alert", "Alert Logic · 2006 – 2024");
+    await page.locator(STRIP).evaluate((el, gap) => scrollBy({ top: el.getBoundingClientRect().top - gap, behavior: "instant" }), STRIP_TOP_PX);
+    await expect(page.locator(TIP)).toBeVisible();
+    await expect(async () => expectTipOnScreen(page)).toPass({ timeout: 2000 });
   });
 
   test("the pop-up drops below the strip when the strip is at the top of the screen", async ({ page }) => {
