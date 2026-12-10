@@ -74,6 +74,7 @@ src/
     main.js          boot: intro, the parts, the career strip and the entrance of the sections below the hero,
                      published data, then the brain when it can run
     i18n.js          the text the scripts draw (PT, EN), in the page's language
+    hub-series.js    the slugs of the series the `built` and `evaluated` hubs open (plain data, also read by the build)
     text.js          question and chunk words (search and token flight share the split)
     util.js          $, accent-free lowercase, seeded random numbers
     scene/           the brain: layout.js (where chunks sit), shaders.js, scene.js (render, picking, impulses)
@@ -430,7 +431,10 @@ this code, are in zorzo-api `docs/lld.md`, "Published data", "Corpus posts on th
   folder of the series pages; or breaks a series rule:
   the two files of a pair have different parts, the parts of one series in one language aren't 1 to n each once,
   or one series' twins carry two series names, or two series' English names make one slug (the files of both are
-  named). A corpus post's file is named `<base>-<lang>.md`, its `doc_key`;
+  named), or a series' English name has no letter or digit and so makes no slug (the file and the name are named).
+  It also fails, naming the slug as a brain hub series, when either series of `src/scripts/hub-series.js` (the
+  `built` and `evaluated` hubs) is not among the corpus's series, so a renamed series never leaves a card at a 404.
+  A corpus post's file is named `<base>-<lang>.md`, its `doc_key`;
   another name stops the build. A result's `tokens_out` and `seconds`,
   `value`, `target` and `passed` (`target` and `passed` null for a reported metric) and `p50_ms` / `p95_ms` may be
   null. A file's `round` is the UTC date of its run: a round's runs may span several days, and the folder's date is
@@ -480,7 +484,10 @@ this code, are in zorzo-api `docs/lld.md`, "Published data", "Corpus posts on th
   (zorzo-api LLD "Published data").
 - **Hub:** the brain's `blog` hub card and the hub list without 3D link to the blog index of the page's language;
   the `built` and `evaluated` cards ("Blog · How this was built", "Blog · How the site is evaluated") and two links
-  of the hub list, after "How this site works", link to those series' pages in the page's language.
+  of the hub list, after "How this site works", link to those series' pages in the page's language. Their slugs
+  have one source, `src/scripts/hub-series.js`, read by the cards (`i18n.js`), the hub list (`HomePage.astro`) and
+  the content sync, which refuses a corpus without either series; so the hub list always has both links, and the
+  blog index always has corpus posts (the note that the first post is coming no longer shows).
 - **Styles:** `.blog`, `.blog-bar`, `.post`, `.post-results`, `.table-scroll`, `.results`, `.post-list`,
   `.corpus-list`, `.series`, `.series-nav`, `.series-parts` and `.post figure` (fits 360 px) in `src/styles/styles.css`. A table's cells don't wrap (the candidate's name does), so a wide table scrolls inside
   its `.table-scroll` box and the page has no sideways scroll at 360 px.

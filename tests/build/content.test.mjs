@@ -329,6 +329,21 @@ describe("a series page's path", () => {
     assert.notEqual(result.status, 0, `expected a refusal:\n${result.output}`);
     for (const name of ["series-one-en.md", "series-two-en.md"]) assert.ok(result.output.includes(name), `the error names ${name}:\n${result.output}`);
   });
+
+  test("a series name with no letter or digit makes no slug", () => {
+    const result = syncPosts(({ corpus }) => edit(corpus("series-one-en.md"), "series: A fixture series", 'series: "?!"'));
+    assert.notEqual(result.status, 0, `expected a refusal:\n${result.output}`);
+    for (const name of ["series-one-en.md", '"?!"']) assert.ok(result.output.includes(name), `the error names ${name}:\n${result.output}`);
+  });
+
+  // the brain's built and evaluated hubs open these series' pages (src/scripts/hub-series.js)
+  for (const [base, slug] of [["built-one", "how-this-was-built"], ["evaluated-one", "how-the-site-is-evaluated"]]) {
+    test(`a corpus without the brain hub series ${slug} fails`, () => {
+      const result = syncPosts(({ corpus }) => { for (const lang of ["en", "pt"]) rmSync(corpus(`${base}-${lang}.md`)); });
+      assert.notEqual(result.status, 0, `expected a refusal:\n${result.output}`);
+      for (const text of [slug, "brain hub series"]) assert.ok(result.output.includes(text), `the error names ${text}:\n${result.output}`);
+    });
+  }
 });
 
 describe("a post's figures", () => {

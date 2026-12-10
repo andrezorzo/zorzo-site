@@ -55,6 +55,19 @@ describe("the fixture site", () => {
     }
   });
 
+  // F05-T07: without 3D, the hub list links the series the brain's built and evaluated hubs open, by their names
+  test("the home page's hub list links the brain hub series in its language", () => {
+    const want = {
+      en: [["/blog/series/how-this-was-built/", "How this was built"], ["/blog/series/how-the-site-is-evaluated/", "How the site is evaluated"]],
+      pt: [["/pt/blog/series/how-this-was-built/", "Como este site foi feito"], ["/pt/blog/series/how-the-site-is-evaluated/", "Como o site é avaliado"]],
+    };
+    for (const locale of ["en", "pt"]) {
+      const list = byId(page(out, at(locale, "/")), "hubList");
+      const series = [...list.matchAll(/<a href="([^"]*\/blog\/series\/[^"]*)"[^>]*>([^<]*)<\/a>/g)].map(([, href, name]) => [href, name]);
+      assert.deepEqual(series, want[locale]);
+    }
+  });
+
   test("the home page carries the FAQ and the narrative of its language", () => {
     const expected = {
       en: { faq: ["Which languages does he use?", "Where is his code?"], narrative: ["André builds systems that have to stay up.", "Early years (2002 to 2006)"] },
@@ -116,13 +129,17 @@ describe("the fixture site", () => {
   });
 });
 
-test("a blog with no round says the first post is coming", () => {
+// every corpus has the brain hub series (the content sync refuses one without them), so a blog with no round still
+// lists those corpus posts, and the note that the first post is coming never shows
+test("a blog with no round lists no rounds", () => {
   const result = astro("build", { rounds: fixtureRounds([]), api: fixtureApi().dir });
   assert.equal(result.status, 0, result.output);
   for (const locale of ["en", "pt"]) {
     const html = page(result.out, at(locale, "/blog/"));
-    assert.match(html, new RegExp(`<p class="note">${STRINGS[locale].blog.empty}</p>`));
     assert.doesNotMatch(html, /post-list/);
+    assert.ok(!html.includes(`<h2>${STRINGS[locale].blog.rounds}</h2>`));
+    assert.ok(!html.includes(STRINGS[locale].blog.empty));
+    assert.match(html, /class="corpus-list"/);
   }
 });
 
@@ -362,7 +379,7 @@ describe("corpus posts", () => {
 
   test("a corpus document that isn't a post is no blog page", () => {
     for (const locale of ["en", "pt"]) assert.ok(!existsSync(path.join(out, at(locale, "/blog/site-notes/"))));
-    assert.deepEqual(readdirSync(path.join(out, "blog")).sort(), [FIRST, SECOND, "index.html", "notes-on-the-site", "series", "series-one", "series-two"].sort());
+    assert.deepEqual(readdirSync(path.join(out, "blog")).sort(), [FIRST, SECOND, "built-one", "evaluated-one", "index.html", "notes-on-the-site", "series", "series-one", "series-two"].sort());
     assert.ok(textOf(byId(page(out, "/"), "faq")).includes("Which languages does he use?"));
     assert.ok(textOf(byId(page(out, "/"), "narrative")).includes("André builds systems that have to stay up."));
   });
@@ -379,7 +396,8 @@ describe("corpus posts", () => {
       const hrefs = startTags(list).filter(({ tag }) => tag === "a").map(({ attrs }) => attrs.href);
       // newest `updated` first; a series by its newest part, its page link, then its parts in order
       const series = at(locale, "/blog/series/a-fixture-series/");
-      assert.deepEqual(hrefs, [at(locale, NOTES), series, at(locale, "/blog/series-one/"), at(locale, "/blog/series-two/")]);
+      assert.deepEqual(hrefs, [at(locale, NOTES), series, at(locale, "/blog/series-one/"), at(locale, "/blog/series-two/"),
+        at(locale, "/blog/series/how-the-site-is-evaluated/"), at(locale, "/blog/evaluated-one/"), at(locale, "/blog/series/how-this-was-built/"), at(locale, "/blog/built-one/")]);
       assert.ok(textOf(list).includes(locale === "en" ? "A fixture series" : "Uma série de teste"));
       const rows = [...html.matchAll(/<li><time datetime="([^"]+)">[^<]*<\/time> <a href="([^"]+)">/g)].map(([, , href]) => href);
       assert.deepEqual(rows.slice(-2), [at(locale, `/blog/${SECOND}/`), at(locale, `/blog/${FIRST}/`)]);
@@ -436,8 +454,9 @@ test("each index lists the corpus posts by its own language's updated date", () 
   assert.equal(result.status, 0, result.output);
   const list = (urlPath) => /<ol class="corpus-list">([\s\S]*?)<\/ol>\s*(?:<h2>|<footer)/.exec(page(result.out, urlPath))[1];
   const order = (urlPath) => startTags(list(urlPath)).filter(({ tag }) => tag === "a").map(({ attrs }) => attrs.href);
-  assert.deepEqual(order("/blog/"), ["/blog/notes-on-the-site/", "/blog/series/a-fixture-series/", "/blog/series-one/", "/blog/series-two/"]);
-  assert.deepEqual(order("/pt/blog/"), ["/pt/blog/series/a-fixture-series/", "/pt/blog/series-one/", "/pt/blog/series-two/", "/pt/blog/notes-on-the-site/"]);
+  const hubs = (locale) => [`${locale}/blog/series/how-the-site-is-evaluated/`, `${locale}/blog/evaluated-one/`, `${locale}/blog/series/how-this-was-built/`, `${locale}/blog/built-one/`];
+  assert.deepEqual(order("/blog/"), ["/blog/notes-on-the-site/", "/blog/series/a-fixture-series/", "/blog/series-one/", "/blog/series-two/", ...hubs("")]);
+  assert.deepEqual(order("/pt/blog/"), ["/pt/blog/series/a-fixture-series/", "/pt/blog/series-one/", "/pt/blog/series-two/", "/pt/blog/notes-on-the-site/", ...hubs("/pt")]);
   assert.match(list("/pt/blog/"), /<time datetime="2026-12-10">2026-12-10<\/time>/);
   assert.doesNotMatch(list("/blog/"), /2026-12-10/);
 });

@@ -7,6 +7,7 @@ import LangSwitch from "./LangSwitch.astro";
 import RootRedirect from "./RootRedirect.astro";
 import { localePath, strings } from "../i18n/index.mjs";
 import { seriesList } from "../lib/blog.mjs";
+import { HUB_SERIES } from "../scripts/hub-series.js";
 
 interface Props { locale: "en" | "pt" }
 const { locale } = Astro.props;
@@ -20,11 +21,10 @@ const PROJECTS = [
   { key: "botb", name: "Battle of the Bits", lang: "JavaScript (Three.js)", links: [["botb.run", "https://botb.run"]] },
   { key: "artescalc", name: "ArtesCalc", lang: "TypeScript (React)", links: [] },   // a private repository
 ] as const;
-// the series the brain's `built` and `evaluated` cards open (src/scripts/i18n.js): without 3D, the hub list links
-// them too, by their name in the page's language, from the corpus
-const HUB_SERIES = ["how-this-was-built", "how-the-site-is-evaluated"];
+// the series the brain's `built` and `evaluated` cards open (src/scripts/hub-series.js): without 3D, the hub list
+// links them too, by their name in the page's language, from the corpus (the content sync refuses a corpus without them)
 const allSeries = await seriesList();
-const hubSeries = HUB_SERIES.flatMap((slug) => allSeries.filter((series) => series.slug === slug));
+const hubSeries = Object.values(HUB_SERIES).map((slug) => allSeries.find((series) => series.slug === slug)!);
 ---
 <Base locale={locale} path="/" title={t.head.title} description={t.head.description} ogTitle={t.head.ogTitle} ogDescription={t.head.ogDescription} ogType="profile">
   <Fragment slot="first">{locale === "en" && <RootRedirect />}</Fragment>

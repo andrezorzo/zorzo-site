@@ -11,6 +11,7 @@ import path from "node:path";
 import { isMap, isScalar, parseDocument } from "yaml";
 import { localePath, otherLocale } from "./i18n/index.mjs";
 import { seriesSlug } from "./lib/blog.mjs";
+import { HUB_SERIES } from "./scripts/hub-series.js";
 import { SITE } from "./lib/site.mjs";
 import { corpusPostFiles, domainDir, SECTION_NAMES } from "./lib/zorzo-api.mjs";
 
@@ -299,6 +300,7 @@ function checkCorpusPosts(ctx: LoadContext) {
   for (const [id, data] of all) {
     if (data.lang !== "en" || data.series === undefined) continue;
     const slug = seriesSlug(data.series);
+    if (slug === "") throw new Error(`${id}.md: the series "${data.series}" makes no slug; its English name needs a letter or a digit (a-z, 0-9)`);
     bySlug.set(slug, [...(bySlug.get(slug) ?? []), [`${id}.md`, data.series]]);
   }
   for (const [slug, members] of bySlug) {
@@ -306,6 +308,10 @@ function checkCorpusPosts(ctx: LoadContext) {
     if (names.size > 1) {
       throw new Error(`${members.map(([file]) => file).sort().join(", ")}: the series ${[...names].map((n) => `"${n}"`).join(" and ")} make one slug, ${slug}`);
     }
+  }
+  // the brain's built and evaluated hubs open these series' pages: a renamed series would leave their cards at a 404
+  for (const [hub, slug] of Object.entries(HUB_SERIES)) {
+    if (!bySlug.has(slug)) throw new Error(`the brain hub series ${slug} (the ${hub} hub's card, src/scripts/hub-series.js) is not among the corpus's series`);
   }
   for (const lang of LANGS) {
     const series = new Map<string, [string, any][]>();
