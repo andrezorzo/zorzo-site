@@ -27,21 +27,32 @@ export const freePort = () => new Promise((resolve, reject) => {
 });
 
 const temps = [];
-// A build's output and its content cache live inside the project, on its disk: Astro moves files into the output
-// with a rename, and an output outside the project puts its prerender files in the shared .astro/ instead.
+// With `inRepo`, the folder lives inside the project (git-ignored), on its disk. A build's output and its content
+// cache do: Astro moves files into the output with a rename, and an output outside the project puts its prerender
+// files in the shared .astro/ instead. The edge runtime's project does too, so an npm package imported from edge/
+// resolves to the repository's node_modules.
 // Runs still share the project's .astro/ (types.d.ts, content-assets.mjs, content-modules.mjs, which every sync
 // rewrites and every build reads), so the test files run one at a time (npm run test:build).
-const BUILD_PARENT = path.join(ROOT, ".test-tmp");
-export function tempDir(prefix) {
-  const parent = prefix === "dist" || prefix === "cache" ? BUILD_PARENT : tmpdir();
+const IN_REPO_PARENT = path.join(ROOT, ".test-tmp");
+// a process that wrote into a folder (workerd, in .wrangler/) can still be exiting when it is removed
+export const REMOVE_RETRIES = 5;
+export const REMOVE_RETRY_MS = 100;
+export function tempDir(prefix, { inRepo = false } = {}) {
+  const parent = inRepo ? IN_REPO_PARENT : tmpdir();
   mkdirSync(parent, { recursive: true });
   const dir = mkdtempSync(path.join(parent, `zorzo-site-${prefix}-`));
   temps.push(dir);
   return dir;
 }
-/** Removes every temporary folder made so far (call it in an `after` hook). */
-export function cleanUp() {
-  while (temps.length) rmSync(temps.pop(), { recursive: true, force: true });
+/** Removes `dir` (a folder tempDir made), or every temporary folder made so far (call it in an `after` hook). */
+export function cleanUp(dir) {
+  const remove = (target) => rmSync(target, { recursive: true, force: true, maxRetries: REMOVE_RETRIES, retryDelay: REMOVE_RETRY_MS });
+  if (dir) {
+    temps.splice(0, temps.length, ...temps.filter((t) => t !== dir));
+    remove(dir);
+    return;
+  }
+  while (temps.length) remove(temps.pop());
 }
 
 const git = (dir, ...args) => execFileSync("git", ["-C", dir, "-c", "user.name=fixture", "-c", "user.email=fixture@example.invalid", "-c", "commit.gpgsign=false", ...args], { encoding: "utf8" }).trim();
@@ -95,14 +106,14 @@ export function fixtureRounds(names) {
  * Runs `astro <command>` on these rounds, this zorzo-api checkout and these figures (an empty folder by default,
  * so the repository's own figures never reach a test): { status, output, out }.
  */
-export function astro(command, { rounds, api, figures = fixtureFigures({ empty: true }), out = command === "build" ? tempDir("dist") : undefined }) {
+export function astro(command, { rounds, api, figures = fixtureFigures({ empty: true }), out = command === "build" ? tempDir("dist", { inRepo: true }) : undefined }) {
   // each run has its own, empty content cache, so nothing from another run's content is reused
   const args = [command, ...(out ? ["--outDir", out] : [])];
   const result = spawnSync(path.join(ROOT, "node_modules", ".bin", "astro"), args, {
     cwd: ROOT,
     encoding: "utf8",
     timeout: BUILD_TIMEOUT_MS,
-    env: { ...process.env, SITE_ROUNDS: rounds, ZORZO_API_DIR: api, SITE_FIGURES: figures, ASTRO_CACHE_DIR: tempDir("cache"), ASTRO_TELEMETRY_DISABLED: "1", NO_COLOR: "1", FORCE_COLOR: "0" },
+    env: { ...process.env, SITE_ROUNDS: rounds, ZORZO_API_DIR: api, SITE_FIGURES: figures, ASTRO_CACHE_DIR: tempDir("cache", { inRepo: true }), ASTRO_TELEMETRY_DISABLED: "1", NO_COLOR: "1", FORCE_COLOR: "0" },
   });
   return { status: result.status, output: `${result.stdout}\n${result.stderr}`, out };
 }

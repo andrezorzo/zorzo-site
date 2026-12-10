@@ -7,9 +7,10 @@
 // to the static files never runs it, so the header tells "no Function code ran" from "a Function passed through".
 
 import { spawn } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { freePort, ROOT } from "../build/helpers.mjs";
+import { stripVTControlCharacters } from "node:util";
+import { cleanUp, freePort, REMOVE_RETRIES, REMOVE_RETRY_MS, ROOT, tempDir } from "../build/helpers.mjs";
 
 export const PROBE_HEADER = "X-Test-Function";
 const PROJECT_PARTS = ["functions", "edge", "wrangler.toml"];
@@ -19,7 +20,21 @@ const POLL_MS = 200;
 // after SIGTERM, how long the runtime has before SIGKILL: well inside Playwright's gracefulShutdown timeout (10 s),
 // so serve.mjs is never killed before it kills the runtime
 const STOP_TIMEOUT_MS = 5_000;
-const ANSI = /\x1b\[[0-9;]*m/g;
+// one readiness request may wait this long: a port that accepts and never answers must not hold the loop past
+// START_TIMEOUT_MS
+const READY_FETCH_TIMEOUT_MS = 2_000;
+// run by the watchdog (see startEdge): when its stdin closes, which is when this process dies, it ends the runtime's
+// group and removes the project folder
+const WATCHDOG_SOURCE = `
+const { rmSync } = require("node:fs");
+const [group, dir] = [Number(process.argv[1]), process.argv[2]];
+process.stdin.on("close", () => {
+  try { process.kill(-group, "SIGKILL"); } catch { /* already gone */ }
+  rmSync(dir, { recursive: true, force: true, maxRetries: ${REMOVE_RETRIES}, retryDelay: ${REMOVE_RETRY_MS} });
+  process.exit(0);
+});
+process.stdin.resume();
+`;
 
 const probeSource = (chained) => `// added by tests/edge/runtime.mjs: marks every answer that ran Function code
 ${chained ? `import { onRequest as real } from "../${REAL_FUNCTIONS}/_middleware.js";\n` : ""}
@@ -35,23 +50,26 @@ export const onRequest = [probe${chained ? ", ...[].concat(real)" : ""}];
 /** The temporary project: the repository's edge files, the probe, and `dist` linked to the built site. */
 function makeProject(site) {
   // inside the repository (git-ignored), so an import of an npm package from edge/ resolves to its node_modules
-  const parent = path.join(ROOT, ".test-tmp");
-  mkdirSync(parent, { recursive: true });
-  const dir = mkdtempSync(path.join(parent, "edge-"));
-  for (const part of PROJECT_PARTS) cpSync(path.join(ROOT, part), path.join(dir, part), { recursive: true });
-  // wrangler keeps its .wrangler/ folder (bundles, tmp) at the nearest package.json up from where it runs: this one
-  // keeps it in the temporary project instead of the repository's root
-  writeFileSync(path.join(dir, "package.json"), '{ "private": true }\n');
-  const functions = path.join(dir, "functions");
-  const middleware = path.join(functions, "_middleware.js");
-  const chained = existsSync(middleware);
-  if (chained) {
-    cpSync(functions, path.join(dir, REAL_FUNCTIONS), { recursive: true });
-    rmSync(middleware);
+  const dir = tempDir("edge", { inRepo: true });
+  try {
+    for (const part of PROJECT_PARTS) cpSync(path.join(ROOT, part), path.join(dir, part), { recursive: true });
+    // wrangler keeps its .wrangler/ folder (bundles, tmp) at the nearest package.json up from where it runs: this one
+    // keeps it in the temporary project instead of the repository's root
+    writeFileSync(path.join(dir, "package.json"), '{ "private": true }\n');
+    const functions = path.join(dir, "functions");
+    const middleware = path.join(functions, "_middleware.js");
+    const chained = existsSync(middleware);
+    if (chained) {
+      cpSync(functions, path.join(dir, REAL_FUNCTIONS), { recursive: true });
+      rmSync(middleware);
+    }
+    writeFileSync(middleware, probeSource(chained));
+    symlinkSync(path.resolve(ROOT, site), path.join(dir, "dist"), "dir");
+    return dir;
+  } catch (error) {
+    cleanUp(dir);   // a missing part makes cpSync throw after the folder exists
+    throw error;
   }
-  writeFileSync(middleware, probeSource(chained));
-  symlinkSync(path.resolve(ROOT, site), path.join(dir, "dist"), "dir");
-  return dir;
 }
 
 /**
@@ -61,10 +79,33 @@ function makeProject(site) {
 export async function startEdge({ site = "dist-test", args = [], port } = {}) {
   if (!existsSync(path.resolve(ROOT, site))) throw new Error(`${site}/ is missing: run npm run build:test first`);
   const dir = makeProject(site);
+  // the exit backstop exists from here on, so a signal or an error before the runtime spawns still removes the
+  // folder, and a process that exits without stop() (a crash, process.exit) takes the runtime with it
+  let child;
+  let watchdog;
+  let gone = false;   // the runtime's group ended: its id may belong to someone else by now
+  // the signal goes to the whole group (wrangler and its workerd), which may outlive wrangler itself
+  const signalGroup = (signal) => {
+    if (!child) return false;
+    try {
+      process.kill(-child.pid, signal);
+      return true;
+    } catch (error) {
+      if (error.code === "ESRCH") return false;   // the group is gone
+      throw error;
+    }
+  };
+  const backstop = () => {
+    if (!gone) try { signalGroup("SIGKILL"); } catch { /* exiting anyway */ }
+    watchdog?.kill();
+    cleanUp(dir);
+  };
+  process.on("exit", backstop);
+
   const listen = port ?? (await freePort());
   const inspector = await freePort();
   const url = `http://127.0.0.1:${listen}`;
-  const child = spawn(
+  child = spawn(
     path.join(ROOT, "node_modules", ".bin", "wrangler"),
     // no directory: the runtime reads pages_build_output_dir from wrangler.toml, as production does
     ["pages", "dev", "--ip", "127.0.0.1", "--port", String(listen), "--inspector-port", String(inspector),
@@ -77,55 +118,54 @@ export async function startEdge({ site = "dist-test", args = [], port } = {}) {
       stdio: ["ignore", "pipe", "pipe"],
     },
   );
+  // The runtime's group is not this process's: if this one is SIGKILLed (Playwright's forced exit), the backstop
+  // never runs and wrangler would keep its port. The watchdog is in a group of its own too; its stdin is a pipe from
+  // here, which closes when this process dies, and then it ends the runtime's group.
+  watchdog = spawn(process.execPath, ["-e", WATCHDOG_SOURCE, String(child.pid), dir], { detached: true, stdio: ["pipe", "ignore", "ignore"] });
+  watchdog.unref();
+  watchdog.stdin.unref();
+  watchdog.stdin.on("error", () => { /* the watchdog is gone */ });
   let output = "";
   child.stdout.on("data", (chunk) => { output += chunk; });
   child.stderr.on("data", (chunk) => { output += chunk; });
-  const running = () => child.exitCode === null && child.signalCode === null;
-
-  // the signal goes to the whole group (wrangler and its workerd), which may outlive wrangler itself
-  const signalGroup = (signal) => {
-    try {
-      process.kill(-child.pid, signal);
-      return true;
-    } catch (error) {
-      if (error.code === "ESRCH") return false;   // the group is gone
-      throw error;
-    }
-  };
-  // if this process exits without stop() (a crash, process.exit), the runtime still goes with it
-  let gone = false;   // stop() saw the group end: its id may belong to someone else by now
-  const backstop = () => {
-    if (!gone) try { signalGroup("SIGKILL"); } catch { /* exiting anyway */ }
-    rmSync(dir, { recursive: true, force: true });
-  };
-  process.on("exit", backstop);
+  const isRunning = () => child.exitCode === null && child.signalCode === null;
+  // wrangler ending with nothing of its group left: the group's id is free for others, so the backstop leaves it be
+  child.on("exit", () => {
+    if (signalGroup(0)) return;
+    gone = true;
+    watchdog.kill();   // it would kill a group id that may be someone else's by now
+  });
 
   let stopping;
   const stop = () => {
     stopping ??= (async () => {
-      signalGroup("SIGTERM");
-      const deadline = Date.now() + STOP_TIMEOUT_MS;
-      while (signalGroup(0) && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, POLL_MS));
-      if (signalGroup(0)) signalGroup("SIGKILL");
-      gone = true;
-      process.off("exit", backstop);
-      rmSync(dir, { recursive: true, force: true });
+      try {
+        signalGroup("SIGTERM");
+        const deadline = Date.now() + STOP_TIMEOUT_MS;
+        while (signalGroup(0) && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, POLL_MS));
+        if (signalGroup(0)) signalGroup("SIGKILL");
+        gone = true;
+      } finally {   // whatever went wrong, the watchdog and the folder go, and the backstop is detached
+        watchdog.kill();
+        process.off("exit", backstop);
+        cleanUp(dir);
+      }
     })();
     return stopping;
   };
 
   const deadline = Date.now() + START_TIMEOUT_MS;
   while (true) {
-    if (!running()) {
+    if (!isRunning()) {
       await stop();
       throw new Error(`wrangler pages dev exited before answering:\n${output}`);
     }
     // ready once wrangler says it listens on this port and the port answers while it still runs: a stale server
     // on the port makes wrangler fail, never pass for this one
-    if (output.replace(ANSI, "").includes(`Ready on ${url}`)) {
+    if (stripVTControlCharacters(output).includes(`Ready on ${url}`)) {
       try {
-        await fetch(`${url}/`, { redirect: "manual" });
-        if (running()) return { url, stop };
+        await fetch(`${url}/`, { redirect: "manual", signal: AbortSignal.timeout(READY_FETCH_TIMEOUT_MS) });
+        if (isRunning()) return { url, stop };
       } catch { /* not listening yet */ }
     }
     if (Date.now() > deadline) {
