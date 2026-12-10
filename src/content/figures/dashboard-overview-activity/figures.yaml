@@ -1,0 +1,10 @@
+# The figure of the corpus post dashboard-overview-activity (zorzo-api F04-T12), closing the section it names.
+figures:
+  - image: ./overview-activity.png
+    section: {en: "Questions per day × outcome", pt: "Perguntas por dia × resultado"}
+    alt:
+      en: "The dashboard overview's headline figures (conversations, questions, median and p95 time, success, fallback, input and output tokens) above the questions per day chart, one column per day split by outcome."
+      pt: "Os números de destaque da visão geral do painel (conversas, perguntas, tempo mediano e p95, sucesso, fallback, tokens de entrada e de saída) acima do gráfico de perguntas por dia, uma coluna por dia dividida por resultado."
+    caption:
+      en: "The headline figures and the questions per day. Example data from a local test database, not the live site."
+      pt: "Os números de destaque e as perguntas por dia. Dados de exemplo de um banco de teste local, não do site no ar."
