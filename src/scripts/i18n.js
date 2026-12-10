@@ -40,6 +40,8 @@ function toolSource(name) { return pick(this.toolSources, name); }
 
 const T = {
   pt: {
+    // a hub's brain label is its `label`, else its title (ui/hubs.js): a long title needs a short `label`, in both
+    // languages, so the labels stay clear of each other
     hubs: {
       resume:   { title: "Currículo", body: "20+ anos de backend, remoto para os EUA desde 2006. Python, AWS, IA aplicada.", link: ["Baixar PDF", "/andre-zorzo-resume.pdf"] },
       projects: { title: "Projetos", body: "Prosa (busca semântica em PDFs técnicos) · Battle of the Bits (jogo de robôs no navegador).", link: ["Ver projetos", "#projects"] },

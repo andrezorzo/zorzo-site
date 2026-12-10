@@ -37,7 +37,9 @@ function toggle(details) {
   const parts = [...details.children].slice(1);   // all but the summary
   // every read before any write: where a turned-around animation is now, and the closed height
   const start = details.getBoundingClientRect().height;
-  const fade = current && parts.length ? Number(getComputedStyle(parts[0]).opacity) : closing ? 1 : 0;
+  // the content's opacity to fade from: where a turned-around animation has it now, else fully shown or hidden
+  let fade = closing ? 1 : 0;
+  if (current && parts.length) fade = Number(getComputedStyle(parts[0]).opacity);
   const shut = closedHeight(details);
   current?.animations.forEach((a) => a.cancel());
 

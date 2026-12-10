@@ -18,6 +18,9 @@ export function modeOf(file, sectionFiles = []) {
   return sectionFiles.includes(String(file.path ?? "")) ? "section" : "post";
 }
 
+/** A section file's name without its language, `<name>-<lang>.md` (faq-en.md → faq). */
+export const sectionName = (file) => String(file.path ?? "").split("/").pop().replace(/-[a-z]+\.md$/, "");
+
 /** The file's name as the build's error shows it. */
 export const fileName = (file) => String(file.path ?? "unknown").split("/").slice(-2).join("/");
 

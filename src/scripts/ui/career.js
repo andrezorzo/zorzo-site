@@ -7,6 +7,8 @@
 // pointer or with focus lights its stretch; the module makes each card focusable, so without JavaScript the cards
 // stay as they are. The strip stays aria-hidden.
 
+import { clamp } from "../util.js";
+
 // px between the pop-up and the strip, as in styles.css (.strip-tip)
 const TIP_GAP_PX = 6;
 // how far a pen moves without contact from where it lifted before it counts as hovering: a move at the lift point
@@ -37,11 +39,17 @@ export function initCareer(root) {
     tip.classList.toggle("below", strip.getBoundingClientRect().top < tip.offsetHeight + TIP_GAP_PX);
   }
 
+  // a tap outside the strip closes the pop-up; listened to only while it shows
+  function outside(event) {
+    if (!strip.contains(event.target)) clear();
+  }
+
   function clear() {
     shown = null;
     tapped = null;
     tip.classList.remove("is-on");
     removeEventListener("scroll", place);
+    document.removeEventListener("pointerdown", outside);
     light(null);
   }
 
@@ -93,9 +101,10 @@ export function initCareer(root) {
     // each scroll while it shows), kept inside the strip's box (which never leaves the column)
     place();
     addEventListener("scroll", place, { passive: true });
+    document.addEventListener("pointerdown", outside);
     const width = tip.offsetWidth;
     const center = (span.left + span.right) / 2 * box.width;
-    tip.style.left = `${Math.min(Math.max(center - width / 2, 0), Math.max(box.width - width, 0))}px`;
+    tip.style.left = `${clamp(center - width / 2, 0, box.width - width)}px`;
   }
 
   strip.addEventListener("pointermove", (event) => {
@@ -121,15 +130,14 @@ export function initCareer(root) {
     show(span, box);
     tapped = event.pointerType === "pen" ? { x: event.clientX, y: event.clientY } : null;
   });
-  document.addEventListener("pointerdown", (event) => {
-    if (shown && !strip.contains(event.target)) clear();
-  });
-
-  for (const [role, card] of cards) {
-    card.tabIndex = 0;
-    card.addEventListener("pointerenter", () => light(role));
-    card.addEventListener("pointerleave", clear);
-    card.addEventListener("focusin", () => light(role));
-    card.addEventListener("focusout", clear);
-  }
+  // a card under the pointer or with focus lights its stretch: two listeners on the list, for every card
+  const cardOf = (node) => (node instanceof Element ? node.closest(".roles li[data-role]") : null);
+  const list = root.querySelector(".roles");
+  for (const card of cards.values()) card.tabIndex = 0;
+  const enter = (event) => { const card = cardOf(event.target); if (card) light(card.dataset.role); };
+  const leave = (event) => { const card = cardOf(event.target); if (card && !card.contains(event.relatedTarget)) clear(); };
+  list?.addEventListener("pointerover", enter);
+  list?.addEventListener("pointerout", leave);
+  list?.addEventListener("focusin", enter);
+  list?.addEventListener("focusout", leave);
 }
