@@ -83,15 +83,18 @@ export async function startEdge({ site = "dist-test", args = [], port } = {}) {
   // folder, and a process that exits without stop() (a crash, process.exit) takes the runtime with it
   let child;
   let watchdog;
+  let poll;   // watches the group after wrangler exits with workerd still in it
   let gone = false;   // the runtime's group ended: its id may belong to someone else by now
   // the signal goes to the whole group (wrangler and its workerd), which may outlive wrangler itself
+  // never once `gone`: the id may be someone else's. A group that no longer exists (ESRCH) or is not ours to
+  // signal (EPERM) counts as gone, and nothing is thrown, since this also runs in event listeners.
   const signalGroup = (signal) => {
-    if (!child) return false;
+    if (!child || gone) return false;
     try {
       process.kill(-child.pid, signal);
       return true;
     } catch (error) {
-      if (error.code === "ESRCH") return false;   // the group is gone
+      if (error.code === "ESRCH" || error.code === "EPERM") return false;
       throw error;
     }
   };
@@ -130,10 +133,16 @@ export async function startEdge({ site = "dist-test", args = [], port } = {}) {
   child.stderr.on("data", (chunk) => { output += chunk; });
   const isRunning = () => child.exitCode === null && child.signalCode === null;
   // wrangler ending with nothing of its group left: the group's id is free for others, so the backstop leaves it be
-  child.on("exit", () => {
-    if (signalGroup(0)) return;
+  const retire = () => {
+    clearInterval(poll);
     gone = true;
     watchdog.kill();   // it would kill a group id that may be someone else's by now
+  };
+  child.on("exit", () => {
+    if (!signalGroup(0)) return retire();
+    // workerd outlives wrangler: the group is retired when the last of it ends
+    poll = setInterval(() => { if (!signalGroup(0)) retire(); }, POLL_MS);
+    poll.unref();
   });
 
   let stopping;
@@ -146,6 +155,7 @@ export async function startEdge({ site = "dist-test", args = [], port } = {}) {
         if (signalGroup(0)) signalGroup("SIGKILL");
         gone = true;
       } finally {   // whatever went wrong, the watchdog and the folder go, and the backstop is detached
+        clearInterval(poll);
         watchdog.kill();
         process.off("exit", backstop);
         cleanUp(dir);
