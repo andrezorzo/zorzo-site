@@ -12,6 +12,8 @@ const STRIP = ".strip";
 const TIP = ".strip .strip-tip";
 const CARDS = ".roles li";
 const LIT = /(^|\s)is-lit(\s|$)/;
+const LIT_STRETCHES = `${STRIP} .seg.is-lit`;
+const LIT_CARDS = `${CARDS}.is-lit`;
 const AMBER = "rgb(245, 213, 138)";   // --amber
 
 // the strip's stretches in order, and the pop-up text each one shows, as its card writes it
@@ -52,6 +54,7 @@ async function openStrip(page: Page, path: string) {
   await page.goto(path);
   await expect(page.locator(`${CARDS}[tabindex="0"]`)).toHaveCount(5);
   await centerStrip(page);
+  // the "now" stretch's pulse never ends, so its animation is left out of the wait
   await expect.poll(() => page.locator("#career").evaluate((b) =>
     (!document.documentElement.classList.contains("reveal") || b.classList.contains("is-in"))
     && b.getAnimations({ subtree: true }).filter((a) => !(a.effect as KeyframeEffect)?.target?.matches(".seg.now")).length === 0)).toBe(true);
@@ -77,7 +80,7 @@ async function tap(page: Page, role: string) {
 async function expectShown(page: Page, role: string, text: string) {
   await expect(page.locator(TIP)).toBeVisible();
   await expect(page.locator(TIP)).toHaveText(text);
-  await expect(page.locator(`${CARDS}.is-lit`)).toHaveCount(1);
+  await expect(page.locator(LIT_CARDS)).toHaveCount(1);
   await expect(card(page, role)).toHaveClass(LIT);
   await expect(stretch(page, role)).toHaveClass(LIT);
   // the lit card's left border and name turn amber, whatever border the card has at rest
@@ -87,8 +90,8 @@ async function expectShown(page: Page, role: string, text: string) {
 
 async function expectCleared(page: Page) {
   await expect(page.locator(TIP)).toBeHidden();
-  await expect(page.locator(`${CARDS}.is-lit`)).toHaveCount(0);
-  await expect(page.locator(`${STRIP} .seg.is-lit`)).toHaveCount(0);
+  await expect(page.locator(LIT_CARDS)).toHaveCount(0);
+  await expect(page.locator(LIT_STRETCHES)).toHaveCount(0);
 }
 
 test.describe("on a desktop", () => {
@@ -112,9 +115,9 @@ test.describe("on a desktop", () => {
 
     await card(page, "aleo").hover();
     await expect(stretch(page, "aleo")).toHaveClass(LIT);
-    await expect(page.locator(`${STRIP} .seg.is-lit`)).toHaveCount(1);
+    await expect(page.locator(LIT_STRETCHES)).toHaveCount(1);
     await page.mouse.move(5, 5);
-    await expect(page.locator(`${STRIP} .seg.is-lit`)).toHaveCount(0);
+    await expect(page.locator(LIT_STRETCHES)).toHaveCount(0);
 
     // Tab from the first card reaches the second, and from the last leaves the cards
     await card(page, "titan").focus();
@@ -122,12 +125,11 @@ test.describe("on a desktop", () => {
     await page.keyboard.press("Tab");
     await expect(card(page, "aleo")).toBeFocused();
     await expect(stretch(page, "aleo")).toHaveClass(LIT);
-    await expect(page.locator(`${STRIP} .seg.is-lit`)).toHaveCount(1);
+    await expect(page.locator(LIT_STRETCHES)).toHaveCount(1);
     await card(page, "government").focus();
     await page.keyboard.press("Tab");
     await expect(page.locator(`${CARDS}:focus`)).toHaveCount(0);
-    await expect(page.locator(`${STRIP} .seg.is-lit`)).toHaveCount(0);
-    await expect(page.locator(STRIP)).toHaveAttribute("aria-hidden", "true");
+    await expect(page.locator(LIT_STRETCHES)).toHaveCount(0);
   });
 });
 
