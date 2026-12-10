@@ -1,6 +1,6 @@
 ---
 // The home page in one language (docs/lld.md, "Modules"): the brain and the question box above, the career,
-// work, projects, FAQ and contact below. Its text comes from src/i18n/<locale>.json and the corpus sections.
+// projects, FAQ and contact below. Its text comes from src/i18n/<locale>.json and the corpus sections.
 import Base from "../layouts/Base.astro";
 import CorpusSection from "./CorpusSection.astro";
 import LangSwitch from "./LangSwitch.astro";
@@ -11,11 +11,19 @@ interface Props { locale: "en" | "pt" }
 const { locale } = Astro.props;
 const t = strings[locale];
 const NBSP = " ";
+const SECTIONS = ["career", "projects", "faq", "contact"] as const;
+// each project's name, language and public links; its line and longer text come from the strings file
+const PROJECTS = [
+  { key: "prosa", name: "prosa", lang: "Python", links: [["github.com/andrezorzo/prosa", "https://github.com/andrezorzo/prosa"]] },
+  { key: "site", name: "zorzo.dev.br", lang: "Python, JavaScript", links: [["zorzo-api", "https://github.com/andrezorzo/zorzo-api"], ["zorzo-site", "https://github.com/andrezorzo/zorzo-site"]] },
+  { key: "botb", name: "Battle of the Bits", lang: "JavaScript (Three.js)", links: [["botb.run", "https://botb.run"]] },
+  { key: "artescalc", name: "ArtesCalc", lang: "TypeScript (React)", links: [] },   // a private repository
+] as const;
 ---
 <Base locale={locale} path="/" title={t.head.title} description={t.head.description} ogTitle={t.head.ogTitle} ogDescription={t.head.ogDescription} ogType="profile">
   <Fragment slot="first">{locale === "en" && <RootRedirect />}</Fragment>
   <Fragment slot="head">
-    <noscript><style is:inline>.stage .ask, .stage .ask-below { display: none; } .stage .hub-list { display: flex; } #typed::before { content: attr(data-text); }</style></noscript>
+    <noscript><style is:inline>.stage .ask, .stage .ask-below { display: none; } .stage .hub-list { display: flex; } #typed::before { content: attr(data-text); } @media (max-aspect-ratio: 17/20) { .stage .intro { top: auto; bottom: calc(var(--nav-bottom) + var(--nav-clear)); } }</style></noscript>
   </Fragment>
   <main class="stage" id="stage">
     <img class="poster" src="/assets/poster.webp" alt="" aria-hidden="true" width="992" height="963" fetchpriority="high">
@@ -38,6 +46,13 @@ const NBSP = " ";
       <p class="term"><span class="term-path">~/andre $</span> <span id="typed" data-text={t.hero.typed}></span><span class="cursor" aria-hidden="true">_</span></p>
       <h1 class="name">André de Castro Zorzo</h1>
       <p class="role" id="role">{t.hero.role}</p>
+      <nav class="hub-list" id="hubList" aria-label="Links">
+        <a href="/andre-zorzo-resume.pdf" download>{t.hero.resume}</a>
+        <a href="https://www.linkedin.com/in/andrezorzo">LinkedIn</a>
+        <a href="https://github.com/andrezorzo">GitHub</a>
+        <a href={localePath(locale, "/blog/")}>Blog</a>
+        <a href={localePath(locale, "/blog/how-the-site-works/")}>{t.hero.how}</a>
+      </nav>
     </section>
     <form class="ask" id="ask" autocomplete="off">
       <label class="sr-only" for="q" id="qLabel">{t.hero.askLabel}</label>
@@ -52,14 +67,10 @@ const NBSP = " ";
       <ul class="ans-examples ask-examples" id="askExamples"></ul>
     </div>
     <div class="turnstile" id="turnstile" aria-hidden="true"></div>
-    <nav class="hub-list" id="hubList" aria-label="Links">
-      <a href="/andre-zorzo-resume.pdf" download>{t.hero.resume}</a>
-      <a href="https://www.linkedin.com/in/andrezorzo">LinkedIn</a>
-      <a href="https://github.com/andrezorzo">GitHub</a>
-      <a href={localePath(locale, "/blog/")}>Blog</a>
-    </nav>
     <p class="credit">3D brain: <a href="https://3d.nih.gov/entries/3DPX-003455" target="_blank" rel="noopener">Nevit Dilmen, NIH 3D</a> · <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a></p>
-    <a class="more" href="#content">{t.hero.more} ↓</a>
+    <nav class="sections" aria-label={t.hero.nav.label}>
+      {SECTIONS.map((id) => <a href={`#${id}`}>{t.hero.nav[id]}</a>)}
+    </nav>
   </main>
 
   <div class="content" id="content">
@@ -111,44 +122,24 @@ const NBSP = " ";
       </div>
     </section>
 
-    <section class="block" id="work" aria-labelledby="work-h">
-      <h2 id="work-h"><span class="path" aria-hidden="true">~/andre/</span>{t.work.heading}</h2>
-      <div class="work">
-        <article>
-          <h3>{t.work.soc.title}</h3>
-          <p class="ctx">Alert Logic</p>
-          <p>{t.work.soc.body}</p>
-          <ul class="tags"><li>Python</li><li>Redis</li><li>AWS</li></ul>
-        </article>
-        <article>
-          <h3>{t.work.correlation.title}</h3>
-          <p class="ctx">Alert Logic</p>
-          <p>{t.work.correlation.body}</p>
-          <ul class="tags"><li>ETL</li><li>Elasticsearch</li><li>Kibana</li></ul>
-        </article>
-        <article>
-          <h3>{t.work.datacenter.title}</h3>
-          <p class="ctx">Alert Logic</p>
-          <p>{t.work.datacenter.body}</p>
-          <ul class="tags"><li>AWS ECS</li><li>{t.work.distributed}</li></ul>
-        </article>
-        <article>
-          <h3>{t.work.cms.title}</h3>
-          <p class="ctx">Titan Shark</p>
-          <p>{t.work.cms.body}</p>
-          <ul class="tags"><li>AWS Lambda</li><li>MCP</li><li>React</li></ul>
-        </article>
-      </div>
-    </section>
-
     <section class="block" id="projects" aria-labelledby="proj-h">
       <h2 id="proj-h"><span class="path" aria-hidden="true">~/andre/</span>{t.projects.heading}</h2>
       <ul class="repos" id="repos">
-        <li>
-          <a class="repo-name" href="https://github.com/andrezorzo/prosa">prosa</a>
-          <span class="desc">{t.projects.prosa}</span>
-          <span class="lang-tag">Python</span>
-        </li>
+        {PROJECTS.map(({ key, name, lang, links }) => (
+          <li>
+            <details>
+              <summary>
+                <span class="repo-name">{name}</span>
+                <span class="desc">{t.projects[key].line}</span>
+                <span class="lang-tag">{lang}</span>
+              </summary>
+              <div class="repo-more">
+                <p>{t.projects[key].details}</p>
+                {links.length > 0 && <p class="repo-links">{links.map(([text, href]) => <a href={href}>{text}</a>)}</p>}
+              </div>
+            </details>
+          </li>
+        ))}
       </ul>
       <p class="note">{t.projects.noteBefore}<a href="https://github.com/andrezorzo">GitHub</a>{t.projects.noteAfter}</p>
     </section>

@@ -98,3 +98,19 @@ export const test = base.extend<{ fixtureData: void }>({
   }, { auto: true }],
 });
 export { expect };
+
+/** Opens the brain card whose label reads `title`: its label sits next to its point, and tapping the point opens it. */
+export async function openCard(page: Page, title: string) {
+  await expect(page.locator("#stage")).toHaveClass(/(^|\s)gl(\s|$)/);
+  const label = page.locator("#labels .label", { hasText: new RegExp(`^${title}$`) });
+  await expect(label).toBeVisible();
+  const card = page.locator("#card");
+  await expect(async () => {
+    const box = (await label.boundingBox())!;
+    const flipped = await label.evaluate((el) => el.classList.contains("flip"));
+    await page.mouse.click(flipped ? box.x + box.width + 8 : box.x - 6, box.y + 8);
+    await expect(card).toBeVisible({ timeout: 1000 });
+    await expect(card.locator("h3")).toHaveText(title, { timeout: 1000 });
+  }).toPass();
+  return card;
+}

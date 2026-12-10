@@ -1,6 +1,6 @@
 # LLD — zorzo.dev.br (zorzo-site)
 
-2026-12-09 · André de Castro Zorzo · Status: draft
+2026-12-10 · André de Castro Zorzo · Status: draft
 
 Scope: how the static front is built and how it renders, including the 3D brain. What the system does, the
 API contract and how the front behaves against the API live in zorzo-api: `docs/lld.md`, section "8. Client",
@@ -49,14 +49,15 @@ repository at `main` into `.zorzo-api/` (git-ignored), holding only the domain f
 
 ## 2. Modules
 
-Situation: existing (built by Astro since F05-T01).
+Situation: existing (built by Astro since F05-T01; the home page below the hero since F05-T06).
 
 ```
 astro.config.mjs     site, i18n, directory output, trailing slashes, the Markdown processor and our plugins
 src/
   content.config.ts  the collections: posts, results, sections, corpusPosts, figures, and the checks that need a
                      file's path
-  markdown/          remark plugins: allowlist.mjs, links.mjs, headings.mjs (section 6 and 7)
+  markdown/          remark plugins: allowlist.mjs, links.mjs, headings.mjs (section 6 and 7), disclosure.mjs
+                     (section 6)
   lib/               zorzo-api.mjs (checkout, link_hosts, commit, section files, corpus post files), blog.mjs
                      (rounds and corpus posts for the pages, their series and figures),
                      site.mjs (the site's origin), not-found.mjs (moves the Portuguese 404 page to pt/404.html)
@@ -69,13 +70,15 @@ src/
                      a page kind in one locale
   styles/styles.css  the site's styles, bundled
   scripts/           the browser modules, bundled into /_astro/ with hashed names:
-    main.js          boot: intro, published data, then the brain when it can run
+    main.js          boot: intro, the parts and the entrance of the sections below the hero, published data,
+                     then the brain when it can run
     i18n.js          the text the scripts draw (PT, EN), in the page's language
     text.js          question and chunk words (search and token flight share the split)
     util.js          $, accent-free lowercase, seeded random numbers
     scene/           the brain: layout.js (where chunks sit), shaders.js, scene.js (render, picking, impulses)
     ui/              intro.js, hubs.js (labels and cards), ask.js (box, examples, steps, token flight, answer
-                     panel), health.js (online, degraded, offline), turnstile.js (the bot-check token)
+                     panel), health.js (online, degraded, offline), turnstile.js (the bot-check token),
+                     disclose.js (parts that open and close), reveal.js (sections coming in on scroll)
     data/            published.js (manifest → corpus, examples; entity links), api.js (the API client)
 public/              copied as is: fonts, poster, brain and entity data with their licenses, the résumé, the
                      Three.js license, _routes.json (section 9)
@@ -198,6 +201,27 @@ LLD "Front against the API"; how this code does it:
   language (a failure puts it under its reason).
 - Every text from the stream goes into the page as text nodes (`textContent`, `append`), never as HTML.
 
+**Below the hero.** The hero's navigation (`nav.sections`) has one link per section (career, projects, FAQ,
+contact) to its id; each `.block` has a negative `scroll-margin-top` that cancels its top padding, so a link puts
+the section's heading 24 px from the top of the screen; a last section shorter than the screen (contact) can't
+scroll that far, and its link lands with the page scrolled to its end and the heading in view. Section text has no reading measure: it runs to the
+1120 px column's edge, which the career strip spans. Sections keep their own height (no fold to the screen's).
+Projects is a list of native `<details>`, the name, line and language in the summary, the longer text and the
+public links inside; the FAQ and the narrative get theirs from the build (section 6).
+
+- **Parts** (`ui/disclose.js`, `initDisclose(root)`): a click on a part's summary (Enter and Space click it too) is
+  taken over: the part's height and its content's opacity animate with the Web Animations API over 240 ms, and
+  `open` is set at the end of a close (at the start of an open, to measure it); a click during an animation turns
+  it around from where it is. A click on a link inside a summary is left alone, so the link navigates. With
+  reduced motion, or without JavaScript, the native toggle stays. Find-in-page opens a part natively.
+- **Entrance** (`ui/reveal.js`, `initReveal(blocks)`): without reduced motion it sets `reveal` on `<html>` and
+  watches each `.block` with an `IntersectionObserver`; a block gets `is-in` the first time 15% of it is visible
+  (or, for a block too tall for that, a part as tall as 15% of the screen), and its children fade in from 24 px
+  lower over 500 ms. The children move, not the block, so a link scrolls to where the heading rests. The hiding
+  rule applies only under `html.reveal` and not in print, so a page without JavaScript, a printed page, or one
+  where the module never ran shows every section.
+- Both start in `main.js` before the published data and the brain, so neither waits for them.
+
 **Example questions.** A list under the question box, in the page's language, hidden while an answer is
 open; clicking one asks it. While offline every example list is hidden, the answer panel's too. The box, the
 intro and the hub links sit above the list by its measured height (`--ex`), which stays reserved while an
@@ -249,8 +273,9 @@ version reaches the brain with no front build (zorzo-api ADR 0010).
 Situation: existing.
 
 - The brain runs only when WebGL is available and the visitor has not asked for reduced motion. Otherwise the
-  still image (`/assets/poster.webp`, made by `tools/make_poster.py`) stays, the hub links show as plain links,
-  and the question box, the steps panel and the answer panel work the same (F01 PRD, story S11).
+  still image (`/assets/poster.webp`, made by `tools/make_poster.py`) stays, the hub links show as plain links
+  (the résumé, LinkedIn, GitHub, the blog and `/blog/how-the-site-works/`, the link of the brain's "How this site
+  works" card), and the question box, the steps panel and the answer panel work the same (F01 PRD, story S11).
 - Any brain failure (a lost WebGL context, a shader the GPU can't compile, an exception in the frame loop)
   stops the loop, hides the canvas and tells the interface, which continues on the path without 3D.
 - If the module never runs (blocked script, old browser), an inline script shows the still image and the plain
@@ -299,7 +324,7 @@ Situation: existing.
 
 ## 6. Corpus sections
 
-Situation: existing (F02-T02; built by Astro since F05-T01).
+Situation: existing (F02-T02; built by Astro since F05-T01; in parts since F05-T06).
 
 The FAQ (`#faq`, its own section between "projects" and "contact") and the career narrative (`#narrative`,
 inside `#career`, after the roles list) are built from zorzo-api's corpus files at each site build, in the
@@ -315,6 +340,14 @@ data", "FAQ and career narrative on the site". How it does it:
 - **Output:** `CorpusSection.astro` writes `<div class="doc" lang="en">` (or `pt-BR`) with the rendered
   Markdown. Headings shift down two levels (`#` becomes `h3`, capped at `h6`). The Markdown pipeline gives
   headings ids; they are dropped, so no id inside the generated text can clash with the page's own.
+- **Parts** (`disclosure.mjs`, after the other three plugins, on the section files only): the FAQ's title (its
+  `#` heading) is dropped, since `#faq`'s own heading names it, and each question (`##`) with the blocks under it,
+  up to the next heading of its level or above, becomes `<details><summary><h4>question</h4></summary>…</details>`.
+  The narrative keeps its title and first paragraph, and everything after them goes into one
+  `<details class="read-more">`, whose summary holds "Read more" and "Read less" ("Ler mais", "Ler menos", from
+  `src/i18n/<locale>.json` by the file's `lang`), the styles showing one per state. The plugin adds only these
+  elements, as tree nodes around the filtered output, so the escape, allowlist and link rules hold inside them.
+  They open and close in the page (section 2, "Below the hero").
 - **Filter** (`src/markdown/`, run by the content sync on every Markdown file, the mode read from the file's
   path: the four FAQ and narrative files, `sectionFiles()`, are sections, any other file a post, a corpus post
   included, so a file the build doesn't expect gets the stricter rules): `allowlist.mjs` keeps headings,
@@ -324,8 +357,8 @@ data", "FAQ and career narrative on the site". How it does it:
   text, escaped when written. `links.mjs` keeps a link only when it is `http`/`https` to a `link_hosts` entry or a
   subdomain of one, and otherwise keeps its text; a bare URL or email in the text (a GFM autolink literal) stays
   text. `headings.mjs` does the shift.
-- **Styles:** `.doc` and `.narrative` in `src/styles/styles.css`; the table's cells wrap, so it fits a 360 px
-  screen.
+- **Styles:** `.doc` and `.narrative` in `src/styles/styles.css`, with no reading measure on the home page; the
+  table's cells wrap, so it fits a 360 px screen.
 
 ## 7. Blog
 

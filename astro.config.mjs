@@ -6,6 +6,7 @@ import { defineConfig } from "astro/config";
 import { SITE } from "./src/lib/site.mjs";
 import { linkHosts, sectionFiles } from "./src/lib/zorzo-api.mjs";
 import allowlist from "./src/markdown/allowlist.mjs";
+import disclosure from "./src/markdown/disclosure.mjs";
 import headings from "./src/markdown/headings.mjs";
 import links from "./src/markdown/links.mjs";
 import notFoundPages from "./src/lib/not-found.mjs";
@@ -41,6 +42,8 @@ export default defineConfig({
         [allowlist, { sectionFiles: sections }],
         [links, { linkHosts: hosts, sectionFiles: sections }],
         [headings, { sectionFiles: sections }],
+        // last: it groups the filtered, shifted output of the plugins above into parts that open and close
+        [disclosure, { sectionFiles: sections }],
       ],
     }),
   },

@@ -3,7 +3,7 @@
 
 import { modeOf } from "./allowlist.mjs";
 
-const SHIFT = { post: 1, section: 2 };
+export const SHIFT = { post: 1, section: 2 };
 const MAX_DEPTH = 6;
 
 export default function headings({ sectionFiles } = {}) {

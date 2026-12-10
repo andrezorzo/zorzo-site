@@ -69,8 +69,10 @@ describe("the fixture site", () => {
         for (const line of expected[locale][id]) assert.ok(textOf(section).includes(line), `#${id} says "${line}"`);
         for (const line of expected[other][id]) assert.ok(!textOf(section).includes(line), `#${id} doesn't say "${line}"`);
       }
-      // `#` sits under the section's h2: the corpus headings start at h3, with no id that could clash with the page's
-      assert.match(byId(html, "faq"), /<h3>FAQ<\/h3>/);
+      // the FAQ's title (`#`, an h3) is dropped, since the section's h2 names it; each question (`##`, an h4) opens its
+      // answer in a part, and no heading keeps an id that could clash with the page's
+      assert.doesNotMatch(byId(html, "faq"), /<h3>/);
+      assert.ok(byId(html, "faq").includes(`<details><summary><h4>${expected[locale].faq[0]}</h4></summary>`));
       assert.equal(html.match(/id="faq"/g).length, 1);
     }
   });
@@ -130,6 +132,18 @@ test("a dirty domain folder marks the recorded commit", () => {
   const result = astro("build", { rounds: fixtureRounds([]), api: api.dir });
   assert.equal(result.status, 0, result.output);
   assert.match(page(result.out, "/"), new RegExp(`<meta name="zorzo-api-commit" content="${api.commit}-dirty">`));
+});
+
+test("a narrative with only a link definition after its first paragraph has no read more", () => {
+  const api = fixtureApi();
+  const file = path.join(api.dir, DOMAIN, "corpus", "narrative-en.md");
+  const head = readFileSync(file, "utf8").split("\n---\n")[0];
+  writeFileSync(file, `${head}\n---\n# Career narrative\n\nAndré builds systems that have to stay up.\n\n[code]: https://github.com/andrezorzo\n`);
+  const result = astro("build", { rounds: fixtureRounds([]), api: api.dir });
+  assert.equal(result.status, 0, result.output);
+  const narrative = byId(page(result.out, "/"), "narrative");
+  assert.ok(textOf(narrative).includes("André builds systems that have to stay up."));
+  assert.doesNotMatch(narrative, /<details/);
 });
 
 test("a value that misses its target never prints as the target", () => {

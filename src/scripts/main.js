@@ -1,18 +1,23 @@
-// Boot (zorzo-site LLD, "Modules"): the intro first, then the published data, then the brain when
-// this browser can draw it and the visitor has not asked for reduced motion. The question box works either way.
+// Boot (zorzo-site LLD, "Modules"): the intro and the sections below the hero (their parts and their entrance)
+// first, then the published data, then the brain when this browser can draw it and the visitor has not asked for
+// reduced motion. The question box works either way.
 // Three.js is imported only on that path, so a visitor without 3D never downloads it.
 
 import { ask } from "./data/api.js";
 import { loadPublished } from "./data/published.js";
 import { startAsk } from "./ui/ask.js";
+import { initDisclose } from "./ui/disclose.js";
 import { startHealth } from "./ui/health.js";
 import { startHubs } from "./ui/hubs.js";
 import { startIntro } from "./ui/intro.js";
+import { initReveal } from "./ui/reveal.js";
 import { startTurnstile } from "./ui/turnstile.js";
 import { $, fetchJson, REDUCED, webglAvailable } from "./util.js";
 
 const stage = $("stage");
 startIntro();
+initDisclose($("content"));
+initReveal(document.querySelectorAll("#content .block"));
 const apiHealth = startHealth();   // the first check runs while the data and the brain load
 
 // the brain's files load while the published data does

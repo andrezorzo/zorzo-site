@@ -1,4 +1,4 @@
-import { expect, test, withoutWebGL } from "./fixtures";
+import { expect, openCard, test, withoutWebGL } from "./fixtures";
 import type { Page } from "@playwright/test";
 
 // The blog (F02-T14, AC3; F05-T01), built by Astro from the fixture rounds (tests/fixtures/rounds) into the site
@@ -23,24 +23,30 @@ async function expectIndexOpensThePost(page: Page) {
 
 test("the blog hub opens the index and the index opens the post", async ({ page }) => {
   await page.goto("/");
-  await expect(page.locator("#stage")).toHaveClass(/(^|\s)gl(\s|$)/);
-  // the hub's label sits next to its point on the brain: tapping the point opens the card
-  const label = page.locator("#labels .label", { hasText: /^Blog$/ });
-  await expect(label).toBeVisible();
-  const card = page.locator("#card");
-  await expect(async () => {
-    const box = (await label.boundingBox())!;
-    const flipped = await label.evaluate((el) => el.classList.contains("flip"));
-    await page.mouse.click(flipped ? box.x + box.width + 8 : box.x - 6, box.y + 8);
-    await expect(card).toBeVisible({ timeout: 1000 });
-    await expect(card.locator("h3")).toHaveText("Blog", { timeout: 1000 });
-  }).toPass();
+  const card = await openCard(page, "Blog");
   const link = card.getByRole("link", { name: "Read the blog" });
   await expect(link).toHaveAttribute("href", "/blog/");
   await expect(card.locator(".soon")).toHaveCount(0);
   // the card follows its point while the brain sways, so it is never still enough for a pointer click
   await link.dispatchEvent("click");
   await expectIndexOpensThePost(page);
+});
+
+// F05-T06, AC8: the "How this site works" card links to the post in the page's language, not "coming soon"
+test("the how card opens its post", async ({ page }) => {
+  for (const { path, title, name, href } of [
+    { path: "/", title: "How this site works", name: "Read the post", href: "/blog/how-the-site-works/" },
+    { path: "/pt/", title: "Como este site funciona", name: "Ler o post", href: "/pt/blog/how-the-site-works/" },
+  ]) {
+    await page.goto(path);
+    const card = await openCard(page, title);
+    const link = card.getByRole("link", { name, exact: true });
+    await expect(link).toHaveAttribute("href", href);
+    await expect(card).not.toContainText(/coming soon|em breve/);
+    await link.dispatchEvent("click");
+    await expect(page).toHaveURL(new RegExp(`${href}$`));
+    await expect(page.locator(".post h1")).toBeVisible();
+  }
 });
 
 test("the no-WebGL hub list opens the blog index", async ({ page }) => {
