@@ -1,4 +1,4 @@
-import { expect, openCard, test } from "./fixtures";
+import { expect, openCard, settled, test } from "./fixtures";
 import type { Locator, Page } from "@playwright/test";
 
 // F05-T06: the home page below the brain. The text runs to the career strip's edge, the hero's navigation and the
@@ -119,12 +119,10 @@ test.describe("at 1440 px", () => {
     }
   });
 
-  test("every internal link lands on its section", async ({ page }) => {
-    test.slow();   // sixteen page loads, four of them opening the brain's cards
-    for (const { path, nav, cards } of PAGES) {
+  for (const { path, nav, cards } of PAGES) {
+    test(`every nav link on ${path} lands on its section`, async ({ page }) => {
       await page.goto(path);
-      const links = page.locator(`${NAV} a`);
-      await expect(links).toHaveCount(nav.length);
+      await expect(page.locator(`${NAV} a`)).toHaveCount(nav.length);
       for (const [name, hash] of nav) {
         await page.goto(path);
         const link = page.locator(NAV).getByRole("link", { name, exact: true });
@@ -132,6 +130,9 @@ test.describe("at 1440 px", () => {
         await link.click();
         await expectLandedOn(page, hash);
       }
+    });
+
+    test(`every card link on ${path} lands on its section`, async ({ page }) => {
       for (const [title, name, hash] of cards) {
         await page.goto(path);
         const link = (await openCard(page, title)).getByRole("link", { name, exact: true });
@@ -140,8 +141,8 @@ test.describe("at 1440 px", () => {
         await link.dispatchEvent("click");
         await expectLandedOn(page, hash);
       }
-    }
-  });
+    });
+  }
 
   test("the narrative opens and closes under read more", async ({ page }) => {
     for (const { path, readMore, readLess } of PAGES) {
@@ -216,7 +217,7 @@ test.describe("at 1440 px", () => {
     const more = page.locator("#narrative details.read-more");
     for (const step of ["open", "close"]) {
       expect(await clickAndCountAnimations(more), step).toBeGreaterThan(0);
-      await expect.poll(() => more.evaluate((d) => d.getAnimations({ subtree: true }).length)).toBe(0);
+      await settled(more);
     }
     // a section runs its entrance when it scrolls into view
     const faq = page.locator("#faq");
