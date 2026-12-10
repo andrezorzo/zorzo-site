@@ -1,6 +1,6 @@
 # LLD — zorzo.dev.br (zorzo-site)
 
-2026-12-09 · André de Castro Zorzo · Status: draft
+2026-12-10 · André de Castro Zorzo · Status: draft
 
 Scope: how the static front is built and how it renders, including the 3D brain. What the system does, the
 API contract and how the front behaves against the API live in zorzo-api: `docs/lld.md`, section "8. Client",
@@ -203,7 +203,8 @@ LLD "Front against the API"; how this code does it:
 
 **Below the hero.** The hero's navigation (`nav.sections`) has one link per section (career, projects, FAQ,
 contact) to its id; each `.block` has a negative `scroll-margin-top` that cancels its top padding, so a link puts
-the section's heading 24 px from the top of the screen. Section text has no reading measure: it runs to the
+the section's heading 24 px from the top of the screen; a last section shorter than the screen (contact) can't
+scroll that far, and its link lands with the page scrolled to its end and the heading in view. Section text has no reading measure: it runs to the
 1120 px column's edge, which the career strip spans. Sections keep their own height (no fold to the screen's).
 Projects is a list of native `<details>`, the name, line and language in the summary, the longer text and the
 public links inside; the FAQ and the narrative get theirs from the build (section 6).
