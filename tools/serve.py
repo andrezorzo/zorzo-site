@@ -10,11 +10,11 @@ live, and `/dash/*` to the dashboard, so the trace link opens on the same origin
 PORT defaults to 4173; the API address comes from API_URL (default http://127.0.0.1:8000) and the dashboard's from
 DASH_URL (default http://127.0.0.1:8001, zorzo-api's compose `dashboard` service). Binds to 127.0.0.1.
 """
-import argparse, http.client, os, posixpath
+import argparse, http.client, os, posixpath, stat
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import unquote, urlsplit
+from urllib.parse import quote, unquote, urlsplit
 
 ROOT = Path(__file__).resolve().parent.parent
 API = urlsplit(os.environ.get("API_URL", "http://127.0.0.1:8000"))
@@ -22,64 +22,95 @@ DASH = urlsplit(os.environ.get("DASH_URL", "http://127.0.0.1:8001"))
 UPSTREAMS = {"/api/": API, "/dash/": DASH}                                # path prefix → where it goes
 REPO_FOLDERS = ("/data/", "/demo-data/")                                  # served from the repository, not the build
 FORWARDED = ("Content-Type", "Accept")                                    # request headers the upstreams read
-NOT_FOUND = "/nonexistent/zorzo-serve"                                   # a path that isn't there: a 404
 HOP_BY_HOP = {"connection", "keep-alive", "transfer-encoding", "upgrade"}   # never copied back
+DOT_SEGMENTS = {".", ".."}
+
+
+def requested(target):
+    """The request target's path, decoded, and its query: split the way SimpleHTTPRequestHandler maps a path (no
+    `//host` authority), so routing and mapping read the same string."""
+    path, _, query = target.partition("#")[0].partition("?")
+    return unquote(path), query
+
+
+def normalized(raw):
+    """`raw` with its dot segments and repeated slashes resolved, inside the root, a trailing '/' kept."""
+    clean = posixpath.normpath("/" + raw.lstrip("/"))
+    return clean + "/" if raw.endswith("/") and clean != "/" else clean
+
+
+def prefixed(clean, prefixes):
+    """The prefix `clean` falls under (the bare folder, `/dash`, included), or None."""
+    return next((prefix for prefix in prefixes if (clean.rstrip("/") + "/").startswith(prefix)), None)
 
 
 class Handler(SimpleHTTPRequestHandler):
-    def translate_path(self, path):
-        # normalized first, so /data/../.env or /data/%2e%2e/... is not taken for a repository folder
-        raw = unquote(urlsplit(path).path)
-        clean = posixpath.normpath(raw)
-        for prefix in REPO_FOLDERS:
-            if (clean + "/").startswith(prefix):
-                return self._repo_file(prefix, path, raw)
-        return super().translate_path(path)
+    def send_head(self):
+        raw, _ = requested(self.path)
+        prefix = prefixed(normalized(raw), REPO_FOLDERS)
+        return self._send_repo_file(prefix, raw) if prefix else super().send_head()
 
-    def _repo_file(self, prefix, path, raw):
-        """A regular file inside the repository folder, resolved; anything else (a folder, a listing, a symlink
-        out of the folder, a trailing '/', a name the filesystem refuses) maps to a path that gives a 404."""
-        if raw.endswith("/"):
-            return NOT_FOUND
+    def _send_repo_file(self, prefix, raw):
+        """A regular file inside the repository folder, opened without following a last-moment symlink and typed by
+        the name asked for; anything else (a folder, a listing, a symlink out of the folder, a trailing '/', a dot
+        segment, a name the filesystem refuses) gets a 404."""
+        if raw.endswith("/") or DOT_SEGMENTS & set(raw.split("/")):
+            return self.send_error(404)
+        clean = normalized(raw)
         try:
-            target = Path(self._from(ROOT, path)).resolve()
             folder = (ROOT / prefix.strip("/")).resolve()
-            inside = folder in target.parents and target.is_file()
-        except (ValueError, OSError, RuntimeError):   # RuntimeError: a symlink loop, before Python 3.13
-            return NOT_FOUND
-        if not inside:
-            return NOT_FOUND
-        self._requested = (str(target), raw)   # the type comes from the name asked for, not the symlink's target
-        return str(target)
-
-    def guess_type(self, path):
-        served, requested = getattr(self, "_requested", (None, None))
-        return super().guess_type(requested if path == served else path)
-
-    def _from(self, root, path):
-        directory, self.directory = self.directory, str(root)
+            try:
+                target = (ROOT / clean.lstrip("/")).resolve()
+            except RuntimeError:   # a symlink loop, before Python 3.13
+                return self.send_error(404)
+            if folder not in target.parents:
+                return self.send_error(404)
+            file = os.fdopen(os.open(target, os.O_RDONLY | os.O_NOFOLLOW), "rb")
+        except (ValueError, OSError):   # ValueError: a NUL byte in the name
+            return self.send_error(404)
         try:
-            return super().translate_path(path)
-        finally:
-            self.directory = directory
+            info = os.fstat(file.fileno())
+            if not stat.S_ISREG(info.st_mode):
+                file.close()
+                return self.send_error(404)
+            self.send_response(200)
+            self.send_header("Content-Type", self.guess_type(clean))
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("Content-Length", str(info.st_size))
+            self.send_header("Last-Modified", self.date_time_string(info.st_mtime))
+            self.end_headers()
+            return file
+        except BaseException:
+            file.close()
+            raise
 
     def upstream(self):
-        return next((url for prefix, url in UPSTREAMS.items() if self.path.startswith(prefix)), None)
+        """Where the request goes, and the path to send it with, normalized; or None for a file."""
+        raw, query = requested(self.path)
+        clean = normalized(raw)
+        prefix = prefixed(clean, UPSTREAMS)
+        if prefix is None:
+            return None
+        return UPSTREAMS[prefix], quote(clean) + (f"?{query}" if query else "")
 
     def do_GET(self):
-        if (url := self.upstream()): self.forward(url)
+        if (route := self.upstream()): self.forward(*route)
         else: super().do_GET()
 
+    def do_HEAD(self):
+        if (route := self.upstream()): self.forward(*route)
+        else: super().do_HEAD()
+
     def do_POST(self):
-        if (url := self.upstream()): self.forward(url)
+        if (route := self.upstream()): self.forward(*route)
         else: self.send_error(405)
 
-    def forward(self, upstream):
+    def forward(self, upstream, path):
         body = self.rfile.read(int(self.headers.get("Content-Length") or 0))
         headers = {k: self.headers[k] for k in FORWARDED if self.headers[k]}
         conn = http.client.HTTPConnection(upstream.hostname, upstream.port or 80, timeout=60)
         try:
-            conn.request(self.command, self.path, body or None, headers)
+            conn.request(self.command, path, body or None, headers)
             res = conn.getresponse()
         except (OSError, http.client.HTTPException):
             conn.close()

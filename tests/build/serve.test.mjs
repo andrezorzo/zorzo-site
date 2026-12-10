@@ -1,7 +1,8 @@
 // tools/serve.py serves /data/ and /demo-data/ from the repository, regular files only and nothing outside those
 // folders: a folder, a traversal (encoded or not), a symlink pointing out of the folder or a name the filesystem
-// refuses gets a 404. The script runs from a copy in a
-// temporary repository, since it serves the folders next to its own tools/ folder.
+// refuses gets a 404, and so does a dot segment. /api/ and /dash/ (the bare /dash too, and HEAD as well as GET) go to
+// their upstream, matched and sent on the normalized path. The script runs from a copy in a temporary repository,
+// since it serves the folders next to its own tools/ folder; two local servers stand in for the API and the dashboard.
 //
 // Run with: npm run test:build
 
@@ -14,10 +15,25 @@ import { after, before, test } from "node:test";
 import { cleanUp, freePort, ROOT, tempDir } from "./helpers.mjs";
 
 let server, port;
+const upstreams = [];
 
-/** The response to a GET for `target`, sent as written (no path normalization). */
-const get = (target) => new Promise((resolve, reject) => {
-  http.get({ host: "127.0.0.1", port, path: target }, (res) => { res.resume(); resolve(res); }).on("error", reject);
+/** The response to a `method` request for `target`, sent as written (no path normalization), with its body. */
+const request = (target, method = "GET") => new Promise((resolve, reject) => {
+  http.request({ host: "127.0.0.1", port, path: target, method }, (res) => {
+    let body = "";
+    res.setEncoding("utf8").on("data", (chunk) => { body += chunk; }).on("end", () => resolve({ statusCode: res.statusCode, headers: res.headers, body }));
+  }).on("error", reject).end();
+});
+const get = (target) => request(target);
+
+/** A local server standing in for an upstream: it answers every request with its name, the method and the path. */
+const fakeUpstream = (name) => new Promise((resolve) => {
+  const fake = http.createServer((req, res) => {
+    res.setHeader("Content-Type", "application/json");
+    res.end(req.method === "HEAD" ? undefined : JSON.stringify({ name, method: req.method, url: req.url }));
+  });
+  upstreams.push(fake);
+  fake.listen(0, "127.0.0.1", () => resolve(`http://127.0.0.1:${fake.address().port}`));
 });
 
 before(async () => {
@@ -42,8 +58,10 @@ before(async () => {
   symlinkSync("snap", path.join(repo, "data", "current"));
   mkdirSync(path.join(repo, "demo-data"));
   writeFileSync(path.join(repo, "demo-data", "manifest.json"), "{}");
+  symlinkSync(path.join(repo, "data", "inside.json"), path.join(repo, "data", "page.html"));
+  const env = { ...process.env, API_URL: await fakeUpstream("api"), DASH_URL: await fakeUpstream("dash") };
   port = await freePort();
-  server = spawn("python3", [path.join(repo, "tools", "serve.py"), String(port)], { stdio: ["ignore", "pipe", "inherit"] });
+  server = spawn("python3", [path.join(repo, "tools", "serve.py"), String(port)], { env, stdio: ["ignore", "pipe", "inherit"] });
   await new Promise((resolve, reject) => {
     server.stdout.once("data", resolve);
     server.once("exit", (code) => reject(new Error(`serve.py exited (${code})`)));
@@ -51,7 +69,7 @@ before(async () => {
   });
 });
 
-after(() => { server?.kill(); cleanUp(); });
+after(() => { server?.kill(); for (const fake of upstreams) fake.close(); cleanUp(); });
 
 for (const [target, expected] of [
   ["/data/inside.json", 200],
@@ -71,6 +89,11 @@ for (const [target, expected] of [
   ["/data/%2e%2e/secret.txt", 404],
   ["/demo-data/../secret.txt", 404],
   ["/data/escape.txt", 404],
+  ["/data/inside.json/.", 404],
+  ["/data/./inside.json", 404],
+  ["/data/%2e/inside.json", 404],
+  ["/demo-data/../data/inside.json", 404],
+  ["//host/data/inside.json", 404],
   ["/index.html", 200],
 ]) {
   test(`GET ${target} → ${expected}`, async () => assert.equal((await get(target)).statusCode, expected));
@@ -81,3 +104,32 @@ test("a symlink inside the folder is served, typed by the name asked for", async
   assert.equal(res.statusCode, 200);
   assert.equal(res.headers["content-type"], "application/json");
 });
+
+test("HEAD of a repository file answers like its GET, with no body", async () => {
+  const res = await request("/data/inside.json", "HEAD");
+  assert.equal(res.statusCode, 200);
+  assert.equal(res.headers["content-type"], "application/json");
+  assert.equal(res.body, "");
+});
+
+test("a repository file is sent with nosniff, so a symlink named *.html is not read as a page", async () => {
+  const res = await get("/data/page.html");
+  assert.equal(res.statusCode, 200);
+  assert.equal(res.headers["x-content-type-options"], "nosniff");
+});
+
+for (const [method, target, name, url] of [
+  ["GET", "/api/v1/health?x=1", "api", "/api/v1/health?x=1"],
+  ["POST", "/api/v1/ask", "api", "/api/v1/ask"],
+  ["GET", "/dash/t/abc/", "dash", "/dash/t/abc/"],
+  ["GET", "/dash", "dash", "/dash"],
+  ["HEAD", "/dash/t/abc/", "dash", null],
+  ["GET", "/dash/../api/v1/health", "api", "/api/v1/health"],
+  ["GET", "/dash/%2e%2e/api/v1/health", "api", "/api/v1/health"],
+]) {
+  test(`${method} ${target} goes to the ${name} upstream${url ? ` as ${url}` : ""}`, async () => {
+    const res = await request(target, method);
+    assert.equal(res.statusCode, 200);
+    if (url) assert.deepEqual(JSON.parse(res.body), { name, method, url });
+  });
+}
