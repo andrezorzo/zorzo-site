@@ -38,10 +38,11 @@ function faq(children) {
   return out;
 }
 
-/** The narrative: everything after its first paragraph in one "read more" part, its label per state. */
+/** The narrative: everything after its first paragraph in one "read more" part, its label per state. A link
+ * definition renders nothing, so it alone never makes a part. */
 function narrative(children, t) {
   const first = children.findIndex((node) => node.type === "paragraph");
-  if (first < 0 || first === children.length - 1) return children;
+  if (first < 0 || children.slice(first + 1).every((node) => node.type === "definition")) return children;
   const summary = element("summary", [label("when-closed", t.readMore), label("when-open", t.readLess)]);
   return [...children.slice(0, first + 1), element("details", [summary, ...children.slice(first + 1)], "read-more")];
 }

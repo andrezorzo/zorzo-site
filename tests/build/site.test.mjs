@@ -134,6 +134,18 @@ test("a dirty domain folder marks the recorded commit", () => {
   assert.match(page(result.out, "/"), new RegExp(`<meta name="zorzo-api-commit" content="${api.commit}-dirty">`));
 });
 
+test("a narrative with only a link definition after its first paragraph has no read more", () => {
+  const api = fixtureApi();
+  const file = path.join(api.dir, DOMAIN, "corpus", "narrative-en.md");
+  const head = readFileSync(file, "utf8").split("\n---\n")[0];
+  writeFileSync(file, `${head}\n---\n# Career narrative\n\nAndré builds systems that have to stay up.\n\n[code]: https://github.com/andrezorzo\n`);
+  const result = astro("build", { rounds: fixtureRounds([]), api: api.dir });
+  assert.equal(result.status, 0, result.output);
+  const narrative = byId(page(result.out, "/"), "narrative");
+  assert.ok(textOf(narrative).includes("André builds systems that have to stay up."));
+  assert.doesNotMatch(narrative, /<details/);
+});
+
 test("a value that misses its target never prints as the target", () => {
   const rounds = fixtureRounds([FIRST]);
   const metric = { name: "abstention", lang: "en", value: 0.9996, target: 1.0, passed: false, n: 20 };

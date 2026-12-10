@@ -231,6 +231,51 @@ test.describe("at 1440 px", () => {
   });
 });
 
+test.describe("on scroll and in print, at 1440 px", () => {
+  test.use({ viewport: DESKTOP });
+
+  test("a section comes in only once 15% of it shows", async ({ page }) => {
+    // the page is scrolled before its modules run (the document is parsed, the deferred scripts not yet run), so
+    // the watch starts with only the top 60 px of the FAQ in view: a sliver of it and of the screen
+    await page.addInitScript(() => document.addEventListener("readystatechange", () => {
+      if (document.readyState !== "interactive") return;
+      const top = document.getElementById("faq")!.getBoundingClientRect().top;
+      scrollTo({ top: scrollY + top - innerHeight + 60, behavior: "instant" });
+    }));
+    await page.goto("/");
+    await expect(page.locator("#stage")).toHaveClass(/(^|\s)ready(\s|$)/);
+    await expect(page.locator("html")).toHaveClass(/(^|\s)reveal(\s|$)/);
+    const faq = page.locator("#faq");
+    const shown = await faq.evaluate((block) => innerHeight - block.getBoundingClientRect().top);
+    expect(shown).toBeGreaterThan(0);
+    expect(shown / await faq.evaluate((block) => block.offsetHeight)).toBeLessThan(0.1);
+    await page.waitForTimeout(500);
+    await expect(faq).not.toHaveClass(/(^|\s)is-in(\s|$)/);
+    // its whole height in view: in
+    await faq.evaluate((block) => scrollBy({ top: block.getBoundingClientRect().top, behavior: "instant" }));
+    await expect(faq).toHaveClass(/(^|\s)is-in(\s|$)/);
+  });
+
+  test("a link inside a part's summary still navigates", async ({ page }) => {
+    await page.goto("/");
+    const question = page.locator("#faq .doc > details").first();
+    // a corpus question may hold a link: one is put in the first question's heading
+    await question.locator("summary h4").evaluate((h) => {
+      const a = document.createElement("a"); a.href = "#contact"; a.textContent = "contact"; h.append(" ", a);
+    });
+    await question.locator("summary a").click();
+    await expect(page).toHaveURL(/#contact$/);
+  });
+
+  test("sections never scrolled to still print", async ({ page }) => {
+    await page.goto("/");
+    await expect(page.locator("html")).toHaveClass(/(^|\s)reveal(\s|$)/);
+    await expect(page.locator("#contact")).not.toHaveClass(/(^|\s)is-in(\s|$)/);
+    await page.emulateMedia({ media: "print" });
+    await expectSectionsAtRest(page);
+  });
+});
+
 test.describe("with reduced motion", () => {
   test.use({ viewport: DESKTOP, reducedMotion: "reduce" });
 

@@ -23,7 +23,7 @@ const PROJECTS = [
 <Base locale={locale} path="/" title={t.head.title} description={t.head.description} ogTitle={t.head.ogTitle} ogDescription={t.head.ogDescription} ogType="profile">
   <Fragment slot="first">{locale === "en" && <RootRedirect />}</Fragment>
   <Fragment slot="head">
-    <noscript><style is:inline>.stage .ask, .stage .ask-below { display: none; } .stage .hub-list { display: flex; } #typed::before { content: attr(data-text); }</style></noscript>
+    <noscript><style is:inline>.stage .ask, .stage .ask-below { display: none; } .stage .hub-list { display: flex; } #typed::before { content: attr(data-text); } @media (max-aspect-ratio: 17/20) { .stage .intro { top: auto; bottom: calc(var(--nav-bottom) + var(--nav-clear)); } }</style></noscript>
   </Fragment>
   <main class="stage" id="stage">
     <img class="poster" src="/assets/poster.webp" alt="" aria-hidden="true" width="992" height="963" fetchpriority="high">

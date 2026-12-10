@@ -62,6 +62,17 @@ test("the hub list links the how post", async ({ page }) => {
   }
 });
 
+/** The hub list's box overlaps none of the name, the role and the sections' navigation. */
+async function expectHubListClear(page: import("@playwright/test").Page, path: string) {
+  const hubs = (await page.locator("#hubList").boundingBox())!;
+  for (const selector of [".name", "#role", "#stage nav.sections"]) {
+    const box = (await page.locator(selector).boundingBox())!;
+    const overlaps = hubs.x < box.x + box.width && box.x < hubs.x + hubs.width
+      && hubs.y < box.y + box.height && box.y < hubs.y + hubs.height;
+    expect(overlaps, `${path} ${selector}`).toBe(false);
+  }
+}
+
 // F05-T06: without the brain, the hub list sits below the name and role and wraps freely, so it never covers them,
 // nor the sections' navigation under it
 for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) {
@@ -74,14 +85,20 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
         await page.goto(path);
         await expect(page.locator("#stage")).toHaveClass(/(^|\s)ready(\s|$)/);
         await expect(page.locator("#stage")).toHaveClass(/no-gl/);
-        const hubs = (await page.locator("#hubList").boundingBox())!;
-        for (const selector of [".name", "#role", "#stage nav.sections"]) {
-          const box = (await page.locator(selector).boundingBox())!;
-          const overlaps = hubs.x < box.x + box.width && box.x < hubs.x + hubs.width
-            && hubs.y < box.y + box.height && box.y < hubs.y + hubs.height;
-          expect(overlaps, `${path} ${selector}`).toBe(false);
-        }
+        await expectHubListClear(page, path);
       }
     });
   });
 }
+
+test.describe("on a short phone with JavaScript off", () => {
+  test.use({ viewport: { width: 360, height: 640 }, javaScriptEnabled: false });
+
+  test("the hub list stays clear of the name and role with JavaScript off", async ({ page }) => {
+    for (const path of ["/", "/pt/"]) {
+      await page.goto(path);
+      await expect(page.locator("#hubList")).toBeVisible();
+      await expectHubListClear(page, path);
+    }
+  });
+});

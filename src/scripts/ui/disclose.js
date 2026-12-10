@@ -15,6 +15,7 @@ const running = new WeakMap();
 export function initDisclose(root) {
   if (REDUCED) return;
   root.addEventListener("click", (event) => {
+    if (event.target.closest("a")) return;   // a link in a summary navigates, and the part stays as it is
     const summary = event.target.closest("summary");
     const details = summary?.parentElement;
     if (details?.tagName !== "DETAILS" || summary !== details.firstElementChild) return;

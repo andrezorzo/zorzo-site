@@ -290,8 +290,9 @@ svg.cite-lines circle { fill: none; stroke: var(--amber); stroke-width: 1.3; }
 @media (max-aspect-ratio: 17/20) {
   /* the sections' navigation sits on the question box (--nav-bottom); --nav-clear clears its height */
   .stage { --u: min(46vw, 27svh); --cx: 50vw; --cy: 31svh; --nav-bottom: calc(80px + env(safe-area-inset-bottom) + var(--ex)); --nav-clear: 32px; }
-  /* with the hub links, the intro rests above the sections' navigation instead of hanging from 60% of the screen */
-  .stage.no-gl:not(.no-js) .intro { top: auto; bottom: calc(var(--nav-bottom) + var(--nav-clear)); }
+  /* with the hub links (no brain, or no JavaScript: the page's <noscript> style too), the intro rests above the
+     sections' navigation instead of hanging from 60% of the screen */
+  .stage.no-gl .intro { top: auto; bottom: calc(var(--nav-bottom) + var(--nav-clear)); }
   .intro .hub-list { margin-top: 14px; }
   .hub-list a { padding: 10px 11px; font-size: 13.5px; }
 }
@@ -414,6 +415,8 @@ details:not([open]) > summary .when-open, details[open] > summary .when-closed {
    the block, so a link to the section scrolls to where its heading rests, not where it is while it comes in */
 html.reveal .block > * { opacity: 0; transform: translateY(24px); transition: opacity .5s ease-out, transform .5s ease-out; }
 html.reveal .block.is-in > * { opacity: 1; transform: none; }
+/* on paper every section shows, scrolled to or not */
+@media print { html.reveal .block > * { opacity: 1; transform: none; transition: none; } }
 
 .contact p { max-width: var(--measure); margin: 0; font-size: 17px; color: var(--mint-hi); }
 .links { display: flex; flex-wrap: wrap; gap: 10px; margin: 28px 0 0; padding: 0; list-style: none; }

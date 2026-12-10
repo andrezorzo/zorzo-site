@@ -211,13 +211,14 @@ public links inside; the FAQ and the narrative get theirs from the build (sectio
 - **Parts** (`ui/disclose.js`, `initDisclose(root)`): a click on a part's summary (Enter and Space click it too) is
   taken over: the part's height and its content's opacity animate with the Web Animations API over 240 ms, and
   `open` is set at the end of a close (at the start of an open, to measure it); a click during an animation turns
-  it around from where it is. With reduced motion, or without JavaScript, the native toggle stays. Find-in-page
-  opens a part natively.
+  it around from where it is. A click on a link inside a summary is left alone, so the link navigates. With
+  reduced motion, or without JavaScript, the native toggle stays. Find-in-page opens a part natively.
 - **Entrance** (`ui/reveal.js`, `initReveal(blocks)`): without reduced motion it sets `reveal` on `<html>` and
-  watches each `.block` with an `IntersectionObserver`; a block gets `is-in` the first time 15% of it is visible,
-  and its children fade in from 24 px lower over 500 ms. The children move, not the block, so a link scrolls to
-  where the heading rests. The hiding rule applies only under `html.reveal`, so a page without JavaScript, or
-  where the module never ran, shows every section.
+  watches each `.block` with an `IntersectionObserver`; a block gets `is-in` the first time 15% of it is visible
+  (or, for a block too tall for that, a part as tall as 15% of the screen), and its children fade in from 24 px
+  lower over 500 ms. The children move, not the block, so a link scrolls to where the heading rests. The hiding
+  rule applies only under `html.reveal` and not in print, so a page without JavaScript, a printed page, or one
+  where the module never ran shows every section.
 - Both start in `main.js` before the published data and the brain, so neither waits for them.
 
 **Example questions.** A list under the question box, in the page's language, hidden while an answer is
