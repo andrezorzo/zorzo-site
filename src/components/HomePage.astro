@@ -81,36 +81,37 @@ const PROJECTS = [
       <div class="career" aria-labelledby="career-h">
         <h3 id="career-h" class="strip-h">{t.career.strip}</h3>
         <div class="strip" aria-hidden="true">
-          <div class="seg" style="left:.7%;width:3%"></div>
-          <div class="seg" style="left:5%;width:12%"></div>
-          <div class="seg big" style="left:17.1%;width:72.4%">Alert Logic · 18 {NBSP + t.career.years}</div>
-          <div class="seg" style="left:89.6%;width:3.6%"></div>
-          <div class="seg now" style="left:93.4%;width:6.6%"></div>
+          <div class="seg" data-role="government" style="left:.7%;width:3%"></div>
+          <div class="seg" data-role="instrodi" style="left:5%;width:12%"></div>
+          <div class="seg big" data-role="alert" style="left:17.1%;width:72.4%">Alert Logic · 18 {NBSP + t.career.years}</div>
+          <div class="seg" data-role="aleo" style="left:89.6%;width:3.6%"></div>
+          <div class="seg now" data-role="titan" style="left:93.4%;width:6.6%"></div>
+          <div class="strip-tip"></div>
         </div>
         <div class="years" aria-hidden="true"><span style="left:0">2002</span><span style="left:17.1%">2006</span><span style="left:49.3%">2014</span><span style="left:89.5%;transform:translateX(-100%)">2024</span><span class="end">{t.career.now}</span></div>
 
         <ol class="roles">
-          <li class="current">
+          <li class="current" data-role="titan">
             <b>Titan Shark Technology Group</b>
             <span class="when">2025 – {t.career.present}</span>
             <p>{t.career.roles.titan}</p>
           </li>
-          <li>
+          <li data-role="aleo">
             <b>Aleo</b>
             <span class="when">2024 – 2025</span>
             <p>{t.career.roles.aleo}</p>
           </li>
-          <li class="alert">
+          <li class="alert" data-role="alert">
             <b>Alert Logic</b>
             <span class="when">2006 – 2024</span>
             <p>{t.career.roles.alert}</p>
           </li>
-          <li>
+          <li data-role="instrodi">
             <b>InStrodi</b>
             <span class="when">2003 – 2006</span>
             <p>{t.career.roles.instrodi}</p>
           </li>
-          <li>
+          <li data-role="government">
             <b>{t.career.roles.governmentName}</b>
             <span class="when">2002</span>
             <p>{t.career.roles.government}</p>

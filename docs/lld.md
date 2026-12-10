@@ -70,15 +70,16 @@ src/
                      a page kind in one locale
   styles/styles.css  the site's styles, bundled
   scripts/           the browser modules, bundled into /_astro/ with hashed names:
-    main.js          boot: intro, the parts and the entrance of the sections below the hero, published data,
-                     then the brain when it can run
+    main.js          boot: intro, the parts, the career strip and the entrance of the sections below the hero,
+                     published data, then the brain when it can run
     i18n.js          the text the scripts draw (PT, EN), in the page's language
     text.js          question and chunk words (search and token flight share the split)
     util.js          $, accent-free lowercase, seeded random numbers
     scene/           the brain: layout.js (where chunks sit), shaders.js, scene.js (render, picking, impulses)
     ui/              intro.js, hubs.js (labels and cards), ask.js (box, examples, steps, token flight, answer
                      panel), health.js (online, degraded, offline), turnstile.js (the bot-check token),
-                     disclose.js (parts that open and close), reveal.js (sections coming in on scroll)
+                     disclose.js (parts that open and close), reveal.js (sections coming in on scroll),
+                     career.js (the career strip pointing to its cards)
     data/            published.js (manifest → corpus, examples; entity links), api.js (the API client)
 public/              copied as is: fonts, poster, brain and entity data with their licenses, the résumé, the
                      Three.js license, _routes.json (section 9)
@@ -220,7 +221,16 @@ public links inside; the FAQ and the narrative get theirs from the build (sectio
   lower over 500 ms. The children move, not the block, so a link scrolls to where the heading rests. The hiding
   rule applies only under `html.reveal` and not in print, so a page without JavaScript, a printed page, or one
   where the module never ran shows every section.
-- Both start in `main.js` before the published data and the brain, so neither waits for them.
+- **Career strip** (`ui/career.js`, `initCareer(root)`): each `.seg` and its `.roles li` share a `data-role`
+  (`government`, `instrodi`, `alert`, `aleo`, `titan`). A pointer over the strip picks the stretch whose span holds
+  its x, or the nearest one in a gap, so the short stretches can be hit; the stretch and its card get `is-lit`, and
+  the pop-up (`.strip-tip`, inside the strip, so aria-hidden with it) reads the card's name and period joined by
+  " · ", placed above the stretch's center and clamped to the strip's box. A mouse or pen shows it on `pointermove`
+  and clears it on `pointerleave`; a touch `pointerdown` shows it, a second tap on the same stretch or one outside
+  the strip closes it, and the page never scrolls to the card. A card under the pointer or with focus lights its
+  stretch; the module gives each card `tabindex="0"`. Transitions take 150 ms, none with reduced motion; without
+  JavaScript the pop-up never shows and the cards aren't focusable.
+- All three start in `main.js` before the published data and the brain, so none waits for them.
 
 **Example questions.** A list under the question box, in the page's language, hidden while an answer is
 open; clicking one asks it. While offline every example list is hidden, the answer panel's too. The box, the
