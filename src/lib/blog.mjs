@@ -11,9 +11,14 @@ const folderOf = (id) => id.split("/")[0];
  * run of other characters a hyphen, none at the ends ("How this was built" → how-this-was-built).
  */
 export const seriesSlug = (name) => name.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-const newestFirst = (a, b) => (a < b ? 1 : a > b ? -1 : 0);
+/** Two texts in code-unit order, as a sort comparator (the rounds' folders, the results' candidates). */
+export const byText = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+const newestFirst = (a, b) => byText(b, a);
 
-/** Every round, newest first: { name, date, posts: { en, pt }, results }. */
+/**
+ * Every round, newest first: { name, date, posts: { en, pt }, results }. Rounds sort by folder name, date then slug,
+ * so two rounds of one date list in reverse slug order, not by when they were published.
+ */
 export async function rounds() {
   const [posts, results] = await Promise.all([getCollection("posts"), getCollection("results")]);
   const byName = new Map();
@@ -30,14 +35,9 @@ export async function rounds() {
  * Every corpus post, newest `updated` first (the English file's): { slug, dates: { en, pt }, posts: { en, pt },
  * series }, `dates` each language's `updated`, where
  * `series` is null or { slug, name: { en, pt }, part, of, parts, prev, next }: `parts` the series' posts in order, prev
- * and next the neighbouring parts or null. Read once per build.
+ * and next the neighbouring parts or null. Built from the collection on each call, so an edit under `astro dev` shows.
  */
-let corpus = null;
-export function corpusPosts() {
-  corpus ??= readCorpusPosts();
-  return corpus;
-}
-async function readCorpusPosts() {
+export async function corpusPosts() {
   const bySlug = new Map();
   for (const post of await getCollection("corpusPosts")) {
     const slug = post.id.replace(/-(en|pt)$/, "");

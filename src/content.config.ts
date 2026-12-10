@@ -2,24 +2,24 @@
 // FAQ and career narrative from zorzo-api's domain folder, the corpus posts (zorzo-api F04-T09) and their figures.
 // A file that breaks a rule fails the content sync, and so the build, with an error naming it.
 
-import { extractFrontmatter } from "@astrojs/markdown-remark";
 import { defineCollection } from "astro:content";
 import { glob } from "astro/loaders";
 import { z } from "astro/zod";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { isMap, isScalar, parseDocument } from "yaml";
 import { localePath, otherLocale } from "./i18n/index.mjs";
 import { seriesSlug } from "./lib/blog.mjs";
 import { HUB_SERIES } from "./scripts/hub-series.js";
+import { markdownFile } from "./lib/markdown-file.mjs";
 import { SITE } from "./lib/site.mjs";
-import { corpusPostFiles, domainDir, SECTION_NAMES } from "./lib/zorzo-api.mjs";
+import { corpusDir, corpusPostFiles, domainDir, SECTION_NAMES } from "./lib/zorzo-api.mjs";
 
 const LANGS = ["en", "pt"] as const;
 const STAGES = ["route", "answer", "judge"] as const;
 const ROUND_NAME = /^(\d{4}-\d{2}-\d{2})-[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const POST_FILE = /^post-(en|pt)\.md$/;
-const MAX_RUN_DAYS_AFTER = 1;   // a run's UTC date may be a day past the owner's local post date (UTC-3)
+const MAX_RUN_DAYS_AFTER = 1;   // a run's UTC date may be the day after the owner's local post date (UTC-3)
 const DAY_MS = 86_400_000;
 
 /** The rounds folder: src/content/rounds, or SITE_ROUNDS (the tests build fixture rounds). */
@@ -34,6 +34,12 @@ function isDate(value: string) {
   return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === value;
 }
 const addDays = (date: string, days: number) => new Date(Date.parse(`${date}T00:00:00Z`) + days * DAY_MS).toISOString().slice(0, 10);
+/** Whether a list of keys holds one twice. */
+const hasDuplicates = (keys: string[]) => new Set(keys).size !== keys.length;
+/** A file's `lang` is the language its name carries; `file` is how the error names it. */
+function expectLang(file: string, lang: string | undefined, data: { lang: string }) {
+  if (data.lang !== lang) throw new Error(`${file}: lang must be the file's language (${lang})`);
+}
 
 /** "<round folder>/<file>", the way an error names a round's file. */
 const roundFile = (filePath: string) => path.relative(roundsDir, path.resolve(filePath));
@@ -47,8 +53,9 @@ const isoDate = z.string().refine(isDate, "must be a YYYY-MM-DD date");
 // when the entry is read (checkPost below), since a schema sees only the data.
 const postSchema = z.strictObject({
   title: text.transform((s) => s.trim()),
-  // YAML reads an unquoted date as a Date: checkPost puts the date as written in its place
-  date: z.union([z.date(), z.string()]),
+  // the date as written: YAML would read an unquoted one as a Date, so `checked` puts the written text in its place
+  // before the schema runs (writtenDate)
+  date: z.string(),
   lang: z.enum(LANGS),
   reviewed_by_owner: z.literal(true),
 });
@@ -59,8 +66,12 @@ const probeCall = z.strictObject({
   call: text, lang: z.enum(LANGS), answered: z.boolean(), valid: z.boolean(),
   tokens_out: count.nullable(), seconds: z.number().nullable(),
 });
+// a metric's value and target print with toFixed (src/components/Results.astro), which writes a number from 1e21 up
+// in exponent notation
+const MAX_METRIC = 1e21;
+const metricNumber = z.number().refine((x) => Math.abs(x) < MAX_METRIC, `must be under ${MAX_METRIC} in size`);
 const metric = z.strictObject({
-  name: text, lang: z.enum(LANGS), value: z.number().nullable(), target: z.number().nullable(),
+  name: text, lang: z.enum(LANGS), value: metricNumber.nullable(), target: metricNumber.nullable(),
   passed: z.boolean().nullable(), n: count,
 });
 const failures = z.strictObject({ rate_limited: count, timeout: count, empty: count, schema_miss: count, other: count });
@@ -81,27 +92,41 @@ const resultsSchema = z.strictObject({
   if (r.metrics.some((m) => (m.target === null) !== (m.passed === null))) {
     ctx.addIssue({ code: "custom", message: "a metric has a target and a verdict, or neither", path: ["metrics"] });
   }
-  const keys = r.metrics.map((m) => `${m.name}\u0000${m.lang}`);
-  if (new Set(keys).size !== keys.length) ctx.addIssue({ code: "custom", message: "a metric is repeated for one language", path: ["metrics"] });
+  if (hasDuplicates(r.metrics.map((m) => `${m.name}\u0000${m.lang}`))) ctx.addIssue({ code: "custom", message: "a metric is repeated for one language", path: ["metrics"] });
 });
 
 type Loader = ReturnType<typeof glob>;
 type LoadContext = Parameters<Loader["load"]>[0];
 
+/** A date key of the front matter, read as written, and how an error names the file. */
+type Written = { key: string; file: (filePath: string) => string };
+
 /**
- * The glob loader, with `check` run on every entry it reads (with its file path, which a schema doesn't see, and
- * its data as written, before the schema's transforms; what it returns, if anything, replaces the entry's data)
+ * The glob loader, with `written.key`, when the front matter has it, replaced by its text as written (writtenDate)
+ * before the schema runs; `check` run on every entry it reads (with its file path, which a schema doesn't see, and
+ * its data as written, before the schema's transforms; what it returns, if anything, replaces the entry's data);
  * and `after` once all are in the store: what fails there fails the sync like a schema error.
+ *
+ * It wraps the loader through its `load(ctx)` and the context's `parseData({ id, data, filePath })`, as the glob
+ * loader calls them (astro/dist/content/loaders/glob.js): an Astro upgrade that changes either needs this read again.
  */
-function checked(inner: Loader, check: (filePath: string, data: any, raw: any) => any, after?: (ctx: LoadContext) => void): Loader {
+function checked(
+  inner: Loader,
+  check: (filePath: string, data: any, raw: any) => any,
+  { after, written }: { after?: (ctx: LoadContext) => void; written?: Written } = {},
+): Loader {
   return {
     ...inner,
     load: async (ctx) => {
       await inner.load({
         ...ctx,
         parseData: async (entry) => {
-          const data = await ctx.parseData(entry);
-          return check(entry.filePath ?? "", data, entry.data) ?? data;
+          const filePath = entry.filePath ?? "";
+          const asWritten = written && entry.data[written.key] !== undefined
+            ? { ...entry.data, [written.key]: writtenDate(filePath, written.key, written.file(filePath)) }
+            : entry.data;
+          const data = await ctx.parseData({ ...entry, data: asWritten });
+          return check(filePath, data, entry.data) ?? data;
         },
       });
       after?.(ctx);
@@ -116,28 +141,16 @@ function checkRoundName(filePath: string) {
 }
 
 /**
- * The post's `date` as written, quotes stripped: the front matter is YAML (`---`), read with Astro's extractor and
- * YAML options, and `date` is its own plain or quoted scalar (no alias, no key from a `<<` merge). YAML would read
- * an unquoted timestamp or an impossible date (2026-11-34) as a Date, so the written text is what's checked.
+ * A date key (a post's `date`, a corpus post's `updated`) as written, quotes stripped: the front matter is YAML
+ * (`---`), read with Astro's extractor and YAML options, and the key is its own plain or quoted scalar (no alias, no
+ * key from a `<<` merge). YAML would read an unquoted timestamp or an impossible date (2026-11-34) as a Date, so the
+ * written text is what's checked.
  */
-/** A Markdown file read once per build: its text, its front matter (as Astro extracts it) and its body. */
-const files = new Map<string, { source: string; front: string | undefined; start: number; body: string }>();
-function fileOf(filePath: string) {
-  let read = files.get(filePath);
-  if (!read) {
-    const source = readFileSync(filePath, "utf8");
-    const front = extractFrontmatter(source);
-    const start = front === undefined ? -1 : source.indexOf(front);
-    const body = source.replace(/^\uFEFF?\s*---\r?\n[\s\S]*?\r?\n---\r?\n?/, "");
-    read = { source, front, start, body };
-    files.set(filePath, read);
-  }
-  return read;
-}
-
-function writtenDate(filePath: string, file: string, key = "date") {
-  const { source, front, start } = fileOf(filePath);
-  if (start < 3 || source.slice(start - 3, start) !== "---") throw new Error(`${file}: the front matter must be YAML, between --- lines`);
+function writtenDate(filePath: string, key: string, file: string) {
+  const { front, yaml } = markdownFile(filePath);
+  if (!yaml) throw new Error(`${file}: the front matter must be YAML, between --- lines`);
+  // the options of Astro's own front matter reader (@astrojs/internal-helpers, yaml.js, `parseYaml`), so the key is
+  // found as the loader read it; an Astro upgrade that changes them needs these changed too
   const contents = parseDocument(front!, { customTags: ["timestamp"], merge: true, schema: "core" }).contents;
   const pair = isMap(contents) ? contents.items.find((p) => isScalar(p.key) && p.key.value === key) : undefined;
   const node = pair?.value;
@@ -149,21 +162,17 @@ function writtenDate(filePath: string, file: string, key = "date") {
 
 function checkPost(filePath: string, data: z.infer<typeof postSchema>) {
   const date = checkRoundName(filePath), file = roundFile(filePath);
-  const lang = POST_FILE.exec(path.basename(filePath))?.[1];
-  if (data.lang !== lang) throw new Error(`${file}: lang must be the file's language (${lang})`);
-  const written = writtenDate(filePath, file);
-  if (!isDate(written)) throw new Error(`${file}: date must be a real date written YYYY-MM-DD`);
-  if (written !== date) throw new Error(`${file}: date must be the folder's date (${date})`);
-  return { ...data, date: written };
+  expectLang(file, POST_FILE.exec(path.basename(filePath))?.[1], data);
+  if (!isDate(data.date)) throw new Error(`${file}: date must be a real date written YYYY-MM-DD`);
+  if (data.date !== date) throw new Error(`${file}: date must be the folder's date (${date})`);
 }
 
 function checkResults(filePath: string, data: z.infer<typeof resultsSchema>) {
   const date = checkRoundName(filePath);
   // `round` is the UTC date of the file's run; a round's runs may span earlier days, and the folder's date is the
-  // owner's local date, so a run late in his evening carries the next UTC day.
-  if (data.round > addDays(date, MAX_RUN_DAYS_AFTER)) {
-    throw new Error(`${roundFile(filePath)}: round must be a date at most ${MAX_RUN_DAYS_AFTER} day after the folder's date (${date})`);
-  }
+  // owner's local date (UTC-3), so any run on the next UTC day is accepted, not only one late in his evening.
+  const latest = addDays(date, MAX_RUN_DAYS_AFTER);
+  if (data.round > latest) throw new Error(`${roundFile(filePath)}: round must be no later than ${latest}, the day after the folder's date (${date})`);
 }
 
 /** Each round folder as a whole: a real name, both posts, at least one results file, one file per stage and candidate. */
@@ -176,20 +185,19 @@ function checkRounds(ctx: LoadContext) {
     for (const lang of LANGS) if (!files.includes(`post-${lang}.md`)) throw new Error(`${name}: the round has no post-${lang}.md`);
     const mine = results.filter((e) => e.filePath && roundOf(e.filePath) === name);
     if (!mine.length) throw new Error(`${name}: the round has no results file`);
-    const keys = mine.map((e) => `${(e.data as any).stage}\u0000${(e.data as any).candidate}`);
-    if (new Set(keys).size !== keys.length) throw new Error(`${name}: two results files have the same stage and candidate`);
+    if (hasDuplicates(mine.map((e) => `${(e.data as any).stage}\u0000${(e.data as any).candidate}`))) throw new Error(`${name}: two results files have the same stage and candidate`);
   }
 }
 
 const idOf = ({ entry }: { entry: string }) => entry.replace(/\.(md|json)$/, "");
 
 const posts = defineCollection({
-  loader: checked(glob({ pattern: "*/post-{en,pt}.md", base: roundsDir, generateId: idOf }), checkPost),
+  loader: checked(glob({ pattern: "*/post-{en,pt}.md", base: roundsDir, generateId: idOf }), checkPost, { written: { key: "date", file: roundFile } }),
   schema: postSchema,
 });
 
 const results = defineCollection({
-  loader: checked(glob({ pattern: "*/*.json", base: roundsDir, generateId: idOf }), checkResults, checkRounds),
+  loader: checked(glob({ pattern: "*/*.json", base: roundsDir, generateId: idOf }), checkResults, { after: checkRounds }),
   schema: resultsSchema,
 });
 
@@ -199,17 +207,14 @@ const SECTION_FILE = new RegExp(`(?:${SECTION_NAMES.join("|")})-(en|pt)\\.md$`);
 const sections = defineCollection({
   loader: checked(
     glob({ pattern: `corpus/{${SECTION_NAMES.join(",")}}-{en,pt}.md`, base: domainDir(), generateId: idOf }),
-    (filePath, data) => {
-      const lang = SECTION_FILE.exec(filePath)?.[1];
-      if (data.lang !== lang) throw new Error(`${path.basename(filePath)}: lang must be the file's language (${lang})`);
-    },
-    (ctx) => {
+    (filePath, data) => expectLang(path.basename(filePath), SECTION_FILE.exec(filePath)?.[1], data),
+    { after: (ctx) => {
       for (const name of SECTION_NAMES) {
         for (const lang of LANGS) {
-          if (!ctx.store.get(`corpus/${name}-${lang}`)) throw new Error(`${name}-${lang}.md: the file is missing from ${path.join(domainDir(), "corpus")}`);
+          if (!ctx.store.get(`corpus/${name}-${lang}`)) throw new Error(`${name}-${lang}.md: the file is missing from ${corpusDir()}`);
         }
       }
-    },
+    } },
   ),
   schema: z.looseObject({ reviewed_by_owner: z.literal(true), lang: z.enum(LANGS) }),
 });
@@ -259,12 +264,14 @@ const corpusPostSchema = z.looseObject({
   kind: z.literal("post"),
   lang: z.enum(LANGS),
   reviewed_by_owner: z.literal(true),
-  // YAML reads an unquoted date as a Date: checkCorpusPost puts the date as written in its place
-  updated: z.union([z.date(), z.string()]),
+  // the date as written, which `checked` puts in place of YAML's reading before the schema runs (writtenDate)
+  updated: z.string(),
   source_url: z.string(),
   series: text.transform((s) => s.trim()).optional(),
   part: z.number().int().min(1).optional(),
 }).superRefine((d, ctx) => {
+  // the ingest gate holds the same pairing and `part >= 1` (zorzo-api LLD "Corpus posts on the blog"); a post that
+  // passes one passes the other
   if ((d.series === undefined) !== (d.part === undefined)) {
     ctx.addIssue({ code: "custom", message: "series and part go together: both or neither", path: [d.series === undefined ? "series" : "part"] });
   }
@@ -273,15 +280,14 @@ const corpusPostSchema = z.looseObject({
 function checkCorpusPost(filePath: string, data: z.infer<typeof corpusPostSchema>) {
   const file = path.basename(filePath);
   const [, base, lang] = CORPUS_POST.exec(file)!;
-  if (data.lang !== lang) throw new Error(`${file}: lang must be the file's language (${lang})`);
+  expectLang(file, lang, data);
   if (data.doc_key !== `${base}-${lang}`) throw new Error(`${file}: doc_key must be the file's name (${base}-${lang})`);
-  const updated = writtenDate(filePath, file, "updated");
-  if (!isDate(updated)) throw new Error(`${file}: updated must be a real date written YYYY-MM-DD`);
+  if (!isDate(data.updated)) throw new Error(`${file}: updated must be a real date written YYYY-MM-DD`);
   if (data.source_url !== pageUrl(base, lang)) throw new Error(`${file}: source_url must be the post's page, ${pageUrl(base, lang)}`);
-  const { body } = fileOf(filePath);
+  const { body } = markdownFile(filePath);
   if (headingsOf(body, 6).includes(data.title)) throw new Error(`${file}: a heading repeats the title; the page writes the title, and the post's sections start at #`);
   // the page writes each figure after the section of this heading, the i-th `#` being the i-th <h2>
-  return { ...data, updated, sections: headingsOf(body) };
+  return { ...data, sections: headingsOf(body) };
 }
 
 /** The posts as a whole: each with its twin, no base named like a round, and the series rules. */
@@ -295,19 +301,16 @@ function checkCorpusPosts(ctx: LoadContext) {
     if (base === SERIES_FOLDER) throw new Error(`${id}.md: a corpus post can't be named ${SERIES_FOLDER}, the folder of the series pages (/blog/${SERIES_FOLDER}/)`);
     if (twin.part !== data.part) throw new Error(`${id}.md: part must be the same as ${twinId(id)}.md's`);
   }
-  // a series' page is /blog/series/<slug>/, the slug from its English name: two names can't make one slug
-  const bySlug = new Map<string, [string, string][]>();   // slug → [file, English name]
+  // a series' page is /blog/series/<slug>/, the slug from its English name: two names can't make one slug (the error
+  // names the first file of each)
+  const bySlug = new Map<string, [string, string]>();   // slug → the first [file, English name] seen
   for (const [id, data] of all) {
     if (data.lang !== "en" || data.series === undefined) continue;
-    const slug = seriesSlug(data.series);
-    if (slug === "") throw new Error(`${id}.md: the series "${data.series}" makes no slug; its English name needs a letter or a digit (a-z, 0-9)`);
-    bySlug.set(slug, [...(bySlug.get(slug) ?? []), [`${id}.md`, data.series]]);
-  }
-  for (const [slug, members] of bySlug) {
-    const names = new Set(members.map(([, name]) => name));
-    if (names.size > 1) {
-      throw new Error(`${members.map(([file]) => file).sort().join(", ")}: the series ${[...names].map((n) => `"${n}"`).join(" and ")} make one slug, ${slug}`);
-    }
+    const slug = seriesSlug(data.series), file = `${id}.md`;
+    if (slug === "") throw new Error(`${file}: the series "${data.series}" makes no slug; its English name needs a letter or a digit (a-z, 0-9)`);
+    const first = bySlug.get(slug);
+    if (!first) bySlug.set(slug, [file, data.series]);
+    else if (first[1] !== data.series) throw new Error(`${[first[0], file].sort().join(", ")}: the series "${first[1]}" and "${data.series}" make one slug, ${slug}`);
   }
   // the brain's built and evaluated hubs open these series' pages: a renamed series would leave their cards at a 404
   // (a corpus with no post builds as an empty blog, the hub links left out)
@@ -324,8 +327,8 @@ function checkCorpusPosts(ctx: LoadContext) {
       sorted.forEach(([id, data], i) => {
         if (data.part !== i + 1) throw new Error(`${id}.md: the parts of the series "${name}" must be 1 to ${sorted.length}, each once (part ${data.part})`);
       });
-      const twinNames = new Set(sorted.map(([id]) => all.get(twinId(id))?.series));
-      if (twinNames.size !== 1) {
+      const twinName = all.get(twinId(sorted[0][0]))?.series;
+      if (sorted.some(([id]) => all.get(twinId(id))?.series !== twinName)) {
         throw new Error(`${sorted.map(([id]) => `${id}.md`).join(", ")}: the twins of one series must share one series name in ${otherLocale(lang)}`);
       }
     }
@@ -333,7 +336,10 @@ function checkCorpusPosts(ctx: LoadContext) {
 }
 
 const corpusPosts = defineCollection({
-  loader: checked(glob({ pattern: corpusPostFiles(), base: path.join(domainDir(), "corpus"), generateId: idOf }), checkCorpusPost, checkCorpusPosts),
+  loader: checked(glob({ pattern: corpusPostFiles(), base: corpusDir(), generateId: idOf }), checkCorpusPost, {
+    after: checkCorpusPosts,
+    written: { key: "updated", file: (filePath) => path.basename(filePath) },
+  }),
   schema: corpusPostSchema,
 });
 
@@ -343,13 +349,13 @@ const perLang = z.strictObject({ en: text, pt: text });
 
 /** Each figures file against the corpus posts: its folder names a post, and each section is a heading of it. */
 function checkFigures(ctx: LoadContext) {
-  const corpus = path.join(domainDir(), "corpus");
+  const corpus = corpusDir();
   const posts = new Set(corpusPostFiles());
   for (const entry of ctx.store.values()) {
     const file = entry.id, base = path.dirname(entry.id);
     for (const lang of LANGS) {
       if (!posts.has(`${base}-${lang}.md`)) throw new Error(`${file}: the folder names no corpus post (${base}-${lang}.md)`);
-      const headings = headingsOf(fileOf(path.join(corpus, `${base}-${lang}.md`)).body);
+      const headings = headingsOf(markdownFile(path.join(corpus, `${base}-${lang}.md`)).body);
       (entry.data as any).figures.forEach((figure: any, i: number) => {
         if (!headings.includes(figure.section[lang])) {
           throw new Error(`${file}: figure ${i + 1}'s section "${figure.section[lang]}" is no top-level heading of ${base}-${lang}.md`);
@@ -377,7 +383,7 @@ function checkFigureImages(filePath: string, _data: unknown, raw: any) {
 }
 
 const figures = defineCollection({
-  loader: checked(glob({ pattern: "*/figures.yaml", base: figuresDir, generateId: ({ entry }) => entry }), checkFigureImages, checkFigures),
+  loader: checked(glob({ pattern: "*/figures.yaml", base: figuresDir, generateId: ({ entry }) => entry }), checkFigureImages, { after: checkFigures }),
   schema: ({ image }) => z.strictObject({
     figures: z.array(z.strictObject({ image: image(), section: perLang, alt: perLang, caption: perLang.optional() })).min(1),
   }),

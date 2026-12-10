@@ -385,6 +385,13 @@ describe("corpus posts", () => {
     assert.ok(textOf(byId(page(out, "/"), "narrative")).includes("André builds systems that have to stay up."));
   });
 
+  // src/lib/rendered.mjs drops the ids the Markdown pipeline gives headings, in the posts and the corpus sections
+  test("no page keeps a heading id from the Markdown", () => {
+    const pages = readdirSync(out, { recursive: true }).filter((name) => name.endsWith(".html"));
+    assert.ok(pages.length > 0);
+    for (const name of pages) assert.doesNotMatch(readFileSync(path.join(out, name), "utf8"), /<h[1-6]\b[^>]*\sid=/, name);
+  });
+
   test("the index lists the corpus posts apart from the rounds", () => {
     const headings = { en: ["How it works", "Model rounds"], pt: ["Como funciona", "Rodadas de modelos"] };
     for (const locale of ["en", "pt"]) {

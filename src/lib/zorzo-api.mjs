@@ -4,7 +4,7 @@
 
 import { extractFrontmatter } from "@astrojs/markdown-remark";
 import { execFileSync } from "node:child_process";
-import { existsSync, readdirSync, readFileSync, realpathSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import path from "node:path";
 import { parse } from "yaml";
 
@@ -26,12 +26,15 @@ export function domainDir() {
   return dir;
 }
 
+/** The domain's corpus folder, where the sections' and the posts' Markdown files live. */
+export const corpusDir = () => path.join(domainDir(), "corpus");
+
 /** The corpus documents the home page's sections are built from, one file per language: `<name>-<lang>.md`. */
 export const SECTION_NAMES = ["faq", "narrative"];
 
 /** The four corpus files the home page's sections are built from (FAQ and narrative), absolute. */
 export function sectionFiles() {
-  const corpus = path.join(domainDir(), "corpus");
+  const corpus = corpusDir();
   return SECTION_NAMES.flatMap((name) => ["en", "pt"].map((lang) => path.join(corpus, `${name}-${lang}.md`)));
 }
 
@@ -42,16 +45,18 @@ const POST_NAME = /^[a-z0-9][a-z0-9-]*-(?:en|pt)\.md$/;
  * The corpus files of kind `post`, by name: the kind in their front matter is the only mark of a blog post (zorzo-api
  * LLD "Configuration", "Domain values"), never the file name. A front matter that can't be read (a duplicated key
  * too, which the ingest's YAML reader would take silently) or a post whose name isn't a doc_key stops the build,
- * naming the file. Read once per build.
+ * naming the file. Read again only when a file's name or modification time changed (an edit under `astro dev`).
  */
-let postFiles = null;
+let postFiles = { key: null, names: [] };
 export function corpusPostFiles() {
-  if (postFiles) return postFiles;
-  const corpus = path.join(domainDir(), "corpus");
-  postFiles = readdirSync(corpus).filter((name) => name.endsWith(".md")).sort().filter((name) => {
+  const corpus = corpusDir();
+  const markdown = readdirSync(corpus).filter((name) => name.endsWith(".md")).sort();
+  const key = [corpus, ...markdown.map((name) => `${name}:${statSync(path.join(corpus, name)).mtimeMs}`)].join("\n");
+  if (postFiles.key === key) return postFiles.names;
+  const names = markdown.filter((name) => {
+    const front = extractFrontmatter(readFileSync(path.join(corpus, name), "utf8"));
     let kind;
     try {
-      const front = extractFrontmatter(readFileSync(path.join(corpus, name), "utf8"));
       kind = front === undefined ? undefined : parse(front)?.kind;
     } catch (error) {
       throw new Error(`${name}: its front matter is not readable YAML (${error.message.split("\n")[0]})`);
@@ -60,7 +65,8 @@ export function corpusPostFiles() {
     if (!POST_NAME.test(name)) throw new Error(`${name}: a corpus post's file is named <base>-<en|pt>.md, its doc_key`);
     return true;
   });
-  return postFiles;
+  postFiles = { key, names };
+  return names;
 }
 
 /** The domain's link_hosts, lowercased: the hosts a link in a post or a section may point to. */
