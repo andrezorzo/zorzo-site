@@ -376,9 +376,10 @@ describe("corpus posts", () => {
       assert.ok(html.indexOf('class="corpus-list"') < html.indexOf(`<h2>${rounds}</h2>`));
       assert.ok(html.indexOf(`<h2>${rounds}</h2>`) < html.indexOf('class="post-list"'));
       const list = /<ol class="corpus-list">([\s\S]*?)<\/ol>\s*<h2>/.exec(html)[1];
-      const hrefs = startTags(list).filter(({ tag, attrs }) => tag === "a" && attrs.class !== "series-name").map(({ attrs }) => attrs.href);
-      // newest `updated` first; a series by its newest part, its parts in order
-      assert.deepEqual(hrefs, [at(locale, NOTES), at(locale, "/blog/series-one/"), at(locale, "/blog/series-two/")]);
+      const hrefs = startTags(list).filter(({ tag }) => tag === "a").map(({ attrs }) => attrs.href);
+      // newest `updated` first; a series by its newest part, its page link, then its parts in order
+      const series = at(locale, "/blog/series/a-fixture-series/");
+      assert.deepEqual(hrefs, [at(locale, NOTES), series, at(locale, "/blog/series-one/"), at(locale, "/blog/series-two/")]);
       assert.ok(textOf(list).includes(locale === "en" ? "A fixture series" : "Uma série de teste"));
       const rows = [...html.matchAll(/<li><time datetime="([^"]+)">[^<]*<\/time> <a href="([^"]+)">/g)].map(([, , href]) => href);
       assert.deepEqual(rows.slice(-2), [at(locale, `/blog/${SECOND}/`), at(locale, `/blog/${FIRST}/`)]);
@@ -434,9 +435,9 @@ test("each index lists the corpus posts by its own language's updated date", () 
   const result = astro("build", { rounds: fixtureRounds([]), api: api.dir });
   assert.equal(result.status, 0, result.output);
   const list = (urlPath) => /<ol class="corpus-list">([\s\S]*?)<\/ol>\s*(?:<h2>|<footer)/.exec(page(result.out, urlPath))[1];
-  const order = (urlPath) => startTags(list(urlPath)).filter(({ tag, attrs }) => tag === "a" && attrs.class !== "series-name").map(({ attrs }) => attrs.href);
-  assert.deepEqual(order("/blog/"), ["/blog/notes-on-the-site/", "/blog/series-one/", "/blog/series-two/"]);
-  assert.deepEqual(order("/pt/blog/"), ["/pt/blog/series-one/", "/pt/blog/series-two/", "/pt/blog/notes-on-the-site/"]);
+  const order = (urlPath) => startTags(list(urlPath)).filter(({ tag }) => tag === "a").map(({ attrs }) => attrs.href);
+  assert.deepEqual(order("/blog/"), ["/blog/notes-on-the-site/", "/blog/series/a-fixture-series/", "/blog/series-one/", "/blog/series-two/"]);
+  assert.deepEqual(order("/pt/blog/"), ["/pt/blog/series/a-fixture-series/", "/pt/blog/series-one/", "/pt/blog/series-two/", "/pt/blog/notes-on-the-site/"]);
   assert.match(list("/pt/blog/"), /<time datetime="2026-12-10">2026-12-10<\/time>/);
   assert.doesNotMatch(list("/blog/"), /2026-12-10/);
 });
