@@ -326,9 +326,43 @@ describe("corpus posts", () => {
     }
   });
 
+  // F05-T07, AC1: a series is a page in each language, listing its parts in order
+  test("a series is a page in each language, its parts in order", () => {
+    const want = {
+      en: { name: "A fixture series", parts: [["/blog/series-one/", "The series begins"], ["/blog/series-two/", "The series goes on"]], other: "/pt/blog/series/a-fixture-series/" },
+      pt: { name: "Uma série de teste", parts: [["/pt/blog/series-one/", "A série começa"], ["/pt/blog/series-two/", "A série continua"]], other: "/blog/series/a-fixture-series/" },
+    };
+    for (const locale of ["en", "pt"]) {
+      const html = page(out, at(locale, "/blog/series/a-fixture-series/")), { name, parts, other } = want[locale];
+      assert.equal(/<html lang="([^"]+)"/.exec(html)[1], STRINGS[locale].lang);
+      assert.match(html, new RegExp(`<h1>${name}</h1>`));
+      assert.match(html, new RegExp(`<title>${name} · Blog · André de Castro Zorzo</title>`));
+      const list = /<ol class="series-parts">([\s\S]*?)<\/ol>/.exec(html)[1];
+      const links = [...list.matchAll(/<a href="([^"]+)">([^<]*)<\/a>/g)].map(([, href, text]) => [href, text]);
+      assert.deepEqual(links, parts);
+      assert.deepEqual([...list.matchAll(/<time datetime="([^"]+)">/g)].map(([, d]) => d), ["2026-12-01", "2026-12-05"]);
+      const switchLink = startTags(html).find(({ tag, attrs }) => tag === "a" && attrs["data-lang"]);
+      assert.equal(switchLink.attrs.href, other);
+    }
+  });
+
+  // F05-T07, AC2: the index and the series line link to the series page
+  test("the index and the series line link to the series page", () => {
+    for (const locale of ["en", "pt"]) {
+      const series = at(locale, "/blog/series/a-fixture-series/"), name = locale === "en" ? "A fixture series" : "Uma série de teste";
+      const list = /<ol class="corpus-list">([\s\S]*?)<\/ol>\s*<h2>/.exec(page(out, at(locale, "/blog/")))[1];
+      assert.match(list, new RegExp(`<a class="series-name" href="${series}">${name}</a>`));
+      for (const part of ["/blog/series-one/", "/blog/series-two/"]) {
+        const line = /<p class="series">([\s\S]*?)<\/p>/.exec(page(out, at(locale, part)))[1];
+        const links = [...line.matchAll(/<a href="([^"]+)">([^<]*)<\/a>/g)].map(([, href, text]) => [href, text]);
+        assert.deepEqual(links, [[series, name]], `${at(locale, part)}: only the series name is a link`);
+      }
+    }
+  });
+
   test("a corpus document that isn't a post is no blog page", () => {
     for (const locale of ["en", "pt"]) assert.ok(!existsSync(path.join(out, at(locale, "/blog/site-notes/"))));
-    assert.deepEqual(readdirSync(path.join(out, "blog")).sort(), [FIRST, SECOND, "index.html", "notes-on-the-site", "series-one", "series-two"].sort());
+    assert.deepEqual(readdirSync(path.join(out, "blog")).sort(), [FIRST, SECOND, "index.html", "notes-on-the-site", "series", "series-one", "series-two"].sort());
     assert.ok(textOf(byId(page(out, "/"), "faq")).includes("Which languages does he use?"));
     assert.ok(textOf(byId(page(out, "/"), "narrative")).includes("André builds systems that have to stay up."));
   });
@@ -342,7 +376,7 @@ describe("corpus posts", () => {
       assert.ok(html.indexOf('class="corpus-list"') < html.indexOf(`<h2>${rounds}</h2>`));
       assert.ok(html.indexOf(`<h2>${rounds}</h2>`) < html.indexOf('class="post-list"'));
       const list = /<ol class="corpus-list">([\s\S]*?)<\/ol>\s*<h2>/.exec(html)[1];
-      const hrefs = startTags(list).filter(({ tag }) => tag === "a").map(({ attrs }) => attrs.href);
+      const hrefs = startTags(list).filter(({ tag, attrs }) => tag === "a" && attrs.class !== "series-name").map(({ attrs }) => attrs.href);
       // newest `updated` first; a series by its newest part, its parts in order
       assert.deepEqual(hrefs, [at(locale, NOTES), at(locale, "/blog/series-one/"), at(locale, "/blog/series-two/")]);
       assert.ok(textOf(list).includes(locale === "en" ? "A fixture series" : "Uma série de teste"));
@@ -366,13 +400,41 @@ test("a changed corpus file changes its page at the next build", () => {
   assert.match(html, new RegExp(`<meta name="zorzo-api-commit" content="${commit}">`));
 });
 
+// F05-T07, AC1: a new `series` value in the corpus makes its page, with no code change
+test("a new series gets its page", () => {
+  const api = fixtureApi({ posts: true });
+  const corpus = path.join(api.dir, DOMAIN, "corpus");
+  const NAMES = { en: "Café & Code: the sequel!", pt: "Café e código: a sequência" };
+  const TITLES = { en: ["Brewing", "Pouring"], pt: ["Passando", "Servindo"] };
+  ["brew", "pour"].forEach((base, i) => {
+    for (const lang of ["en", "pt"]) {
+      writeFileSync(path.join(corpus, `${base}-${lang}.md`), [
+        "---", `doc_key: ${base}-${lang}`, `title: ${TITLES[lang][i]}`, "kind: post", `lang: ${lang}`, "authority: 2",
+        `source_url: https://zorzo.dev.br${lang === "en" ? "" : "/pt"}/blog/${base}/`, "updated: 2026-12-07", "reviewed_by_owner: true",
+        `series: "${NAMES[lang]}"`, `part: ${i + 1}`, "---", "# One", "", "Text.", "",
+      ].join("\n"));
+    }
+  });
+  commitApi(api.dir);
+  const result = astro("build", { rounds: fixtureRounds([]), api: api.dir });
+  assert.equal(result.status, 0, result.output);
+  for (const locale of ["en", "pt"]) {
+    const html = page(result.out, at(locale, "/blog/series/cafe-code-the-sequel/"));
+    assert.match(html, new RegExp(`<h1>${NAMES[locale].replace("&", "&amp;")}</h1>`));
+    const list = /<ol class="series-parts">([\s\S]*?)<\/ol>/.exec(html)[1];
+    assert.deepEqual([...list.matchAll(/<a href="([^"]+)">([^<]*)<\/a>/g)].map(([, href, text]) => [href, text]),
+      [[at(locale, "/blog/brew/"), TITLES[locale][0]], [at(locale, "/blog/pour/"), TITLES[locale][1]]]);
+    assert.ok(existsSync(path.join(result.out, at(locale, "/blog/series/a-fixture-series/index.html"))));
+  }
+});
+
 test("each index lists the corpus posts by its own language's updated date", () => {
   const api = fixtureApi({ posts: true });
   edit(path.join(api.dir, DOMAIN, "corpus", "series-two-pt.md"), "updated: 2026-12-05", "updated: 2026-12-10");
   const result = astro("build", { rounds: fixtureRounds([]), api: api.dir });
   assert.equal(result.status, 0, result.output);
   const list = (urlPath) => /<ol class="corpus-list">([\s\S]*?)<\/ol>\s*(?:<h2>|<footer)/.exec(page(result.out, urlPath))[1];
-  const order = (urlPath) => startTags(list(urlPath)).filter(({ tag }) => tag === "a").map(({ attrs }) => attrs.href);
+  const order = (urlPath) => startTags(list(urlPath)).filter(({ tag, attrs }) => tag === "a" && attrs.class !== "series-name").map(({ attrs }) => attrs.href);
   assert.deepEqual(order("/blog/"), ["/blog/notes-on-the-site/", "/blog/series-one/", "/blog/series-two/"]);
   assert.deepEqual(order("/pt/blog/"), ["/pt/blog/series-one/", "/pt/blog/series-two/", "/pt/blog/notes-on-the-site/"]);
   assert.match(list("/pt/blog/"), /<time datetime="2026-12-10">2026-12-10<\/time>/);

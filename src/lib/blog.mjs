@@ -5,6 +5,12 @@
 import { getCollection, getEntry } from "astro:content";
 
 const folderOf = (id) => id.split("/")[0];
+
+/**
+ * A series' slug, its page's folder (/blog/series/<slug>/), from its English name: lowercase, accents dropped, every
+ * run of other characters a hyphen, none at the ends ("How this was built" → how-this-was-built).
+ */
+export const seriesSlug = (name) => name.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 const newestFirst = (a, b) => (a < b ? 1 : a > b ? -1 : 0);
 
 /** Every round, newest first: { name, date, posts: { en, pt }, results }. */
@@ -23,7 +29,7 @@ export async function rounds() {
 /**
  * Every corpus post, newest `updated` first (the English file's): { slug, dates: { en, pt }, posts: { en, pt },
  * series }, `dates` each language's `updated`, where
- * `series` is null or { name: { en, pt }, part, of, parts, prev, next }: `parts` the series' posts in order, prev
+ * `series` is null or { slug, name: { en, pt }, part, of, parts, prev, next }: `parts` the series' posts in order, prev
  * and next the neighbouring parts or null. Read once per build.
  */
 let corpus = null;
@@ -49,7 +55,7 @@ async function readCorpusPosts() {
     parts.sort((a, b) => a.posts.en.data.part - b.posts.en.data.part);
     parts.forEach((post, i) => {
       const { en, pt } = post.posts;
-      post.series = { name: { en: en.data.series, pt: pt.data.series }, part: en.data.part, of: parts.length, parts, prev: parts[i - 1] ?? null, next: parts[i + 1] ?? null };
+      post.series = { slug: seriesSlug(en.data.series), name: { en: en.data.series, pt: pt.data.series }, part: en.data.part, of: parts.length, parts, prev: parts[i - 1] ?? null, next: parts[i + 1] ?? null };
     });
   }
   return all.sort((a, b) => newestFirst(a.dates.en, b.dates.en) || newestFirst(b.slug, a.slug));
@@ -70,6 +76,23 @@ export async function corpusList(locale) {
     }
   }
   return items;
+}
+
+/** Every series, by its slug: [{ slug, name: { en, pt }, parts }], `parts` its posts in order. */
+export async function seriesList() {
+  const bySlug = new Map();
+  for (const post of await corpusPosts()) {
+    if (post.series && !bySlug.has(post.series.slug)) {
+      const { slug, name, parts } = post.series;
+      bySlug.set(slug, { slug, name, parts });
+    }
+  }
+  return [...bySlug.values()];
+}
+
+/** getStaticPaths for a locale's series pages, /blog/series/<slug>/. */
+export async function seriesPaths(locale) {
+  return (await seriesList()).map((series) => ({ params: { series: series.slug }, props: { series, locale } }));
 }
 
 /** A corpus post's figures, in page order: [{ image, section: { en, pt }, alt: { en, pt }, caption? }]. */

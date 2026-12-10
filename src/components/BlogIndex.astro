@@ -1,6 +1,6 @@
 ---
 // The blog index in one language (docs/lld.md, "Blog"): first the corpus posts, the lasting explanations, newest
-// `updated` first, a series as its name and its parts in order, placed by its newest part; then the rounds, a dated
+// `updated` first, a series as its name, linking to its page, and its parts in order, placed by its newest part; then the rounds, a dated
 // log, newest first. The note that the first post is coming shows only with neither.
 import Base from "../layouts/Base.astro";
 import BlogBar from "./BlogBar.astro";
@@ -24,7 +24,7 @@ const title = (post: any) => post.posts[locale].data.title;
     {posts.length > 0 && (
       <ol class="corpus-list">
         {posts.map((item) => item.posts[0].series
-          ? <li class="corpus-series"><time datetime={item.date}>{item.date}</time> <span class="series-name">{item.posts[0].series.name[locale]}</span><ol>{item.posts.map((post) => <li><a href={href(post)}>{title(post)}</a></li>)}</ol></li>
+          ? <li class="corpus-series"><time datetime={item.date}>{item.date}</time> <a class="series-name" href={localePath(locale, `/blog/series/${item.posts[0].series.slug}/`)}>{item.posts[0].series.name[locale]}</a><ol>{item.posts.map((post) => <li><a href={href(post)}>{title(post)}</a></li>)}</ol></li>
           : <li><time datetime={item.date}>{item.date}</time> <a href={href(item.posts[0])}>{title(item.posts[0])}</a></li>)}
       </ol>
     )}

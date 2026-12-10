@@ -1,0 +1,8 @@
+---
+// A series page in English (docs/lld.md, "Blog").
+import SeriesPage from "../../../components/SeriesPage.astro";
+import { seriesPaths } from "../../../lib/blog.mjs";
+
+export const getStaticPaths = () => seriesPaths("en");
+---
+<SeriesPage {...Astro.props} />
