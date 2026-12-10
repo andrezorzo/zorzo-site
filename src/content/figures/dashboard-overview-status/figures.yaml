@@ -1,4 +1,4 @@
-# The figure of the corpus post dashboard-overview-status (zorzo-api F04-T12), closing the section it names.
+# The figure of the corpus post dashboard-overview-status (zorzo-api F04-T12).
 figures:
   - image: ./overview-status.png
     section: {en: "Today's budget", pt: "Orçamento de hoje"}
