@@ -38,7 +38,7 @@ zorzo-api's domain folder from the checkout at `ZORZO_API_DIR` (default `../zorz
 | Add a blog post | a round folder in `src/content/rounds/<YYYY-MM-DD>-<slug>/` with its results files and the reviewed `post-en.md` / `post-pt.md`; or a corpus post, a reviewed `<base>-en.md` / `<base>-pt.md` pair of kind `post` in zorzo-api's corpus (no zorzo-site commit), with its images in `src/content/figures/<base>/figures.yaml` beside them; `npm run build` (`ZORZO_API_DIR=<checkout>` for an unmerged post) checks it (`docs/lld.md`, "Blog") |
 | Refresh the test fixture | in zorzo-api, ingest `tests/fixtures/corpus` with `EMBEDDER=fake APP_ENV=local --activate` into an empty database and `DATA_DIR`, then copy that folder to `tests/fixtures/data/` |
 | Refresh the recorded streams | with that database, run the API with `EMBEDDER=fake RERANKER=fake APP_ENV=local` (a `LIMITS_FILE` copy with a short `ping_interval` puts `: ping` comments in the streams), then `python3 tools/record_streams.py http://127.0.0.1:<port>`; the error stream stays as written |
-| Rebuild the brain data | download the mesh (see `tools/build_brain.py`), then `uv run tools/build_brain.py` |
+| Rebuild the brain data | download the mesh (see `tools/build_brain.py`), then `uv run tools/build_brain.py`; to move or add only a hub (the list is in `tools/hubs.py`), `uv run tools/hubs.py`, which re-places the hubs in the committed `brain.json` with no mesh |
 | Rebuild the still image | `npm run serve`, then `uv run tools/make_poster.py` |
 
 ## Code practices
