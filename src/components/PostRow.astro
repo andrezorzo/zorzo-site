@@ -1,0 +1,14 @@
+---
+// A dated row of a blog list (the index, a series page): the date, then the title linking to the page; anything in
+// the default slot follows the link (a series' parts).
+interface Props {
+  date: string;
+  href: string;
+  title: string;
+  class?: string;
+  /** the link's class */
+  linkClass?: string;
+}
+const { date, href, title, class: rowClass, linkClass } = Astro.props;
+---
+<li class={rowClass}><time datetime={date}>{date}</time> <a class={linkClass} href={href}>{title}</a><slot /></li>

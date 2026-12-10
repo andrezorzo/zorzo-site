@@ -2,10 +2,11 @@
 // The PT · EN switch: a link to the same page in the other language, which works without JavaScript. Following
 // it saves the choice (the script in Base.astro), so the root's redirect respects it.
 import { localePath, strings } from "../i18n/index.mjs";
+import type { Locale } from "../i18n/locale";
 
-interface Props { locale: "en" | "pt"; path: string }
+interface Props { locale: Locale; path: string }
 const { locale, path } = Astro.props;
-const items = (["pt", "en"] as const).map((l) => ({ l, label: l.toUpperCase(), href: localePath(l, path), hreflang: strings[l].hreflang }));
+const items = (["pt", "en"] as const).map((l) => ({ l, label: l.toUpperCase(), href: localePath(l, path), hreflang: strings[l].lang }));
 ---
 <nav class="lang" aria-label="Idioma / Language">
   {items.map(({ l, label, href, hreflang }, i) => (

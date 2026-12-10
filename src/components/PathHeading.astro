@@ -1,0 +1,11 @@
+---
+// A heading with the `~/andre/` path before its text, as the home page's sections and the blog index write it; the
+// path is decoration, hidden from screen readers.
+interface Props {
+  level: 1 | 2;
+  id?: string;
+}
+const { level, id } = Astro.props;
+const Heading = `h${level}`;
+---
+<Heading id={id}><span class="path" aria-hidden="true">~/andre/</span><slot /></Heading>

@@ -4,12 +4,14 @@
 import Base from "../layouts/Base.astro";
 import CorpusSection from "./CorpusSection.astro";
 import LangSwitch from "./LangSwitch.astro";
-import RootRedirect from "./RootRedirect.astro";
+import PathHeading from "./PathHeading.astro";
 import { localePath, strings } from "../i18n/index.mjs";
 import { seriesList } from "../lib/blog.mjs";
+import { AUTHOR } from "../lib/site.mjs";
 import { HUB_SERIES } from "../scripts/hub-series.js";
+import type { Locale } from "../i18n/locale";
 
-interface Props { locale: "en" | "pt" }
+interface Props { locale: Locale }
 const { locale } = Astro.props;
 const t = strings[locale];
 const NBSP = " ";
@@ -27,8 +29,7 @@ const PROJECTS = [
 const allSeries = await seriesList();
 const hubSeries = Object.values(HUB_SERIES).flatMap((slug) => allSeries.filter((series) => series.slug === slug).slice(0, 1));
 ---
-<Base locale={locale} path="/" title={t.head.title} description={t.head.description} ogTitle={t.head.ogTitle} ogDescription={t.head.ogDescription} ogType="profile">
-  <Fragment slot="first">{locale === "en" && <RootRedirect />}</Fragment>
+<Base locale={locale} path="/" title={t.head.title} description={t.head.description} ogTitle={t.head.ogTitle} ogDescription={t.head.ogDescription} ogType="profile" redirect={locale === "en"}>
   <Fragment slot="head">
     <noscript><style is:inline>.stage .ask, .stage .ask-below { display: none; } .stage .hub-list { display: flex; } #typed::before { content: attr(data-text); } @media (max-aspect-ratio: 17/20) { .stage .intro { top: auto; bottom: calc(var(--nav-bottom) + var(--nav-clear)); } }</style></noscript>
   </Fragment>
@@ -51,7 +52,7 @@ const hubSeries = Object.values(HUB_SERIES).flatMap((slug) => allSeries.filter((
     <LangSwitch locale={locale} path="/" />
     <section class="intro" id="intro">
       <p class="term"><span class="term-path">~/andre $</span> <span id="typed" data-text={t.hero.typed}></span><span class="cursor" aria-hidden="true">_</span></p>
-      <h1 class="name">André de Castro Zorzo</h1>
+      <h1 class="name">{AUTHOR}</h1>
       <p class="role" id="role">{t.hero.role}</p>
       <nav class="hub-list" id="hubList" aria-label="Links">
         <a href="/andre-zorzo-resume.pdf" download>{t.hero.resume}</a>
@@ -83,7 +84,7 @@ const hubSeries = Object.values(HUB_SERIES).flatMap((slug) => allSeries.filter((
 
   <div class="content" id="content">
     <section class="block" id="career" aria-labelledby="career-sec-h">
-      <h2 id="career-sec-h"><span class="path" aria-hidden="true">~/andre/</span>{t.career.heading}</h2>
+      <PathHeading level={2} id="career-sec-h">{t.career.heading}</PathHeading>
       <p class="lede">{t.career.lede}</p>
       <p class="lede-sub">{t.career.ledeSub}</p>
       <div class="career" aria-labelledby="career-h">
@@ -132,7 +133,7 @@ const hubSeries = Object.values(HUB_SERIES).flatMap((slug) => allSeries.filter((
     </section>
 
     <section class="block" id="projects" aria-labelledby="proj-h">
-      <h2 id="proj-h"><span class="path" aria-hidden="true">~/andre/</span>{t.projects.heading}</h2>
+      <PathHeading level={2} id="proj-h">{t.projects.heading}</PathHeading>
       <ul class="repos" id="repos">
         {PROJECTS.map(({ key, name, lang, links }) => (
           <li>
@@ -154,12 +155,12 @@ const hubSeries = Object.values(HUB_SERIES).flatMap((slug) => allSeries.filter((
     </section>
 
     <section class="block" id="faq" aria-labelledby="faq-h">
-      <h2 id="faq-h"><span class="path" aria-hidden="true">~/andre/</span>{t.faq.heading}</h2>
+      <PathHeading level={2} id="faq-h">{t.faq.heading}</PathHeading>
       <CorpusSection name="faq" locale={locale} />
     </section>
 
     <section class="block contact" id="contact" aria-labelledby="contact-h">
-      <h2 id="contact-h"><span class="path" aria-hidden="true">~/andre/</span>{t.contact.heading}</h2>
+      <PathHeading level={2} id="contact-h">{t.contact.heading}</PathHeading>
       <p>{t.contact.body}</p>
       <ul class="links">
         <li><a class="primary" href="mailto:andre_zorzo@yahoo.com">{t.contact.email}</a></li>
@@ -170,7 +171,7 @@ const hubSeries = Object.values(HUB_SERIES).flatMap((slug) => allSeries.filter((
       </ul>
     </section>
     <footer class="foot">
-      <p>© <span id="yr">2026</span> André de Castro Zorzo</p>
+      <p>© <span id="yr">2026</span> {AUTHOR}</p>
       <p class="foot-privacy" id="footPrivacy">{t.footer.privacy}</p>
       <!-- English in both languages on purpose: the Llama license asks for this exact phrase, "Built with Llama". -->
       <p class="foot-credit">Built with Llama</p>

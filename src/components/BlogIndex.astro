@@ -2,35 +2,38 @@
 // The blog index in one language (docs/lld.md, "Blog"): first the corpus posts, the lasting explanations, newest
 // `updated` first, a series as its name, linking to its page, and its parts in order, placed by its newest part; then the rounds, a dated
 // log, newest first. The note that the first post is coming shows only with neither.
-import Base from "../layouts/Base.astro";
-import BlogBar from "./BlogBar.astro";
+import BlogShell from "./BlogShell.astro";
+import PathHeading from "./PathHeading.astro";
+import PostRow from "./PostRow.astro";
 import { localePath, strings } from "../i18n/index.mjs";
+import type { Locale } from "../i18n/locale";
 import { corpusList, rounds } from "../lib/blog.mjs";
 
-interface Props { locale: "en" | "pt" }
+interface Props { locale: Locale }
 const { locale } = Astro.props;
 const t = strings[locale];
-const AUTHOR = "André de Castro Zorzo";
 const [all, posts] = await Promise.all([rounds(), corpusList(locale)]);
-const href = (post: any) => localePath(locale, `/blog/${post.slug}/`);
-const title = (post: any) => post.posts[locale].data.title;
+const href = (post: { slug: string }) => localePath(locale, `/blog/${post.slug}/`);
+const title = (post: { posts: Record<Locale, { data: { title: string } }> }) => post.posts[locale].data.title;
 ---
-<Base locale={locale} path="/blog/" title={`Blog · ${AUTHOR}`} description={t.blog.blurb} ogType="website">
-  <main class="content blog">
-    <BlogBar locale={locale} path="/blog/" />
-    <h1><span class="path" aria-hidden="true">~/andre/</span>blog</h1>
-    <p class="lede">{t.blog.blurb}</p>
-    {posts.length > 0 && <h2>{t.blog.posts}</h2>}
-    {posts.length > 0 && (
+<BlogShell locale={locale} path="/blog/" title="Blog" description={t.blog.blurb} ogType="website">
+  <PathHeading level={1}>blog</PathHeading>
+  <p class="lede">{t.blog.blurb}</p>
+  {posts.length > 0 && (
+    <Fragment>
+      <h2>{t.blog.posts}</h2>
       <ol class="corpus-list">
-        {posts.map((item) => item.posts[0].series
-          ? <li class="corpus-series"><time datetime={item.date}>{item.date}</time> <a class="series-name" href={localePath(locale, `/blog/series/${item.posts[0].series.slug}/`)}>{item.posts[0].series.name[locale]}</a><ol>{item.posts.map((post) => <li><a href={href(post)}>{title(post)}</a></li>)}</ol></li>
-          : <li><time datetime={item.date}>{item.date}</time> <a href={href(item.posts[0])}>{title(item.posts[0])}</a></li>)}
+        {posts.map(({ date, posts: [first, ...rest] }) => first.series
+          ? <PostRow class="corpus-series" linkClass="series-name" date={date} href={localePath(locale, `/blog/series/${first.series.slug}/`)} title={first.series.name[locale]}><ol>{[first, ...rest].map((post) => <li><a href={href(post)}>{title(post)}</a></li>)}</ol></PostRow>
+          : <PostRow date={date} href={href(first)} title={title(first)} />)}
       </ol>
-    )}
-    {all.length > 0 && <h2>{t.blog.rounds}</h2>}
-    {all.length > 0 && <ol class="post-list">{all.map((round) => <li><time datetime={round.date}>{round.date}</time> <a href={localePath(locale, `/blog/${round.name}/`)}>{round.posts[locale].data.title}</a></li>)}</ol>}
-    {!all.length && !posts.length && <p class="note">{t.blog.empty}</p>}
-    <footer class="foot"><p><a href={localePath(locale, "/")}>{AUTHOR}</a></p></footer>
-  </main>
-</Base>
+    </Fragment>
+  )}
+  {all.length > 0 && (
+    <Fragment>
+      <h2>{t.blog.rounds}</h2>
+      <ol class="post-list">{all.map((round) => <PostRow date={round.date} href={localePath(locale, `/blog/${round.name}/`)} title={round.posts[locale].data.title} />)}</ol>
+    </Fragment>
+  )}
+  {!all.length && !posts.length && <p class="note">{t.blog.empty}</p>}
+</BlogShell>
