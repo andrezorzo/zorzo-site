@@ -58,7 +58,6 @@ html { scroll-behavior: smooth; }
   border: 1px solid rgba(216, 254, 254, .4); color: var(--mint-hi); text-decoration: none; font-size: calc(11.5 * var(--px));
 }
 .card a:hover { border-color: var(--amber); color: var(--amber); }
-.card .soon { color: var(--lilac-dim); }
 
 .leader { inset: 0; width: 100%; height: 100%; z-index: 4; pointer-events: none; opacity: 0; transition: opacity .16s ease; overflow: visible; }
 .leader.is-on { opacity: 1; }
@@ -298,12 +297,14 @@ svg.cite-lines circle { fill: none; stroke: var(--amber); stroke-width: 1.3; }
    Same voice as the hero: mono, mint/lilac on near-black, amber = now. Left edge aligned with the intro. */
 :root { --text: #CFE7E8; --muted: #8E8BBE; --rule: rgba(192, 192, 224, .16); --measure: 68ch; }
 
-.more {
+/* the hero's navigation: one link per section below */
+.sections {
   position: absolute; left: 50%; bottom: calc(10px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 4;
-  font-size: 11px; color: var(--lilac-dim); text-decoration: none; letter-spacing: .03em; padding: 6px 10px; white-space: nowrap;
+  display: flex; gap: 0 14px; font-size: 11px; letter-spacing: .03em; white-space: nowrap;
 }
-.more:hover, .more:focus-visible { color: var(--mint-hi); }
-.has-answer .more { opacity: 0; pointer-events: none; }
+.sections a { padding: 6px 4px; color: var(--lilac-dim); text-decoration: none; }
+.sections a:hover, .sections a:focus-visible { color: var(--mint-hi); }
+.has-answer .sections { opacity: 0; pointer-events: none; }
 
 .content {
   /* same left edge as the hero intro (80 stage px) */
@@ -314,7 +315,11 @@ svg.cite-lines circle { fill: none; stroke: var(--amber); stroke-width: 1.3; }
 .content :focus-visible { outline: 2px solid var(--amber); outline-offset: 3px; }
 .content a { color: var(--mint-hi); text-underline-offset: .2em; text-decoration-thickness: 1px; }
 .content a:hover { text-decoration-thickness: 2px; }
-.block { padding-top: clamp(72px, 10vw, 128px); scroll-margin-top: 24px; }
+.block { --gap: clamp(72px, 10vw, 128px); padding-top: var(--gap); }
+/* a link to a section puts its heading, not the gap above it, near the top of the screen */
+.block { scroll-margin-top: calc(24px - var(--gap)); }
+/* section text runs to the column's edge, the career strip's, on every screen; no reading measure */
+.block :is(.lede, .lede-sub, .doc, .note) { max-width: none; }
 .block h2 { margin: 0 0 28px; font-weight: 500; font-size: clamp(22px, 2.6vw, 30px); line-height: 1.2; color: var(--mint-hi); letter-spacing: -.01em; }
 .block h2 .path { color: var(--lilac-dim); font-weight: 400; }
 .block h3 { margin: 0; font-weight: 500; font-size: 17px; line-height: 1.35; color: var(--mint-hi); }
@@ -353,20 +358,17 @@ svg.cite-lines circle { fill: none; stroke: var(--amber); stroke-width: 1.3; }
 .roles .when { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
 .roles p { margin: 6px 0 0; font-size: 14.5px; }
 
-.work { display: grid; gap: 40px; grid-template-columns: 1fr; }
-@media (min-width: 880px) { .work { grid-template-columns: repeat(2, 1fr); gap: 48px 56px; } }
-.work article { padding-left: 16px; border-left: 1px solid rgba(216, 254, 254, .32); }
-.work .ctx { margin: 2px 0 10px; color: var(--muted); font-size: 13px; }
-.work article p { margin: 0; max-width: var(--measure); }
-.tags { display: flex; flex-wrap: wrap; gap: 6px; margin: 14px 0 0; padding: 0; list-style: none; }
-.tags li { font-size: 12px; padding: 1px 8px; border: 1px solid var(--rule); border-radius: 4px; color: var(--lilac); }
-
 .repos { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--rule); }
-.repos li { display: grid; gap: 4px 24px; grid-template-columns: 1fr; padding: 16px 0; border-bottom: 1px solid var(--rule); }
-@media (min-width: 720px) { .repos li { grid-template-columns: 14rem 1fr auto; align-items: baseline; } }
-.repos .repo-name { font-weight: 500; }
-.repos .desc { max-width: var(--measure); }
+.repos li { padding: 16px 0; border-bottom: 1px solid var(--rule); }
+.repos summary { display: grid; gap: 4px 24px; grid-template-columns: 1fr; }
+@media (min-width: 720px) {
+  .repos summary { grid-template-columns: 14rem 1fr auto; align-items: baseline; }
+  .repo-more { padding-left: calc(14rem + 24px); }
+}
+.repos .repo-name { font-weight: 500; color: var(--mint-hi); }
 .repos .lang-tag { color: var(--muted); font-size: 13px; }
+.repo-more p { margin: 10px 0 0; }
+.repo-links { display: flex; flex-wrap: wrap; gap: 4px 18px; }
 .note { max-width: var(--measure); margin: 16px 0 0; color: var(--muted); }
 
 /* FAQ and career narrative, built from the corpus files (LLD, "Corpus sections");
@@ -389,7 +391,27 @@ svg.cite-lines circle { fill: none; stroke: var(--amber); stroke-width: 1.3; }
 .doc th, .doc td { padding: 8px 12px 8px 0; border-bottom: 1px solid var(--rule); text-align: left; vertical-align: top; }
 .doc th { font-weight: 500; color: var(--lilac); }
 
-.contact p { max-width: var(--measure); margin: 0; font-size: 17px; color: var(--mint-hi); }
+/* parts that open and close in place (<details>; ui/disclose.js animates them): the FAQ's questions, the
+   narrative's "read more", the projects. The marker turns while a part is open. */
+.content summary { list-style: none; cursor: pointer; }
+.content summary::-webkit-details-marker { display: none; }
+.doc > details { margin-top: 20px; }
+.doc > details > summary h4 { margin: 0; }
+.doc summary h4::before, .repos .repo-name::before { content: ">"; display: inline-block; width: 1ch; margin-right: 1ch; text-align: center; color: var(--mint); transition: transform .24s ease-out; }
+.doc details[open] > summary h4::before, .repos details[open] .repo-name::before { transform: rotate(90deg); }
+.read-more { margin-top: 12px; }
+.read-more > summary { width: fit-content; color: var(--mint-hi); text-decoration: underline; text-underline-offset: .2em; text-decoration-thickness: 1px; }
+.read-more > summary:hover { text-decoration-thickness: 2px; }
+details:not([open]) > summary .when-open, details[open] > summary .when-closed { display: none; }
+@media (prefers-reduced-motion: reduce) { .doc summary h4::before, .repos .repo-name::before { transition: none; } }
+
+/* each section comes in from below as it scrolls into view (ui/reveal.js); hidden only under html.reveal, which
+   the module sets only without reduced motion, so without JavaScript every section shows. Its children move, not
+   the block, so a link to the section scrolls to where its heading rests, not where it is while it comes in */
+html.reveal .block > * { opacity: 0; transform: translateY(24px); transition: opacity .5s ease-out, transform .5s ease-out; }
+html.reveal .block.is-in > * { opacity: 1; transform: none; }
+
+.contact p { margin: 0; font-size: 17px; color: var(--mint-hi); }
 .links { display: flex; flex-wrap: wrap; gap: 10px; margin: 28px 0 0; padding: 0; list-style: none; }
 .content .links a {
   display: inline-block; padding: 10px 16px; border: 1px solid rgba(192, 192, 224, .3); border-radius: 6px;
@@ -401,7 +423,7 @@ svg.cite-lines circle { fill: none; stroke: var(--amber); stroke-width: 1.3; }
 .foot p { margin: 0; }
 .foot .foot-privacy { max-width: var(--measure); margin-top: 8px; }
 .foot .foot-credit { margin-top: 8px; }
-@media (max-aspect-ratio: 17/20) { .more { bottom: calc(80px + env(safe-area-inset-bottom) + var(--ex)); } }
+@media (max-aspect-ratio: 17/20) { .sections { bottom: calc(80px + env(safe-area-inset-bottom) + var(--ex)); } }
 /* the hero's glow fades into the page below (no hard edge where the stage ends) */
 .stage::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 16%; background: linear-gradient(rgba(0, 1, 4, 0), var(--ink-0)); pointer-events: none; }
 

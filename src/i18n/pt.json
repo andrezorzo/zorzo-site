@@ -18,7 +18,8 @@
     "newConversation": "Nova conversa",
     "privacy": "Sobretudo free tiers de IA: perguntas podem ser usadas para treino. Não digite dados pessoais.",
     "resume": "Currículo (PDF)",
-    "more": "carreira · trabalhos · perguntas · contato"
+    "nav": { "label": "Seções", "career": "carreira", "projects": "projetos", "faq": "perguntas", "contact": "contato" },
+    "how": "Como este site funciona"
   },
   "career": {
     "heading": "carreira",
@@ -37,17 +38,13 @@
       "government": "Primeiro emprego: portal da intranet do estado em PHP e os servidores Linux onde ele rodava."
     }
   },
-  "work": {
-    "heading": "trabalhos",
-    "soc": { "title": "O painel do SOC", "body": "Painel de incidentes em tempo real projetado na sala de operações, agregando dezenas de incidentes por minuto de todos os clientes. Redis como store principal, alimentado por polling e por um endpoint push, para nenhum analista agir sobre uma visão desatualizada." },
-    "correlation": { "title": "Correlação de ameaças entre clientes", "body": "Assumi um pipeline ETL inacabado, entreguei sozinho e mantive por anos. Ele alimentava o Elasticsearch para os analistas enxergarem um mesmo ataque atingindo vários clientes ao mesmo tempo." },
-    "datacenter": { "title": "Multi-datacenter para compliance no Reino Unido", "body": "Visibilidade total e failover entre datacenters, e a migração de EC2 para ECS." },
-    "distributed": "Sistemas distribuídos",
-    "cms": { "title": "Um CMS que agentes de IA conseguem operar", "body": "API REST serverless em Lambda e API Gateway, exposta via MCP para um assistente de IA criar e editar o conteúdo do site diretamente." }
-  },
+  "narrative": { "readMore": "Ler mais", "readLess": "Ler menos" },
   "projects": {
     "heading": "projetos",
-    "prosa": "Busca semântica em PDFs técnicos que responde com a seção e a página exatas.",
+    "prosa": { "line": "Busca semântica em PDFs técnicos que responde com a seção e a página exatas.", "details": "Em estágio inicial e local: indexa os PDFs e cita a seção e a página que leu." },
+    "site": { "line": "Este site: um agente de IA que responde perguntas sobre o meu trabalho a partir de fontes revisadas.", "details": "O backend (API, ingestão, avaliações, painel) no zorzo-api, o front e o cérebro 3D no zorzo-site; o blog conta como foi feito e como é avaliado." },
+    "botb": { "line": "Combate de robôs no navegador.", "details": "Um jogo que eu construo sozinho, um desejo antigo." },
+    "artescalc": { "line": "Um sistema de orçamentos usado todo dia por um ateliê familiar de macramê.", "details": "Feito com desenvolvimento assistido por IA." },
     "noteBefore": "Projetos novos aparecem primeiro no ",
     "noteAfter": "."
   },

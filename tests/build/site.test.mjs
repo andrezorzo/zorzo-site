@@ -69,8 +69,10 @@ describe("the fixture site", () => {
         for (const line of expected[locale][id]) assert.ok(textOf(section).includes(line), `#${id} says "${line}"`);
         for (const line of expected[other][id]) assert.ok(!textOf(section).includes(line), `#${id} doesn't say "${line}"`);
       }
-      // `#` sits under the section's h2: the corpus headings start at h3, with no id that could clash with the page's
-      assert.match(byId(html, "faq"), /<h3>FAQ<\/h3>/);
+      // the FAQ's title (`#`, an h3) is dropped, since the section's h2 names it; each question (`##`, an h4) opens its
+      // answer in a part, and no heading keeps an id that could clash with the page's
+      assert.doesNotMatch(byId(html, "faq"), /<h3>/);
+      assert.ok(byId(html, "faq").includes(`<details><summary><h4>${expected[locale].faq[0]}</h4></summary>`));
       assert.equal(html.match(/id="faq"/g).length, 1);
     }
   });

@@ -1,7 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
 
 // F02-T02, AC3 (F05-T01): the FAQ and the career narrative, built from the corpus, read in full below the brain,
-// each page with its own language's sections, with or without JavaScript.
+// each page with its own language's sections, with or without JavaScript. Since F05-T06 their parts start closed:
+// the tests open each one (a click on its summary, which works without JavaScript too) before counting.
 
 const SECTIONS = ["#faq", "#narrative"];
 const TEXT = ":is(h3, h4, h5, h6, p, li, th, td)";
@@ -21,12 +22,24 @@ async function rendered(page: Page, selector: string) {
   }));
 }
 
+/** Opens every closed part of the given sections and waits until each is open and still. */
+async function openParts(page: Page, sections = SECTIONS) {
+  const parts = page.locator(sections.map((s) => `${s} details`).join(", "));
+  for (let i = 0; i < await parts.count(); i++) {
+    const part = parts.nth(i);
+    await part.locator(":scope > summary").click();
+    await expect(part).toHaveAttribute("open");
+  }
+  await expect.poll(() => parts.evaluateAll((els) => els.flatMap((el) => el.getAnimations({ subtree: true })).length)).toBe(0);
+}
+
 test.describe("with JavaScript off", () => {
   test.use({ javaScriptEnabled: false });
 
   test("the FAQ and narrative read with JavaScript off", async ({ page }) => {
     for (const { path, lang } of PAGES) {
       await page.goto(path);
+      await openParts(page);
       for (const section of SECTIONS) {
         await expect(page.locator(`${section} .doc`)).toHaveCount(1);
         await expect(page.locator(`${section} .doc`)).toHaveAttribute("lang", lang);
@@ -57,6 +70,7 @@ test("each page has its own language's sections", async ({ page }) => {
       await expect(page.locator(`${section} .doc`)).toHaveAttribute("lang", lang);
       await expect(page.locator(`${section} .doc`)).toBeVisible();
     }
+    await openParts(page);
     const visible = await rendered(page, textOf());
     expect(visible.shown).toBe(visible.total);
   }

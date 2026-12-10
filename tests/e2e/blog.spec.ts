@@ -43,6 +43,32 @@ test("the blog hub opens the index and the index opens the post", async ({ page 
   await expectIndexOpensThePost(page);
 });
 
+// F05-T06, AC8: the "How this site works" card links to the post in the page's language, not "coming soon"
+test("the how card opens its post", async ({ page }) => {
+  for (const { path, title, name, href } of [
+    { path: "/", title: "How this site works", name: "Read the post", href: "/blog/how-the-site-works/" },
+    { path: "/pt/", title: "Como este site funciona", name: "Ler o post", href: "/pt/blog/how-the-site-works/" },
+  ]) {
+    await page.goto(path);
+    await expect(page.locator("#stage")).toHaveClass(/(^|\s)gl(\s|$)/);
+    const label = page.locator("#labels .label", { hasText: new RegExp(`^${title}$`) });
+    await expect(label).toBeVisible();
+    const card = page.locator("#card");
+    await expect(async () => {
+      const box = (await label.boundingBox())!;
+      const flipped = await label.evaluate((el) => el.classList.contains("flip"));
+      await page.mouse.click(flipped ? box.x + box.width + 8 : box.x - 6, box.y + 8);
+      await expect(card.locator("h3")).toHaveText(title, { timeout: 1000 });
+    }).toPass();
+    const link = card.getByRole("link", { name, exact: true });
+    await expect(link).toHaveAttribute("href", href);
+    await expect(card).not.toContainText(/coming soon|em breve/);
+    await link.dispatchEvent("click");
+    await expect(page).toHaveURL(new RegExp(`${href}$`));
+    await expect(page.locator(".post h1")).toBeVisible();
+  }
+});
+
 test("the no-WebGL hub list opens the blog index", async ({ page }) => {
   await withoutWebGL(page);
   await page.goto("/");

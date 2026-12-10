@@ -41,7 +41,7 @@ const T = {
     hubs: {
       resume:   { title: "Currículo", body: "20+ anos de backend, remoto para os EUA desde 2006. Python, AWS, IA aplicada.", link: ["Baixar PDF", "/andre-zorzo-resume.pdf"] },
       projects: { title: "Projetos", body: "Prosa (busca semântica em PDFs técnicos) · Battle of the Bits (jogo de robôs no navegador).", link: ["Ver projetos", "#projects"] },
-      how:      { title: "Como este site funciona", body: "RAG + agente com limites de passo e custo. Spec e traces públicos quando o backend entrar no ar.", soon: "em breve" },
+      how:      { title: "Como este site funciona", body: "RAG + agente com limites de passo e custo. Spec e traces públicos quando o backend entrar no ar.", link: ["Ler o post", "/pt/blog/how-the-site-works/"] },
       blog:     { title: "Blog", body: "Notas de construção: o que eu medi, o que errei, o que mudou.", link: ["Ler o blog", "/pt/blog/"] },
       contact:  { title: "Contato", body: "Vagas remotas e contratos.", link: ["Falar comigo", "#contact"] },
     },
@@ -98,7 +98,7 @@ const T = {
     hubs: {
       resume:   { title: "Résumé", body: "20+ years of backend, remote for US companies since 2006. Python, AWS, applied AI.", link: ["Download PDF", "/andre-zorzo-resume.pdf"] },
       projects: { title: "Projects", body: "Prosa (semantic search over technical PDFs) · Battle of the Bits (robot combat in the browser).", link: ["See projects", "#projects"] },
-      how:      { title: "How this site works", body: "RAG + an agent with step and cost limits. Spec and traces go public with the backend.", soon: "coming soon" },
+      how:      { title: "How this site works", body: "RAG + an agent with step and cost limits. Spec and traces go public with the backend.", link: ["Read the post", "/blog/how-the-site-works/"] },
       blog:     { title: "Blog", body: "Build notes: what I measured, what I got wrong, what changed.", link: ["Read the blog", "/blog/"] },
       contact:  { title: "Contact", body: "Remote roles and contracts.", link: ["Get in touch", "#contact"] },
     },

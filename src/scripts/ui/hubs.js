@@ -19,7 +19,6 @@ export function startHubs(scene, stage) {
     const p = document.createElement("p"); p.textContent = h.body;
     card.append(ttl, p);
     if (h.link) { const a = document.createElement("a"); a.textContent = h.link[0]; a.href = h.link[1]; if (h.link[1].endsWith(".pdf")) a.download = ""; card.append(a); }
-    if (h.soon) { const s2 = document.createElement("p"); s2.className = "soon"; s2.textContent = h.soon; card.append(s2); }
   }
 
   function place() {
