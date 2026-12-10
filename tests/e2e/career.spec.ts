@@ -14,6 +14,7 @@ const CARDS = ".roles li";
 const LIT = /(^|\s)is-lit(\s|$)/;
 const LIT_STRETCHES = `${STRIP} .seg.is-lit`;
 const LIT_CARDS = `${CARDS}.is-lit`;
+const STRIP_TOP_PX = 10;   // the strip this far from the top of the screen leaves no room above it
 const AMBER = "rgb(245, 213, 138)";   // --amber
 
 // the strip's stretches in order, and the pop-up text each one shows, as its card writes it
@@ -88,6 +89,16 @@ async function expectShown(page: Page, role: string, text: string) {
   await expect(card(page, role).locator("b")).toHaveCSS("color", AMBER);
 }
 
+/** The pop-up's box lies inside the viewport. */
+async function expectTipOnScreen(page: Page) {
+  const box = (await page.locator(TIP).boundingBox())!;
+  const view = page.viewportSize()!;
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.y).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(view.width);
+  expect(box.y + box.height).toBeLessThanOrEqual(view.height);
+}
+
 async function expectCleared(page: Page) {
   await expect(page.locator(TIP)).toBeHidden();
   await expect(page.locator(LIT_CARDS)).toHaveCount(0);
@@ -107,6 +118,14 @@ test.describe("on a desktop", () => {
       await page.mouse.move(5, 5);
       await expectCleared(page);
     }
+  });
+
+  test("a pen tap on a stretch shows it", async ({ page }) => {
+    await openStrip(page, "/");
+    const { x, y } = await center(page, "alert");
+    // a pen without hover sends no pointermove before its pointerdown
+    await page.locator(STRIP).dispatchEvent("pointerdown", { pointerType: "pen", clientX: x, clientY: y, bubbles: true });
+    await expectShown(page, "alert", "Alert Logic · 2006 – 2024");
   });
 
   test("a card under the pointer or the keyboard lights its stretch", async ({ page }) => {
@@ -153,12 +172,28 @@ test.describe("on a phone", () => {
       await tap(page, role);
       await expect(page.locator(TIP)).toBeVisible();
       await expect(stretch(page, role)).toHaveClass(LIT);
-      const box = (await page.locator(TIP).boundingBox())!;
-      expect(box.x).toBeGreaterThanOrEqual(0);
-      expect(box.y).toBeGreaterThanOrEqual(0);
-      expect(box.x + box.width).toBeLessThanOrEqual(PHONE.width);
-      expect(box.y + box.height).toBeLessThanOrEqual(PHONE.height);
+      await expectTipOnScreen(page);
     }
+  });
+
+  test("the pop-up drops below the strip when the strip is at the top of the screen", async ({ page }) => {
+    await openStrip(page, "/");
+    await page.locator(STRIP).evaluate((el, gap) => scrollBy({ top: el.getBoundingClientRect().top - gap, behavior: "instant" }), STRIP_TOP_PX);
+    await tap(page, "alert");
+    await expectShown(page, "alert", "Alert Logic · 2006 – 2024");
+    await expectTipOnScreen(page);
+  });
+});
+
+test.describe("on a phone turned sideways", () => {
+  test.use({ viewport: { width: PHONE.height, height: PHONE.width }, hasTouch: true, isMobile: true });
+
+  test("turning the phone closes an open pop-up", async ({ page }) => {
+    await openStrip(page, "/");
+    await tap(page, "titan");
+    await expect(page.locator(TIP)).toBeVisible();
+    await page.setViewportSize(PHONE);
+    await expectCleared(page);
   });
 });
 
