@@ -22,9 +22,10 @@ const PROJECTS = [
   { key: "artescalc", name: "ArtesCalc", lang: "TypeScript (React)", links: [] },   // a private repository
 ] as const;
 // the series the brain's `built` and `evaluated` cards open (src/scripts/hub-series.js): without 3D, the hub list
-// links them too, by their name in the page's language, from the corpus (the content sync refuses a corpus without them)
+// links them too, by their name in the page's language, from the corpus: the content sync refuses a corpus with posts
+// without them, and a corpus with no post (no series) leaves them out
 const allSeries = await seriesList();
-const hubSeries = Object.values(HUB_SERIES).map((slug) => allSeries.find((series) => series.slug === slug)!);
+const hubSeries = allSeries.length ? Object.values(HUB_SERIES).map((slug) => allSeries.find((series) => series.slug === slug)!) : [];
 ---
 <Base locale={locale} path="/" title={t.head.title} description={t.head.description} ogTitle={t.head.ogTitle} ogDescription={t.head.ogDescription} ogType="profile">
   <Fragment slot="first">{locale === "en" && <RootRedirect />}</Fragment>

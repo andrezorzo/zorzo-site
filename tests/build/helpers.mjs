@@ -46,18 +46,23 @@ export function cleanUp() {
 
 const git = (dir, ...args) => execFileSync("git", ["-C", dir, "-c", "user.name=fixture", "-c", "user.email=fixture@example.invalid", "-c", "commit.gpgsign=false", ...args], { encoding: "utf8" }).trim();
 
+// the posts of the series the brain's built and evaluated hubs open, which a corpus with posts needs
+const HUB_POSTS = ["built-one", "evaluated-one"];
+
 /**
  * A copy of tests/fixtures/zorzo-api committed into a new git repository: { dir, commit }. `posts` copies the
  * corpus post fixtures (tests/fixtures/corpus-posts/) into its corpus folder first: true for all of them, or the
- * file names' bases (["notes-on-the-site"] copies notes-on-the-site-en.md and -pt.md).
+ * file names' bases (["notes-on-the-site"] copies notes-on-the-site-en.md and -pt.md), the brain hub series'
+ * posts (HUB_POSTS) always with them. Without `posts` the corpus has no post.
  */
 export function fixtureApi({ posts } = {}) {
   const dir = tempDir("api");
   cpSync(path.join(FIXTURES, "zorzo-api"), dir, { recursive: true });
   if (posts) {
     const corpus = path.join(dir, DOMAIN, "corpus");
+    const bases = posts === true ? null : [...posts, ...HUB_POSTS];
     for (const name of readdirSync(CORPUS_POSTS)) {
-      if (posts === true || posts.some((base) => name === `${base}-en.md` || name === `${base}-pt.md`)) cpSync(path.join(CORPUS_POSTS, name), path.join(corpus, name));
+      if (!bases || bases.some((base) => name === `${base}-en.md` || name === `${base}-pt.md`)) cpSync(path.join(CORPUS_POSTS, name), path.join(corpus, name));
     }
   }
   git(dir, "init", "-q");

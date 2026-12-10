@@ -310,7 +310,8 @@ function checkCorpusPosts(ctx: LoadContext) {
     }
   }
   // the brain's built and evaluated hubs open these series' pages: a renamed series would leave their cards at a 404
-  for (const [hub, slug] of Object.entries(HUB_SERIES)) {
+  // (a corpus with no post builds as an empty blog, the hub links left out)
+  for (const [hub, slug] of all.size ? Object.entries(HUB_SERIES) : []) {
     if (!bySlug.has(slug)) throw new Error(`the brain hub series ${slug} (the ${hub} hub's card, src/scripts/hub-series.js) is not among the corpus's series`);
   }
   for (const lang of LANGS) {

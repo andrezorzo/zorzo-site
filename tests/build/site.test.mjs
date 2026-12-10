@@ -55,17 +55,9 @@ describe("the fixture site", () => {
     }
   });
 
-  // F05-T07: without 3D, the hub list links the series the brain's built and evaluated hubs open, by their names
-  test("the home page's hub list links the brain hub series in its language", () => {
-    const want = {
-      en: [["/blog/series/how-this-was-built/", "How this was built"], ["/blog/series/how-the-site-is-evaluated/", "How the site is evaluated"]],
-      pt: [["/pt/blog/series/how-this-was-built/", "Como este site foi feito"], ["/pt/blog/series/how-the-site-is-evaluated/", "Como o site é avaliado"]],
-    };
-    for (const locale of ["en", "pt"]) {
-      const list = byId(page(out, at(locale, "/")), "hubList");
-      const series = [...list.matchAll(/<a href="([^"]*\/blog\/series\/[^"]*)"[^>]*>([^<]*)<\/a>/g)].map(([, href, name]) => [href, name]);
-      assert.deepEqual(series, want[locale]);
-    }
+  // a corpus with no post has no series: the hub list leaves the two series links out
+  test("without corpus posts the home page's hub list links no series", () => {
+    for (const locale of ["en", "pt"]) assert.doesNotMatch(byId(page(out, at(locale, "/")), "hubList"), /\/blog\/series\//);
   });
 
   test("the home page carries the FAQ and the narrative of its language", () => {
@@ -129,17 +121,13 @@ describe("the fixture site", () => {
   });
 });
 
-// every corpus has the brain hub series (the content sync refuses one without them), so a blog with no round still
-// lists those corpus posts, and the note that the first post is coming never shows
-test("a blog with no round lists no rounds", () => {
+test("a blog with no round says the first post is coming", () => {
   const result = astro("build", { rounds: fixtureRounds([]), api: fixtureApi().dir });
   assert.equal(result.status, 0, result.output);
   for (const locale of ["en", "pt"]) {
     const html = page(result.out, at(locale, "/blog/"));
+    assert.match(html, new RegExp(`<p class="note">${STRINGS[locale].blog.empty}</p>`));
     assert.doesNotMatch(html, /post-list/);
-    assert.ok(!html.includes(`<h2>${STRINGS[locale].blog.rounds}</h2>`));
-    assert.ok(!html.includes(STRINGS[locale].blog.empty));
-    assert.match(html, /class="corpus-list"/);
   }
 });
 
@@ -374,6 +362,19 @@ describe("corpus posts", () => {
         const links = [...line.matchAll(/<a href="([^"]+)">([^<]*)<\/a>/g)].map(([, href, text]) => [href, text]);
         assert.deepEqual(links, [[series, name]], `${at(locale, part)}: only the series name is a link`);
       }
+    }
+  });
+
+  // F05-T07: without 3D, the hub list links the series the brain's built and evaluated hubs open, by their names
+  test("the home page's hub list links the brain hub series in its language", () => {
+    const want = {
+      en: [["/blog/series/how-this-was-built/", "How this was built"], ["/blog/series/how-the-site-is-evaluated/", "How the site is evaluated"]],
+      pt: [["/pt/blog/series/how-this-was-built/", "Como este site foi feito"], ["/pt/blog/series/how-the-site-is-evaluated/", "Como o site é avaliado"]],
+    };
+    for (const locale of ["en", "pt"]) {
+      const list = byId(page(out, at(locale, "/")), "hubList");
+      const series = [...list.matchAll(/<a href="([^"]*\/blog\/series\/[^"]*)"[^>]*>([^<]*)<\/a>/g)].map(([, href, name]) => [href, name]);
+      assert.deepEqual(series, want[locale]);
     }
   });
 

@@ -432,8 +432,9 @@ this code, are in zorzo-api `docs/lld.md`, "Published data", "Corpus posts on th
   the two files of a pair have different parts, the parts of one series in one language aren't 1 to n each once,
   or one series' twins carry two series names, or two series' English names make one slug (the files of both are
   named), or a series' English name has no letter or digit and so makes no slug (the file and the name are named).
-  It also fails, naming the slug as a brain hub series, when either series of `src/scripts/hub-series.js` (the
-  `built` and `evaluated` hubs) is not among the corpus's series, so a renamed series never leaves a card at a 404.
+  When the corpus has posts, it also fails, naming the slug as a brain hub series, when either series of
+  `src/scripts/hub-series.js` (the `built` and `evaluated` hubs) is not among the corpus's series, so a renamed
+  series never leaves a card at a 404; a corpus with no post builds, an empty blog.
   A corpus post's file is named `<base>-<lang>.md`, its `doc_key`;
   another name stops the build. A result's `tokens_out` and `seconds`,
   `value`, `target` and `passed` (`target` and `passed` null for a reported metric) and `p50_ms` / `p95_ms` may be
@@ -486,8 +487,8 @@ this code, are in zorzo-api `docs/lld.md`, "Published data", "Corpus posts on th
   the `built` and `evaluated` cards ("Blog · How this was built", "Blog · How the site is evaluated") and two links
   of the hub list, after "How this site works", link to those series' pages in the page's language. Their slugs
   have one source, `src/scripts/hub-series.js`, read by the cards (`i18n.js`), the hub list (`HomePage.astro`) and
-  the content sync, which refuses a corpus without either series; so the hub list always has both links, and the
-  blog index always has corpus posts (the note that the first post is coming no longer shows).
+  the content sync, which refuses a corpus with posts but without either series; so the hub list has both links
+  whenever the corpus has posts, and none when it has no post (the blog index then says the first post is coming).
 - **Styles:** `.blog`, `.blog-bar`, `.post`, `.post-results`, `.table-scroll`, `.results`, `.post-list`,
   `.corpus-list`, `.series`, `.series-nav`, `.series-parts` and `.post figure` (fits 360 px) in `src/styles/styles.css`. A table's cells don't wrap (the candidate's name does), so a wide table scrolls inside
   its `.table-scroll` box and the page has no sideways scroll at 360 px.
