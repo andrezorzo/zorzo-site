@@ -13,6 +13,8 @@ for (const [argv, expected] of [
   [["test", "--project", "chromium"], false],
   [["test", "--project=edge"], true],
   [["test", "--project", "chromium", "--project", "edge"], true],
+  [["test", "--project", "chromium", "edge"], true],
+  [["test", "--project", "chromium", "--workers=2", "edge"], false],
   [["test", "--project=Edge"], true],
   [["test", "--project=ed*"], true],
   [["test", "--project=chrom*"], false],

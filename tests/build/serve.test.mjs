@@ -126,6 +126,8 @@ for (const [method, target, name, url] of [
   ["HEAD", "/dash/t/abc/", "dash", null],
   ["GET", "/dash/../api/v1/health", "api", "/api/v1/health"],
   ["GET", "/dash/%2e%2e/api/v1/health", "api", "/api/v1/health"],
+  ["GET", "/dash/t/ab%2Fcd", "dash", "/dash/t/ab%2Fcd"],
+  ["GET", "/dash//t/./abc", "dash", "/dash/t/abc"],
 ]) {
   test(`${method} ${target} goes to the ${name} upstream${url ? ` as ${url}` : ""}`, async () => {
     const res = await request(target, method);

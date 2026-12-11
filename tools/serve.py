@@ -14,7 +14,7 @@ import argparse, http.client, os, posixpath, stat
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import quote, unquote, urlsplit
+from urllib.parse import unquote, urlsplit
 
 ROOT = Path(__file__).resolve().parent.parent
 API = urlsplit(os.environ.get("API_URL", "http://127.0.0.1:8000"))
@@ -31,6 +31,21 @@ def requested(target):
     `//host` authority), so routing and mapping read the same string."""
     path, _, query = target.partition("#")[0].partition("?")
     return unquote(path), query
+
+
+def encoded_normalized(encoded):
+    """The still-encoded path `encoded` with its dot segments (escaped ones too) and repeated slashes resolved,
+    inside the root, each segment's escapes kept (a `%2F` stays inside its segment), a trailing '/' kept; and the
+    same path decoded, which only decides the route."""
+    segments = []
+    for segment in encoded.split("/"):
+        name = unquote(segment)
+        if name == "..":
+            segments = segments[:-1]
+        elif segment and name != ".":
+            segments.append(segment)
+    trailing = "/" if encoded.endswith("/") and segments else ""
+    return "/" + "/".join(segments) + trailing, "/" + "/".join(map(unquote, segments)) + trailing
 
 
 def normalized(raw):
@@ -86,12 +101,12 @@ class Handler(SimpleHTTPRequestHandler):
 
     def upstream(self):
         """Where the request goes, and the path to send it with, normalized; or None for a file."""
-        raw, query = requested(self.path)
-        clean = normalized(raw)
-        prefix = prefixed(clean, UPSTREAMS)
+        encoded, _, query = self.path.partition("#")[0].partition("?")
+        path, route = encoded_normalized(encoded)
+        prefix = prefixed(route, UPSTREAMS)
         if prefix is None:
             return None
-        return UPSTREAMS[prefix], quote(clean) + (f"?{query}" if query else "")
+        return UPSTREAMS[prefix], path + (f"?{query}" if query else "")
 
     def do_GET(self):
         if (route := self.upstream()): self.forward(*route)

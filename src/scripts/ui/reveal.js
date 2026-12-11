@@ -24,7 +24,7 @@ export function initReveal(blocks) {
   let left = blocks.length;
   const watcher = new IntersectionObserver((entries) => {
     for (const entry of entries) {
-      if (!seen(entry)) continue;
+      if (!seen(entry) || entry.target.classList.contains("is-in")) continue;   // one batch can hold a block twice
       entry.target.classList.add("is-in");
       watcher.unobserve(entry.target);
       if (--left === 0) watcher.disconnect();
