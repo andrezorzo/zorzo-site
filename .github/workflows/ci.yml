@@ -23,19 +23,28 @@ concurrency:
 permissions:
   contents: read
 
+# Every job gets these settings. Astro's telemetry is off in the package.json `astro` script
+# every build runs through, for local runs, and here, for any astro call in CI.
+env:
+  ZORZO_API_DIR: .zorzo-api
+  ASTRO_TELEMETRY_DISABLED: "1"
+  WRANGLER_SEND_METRICS: "false"
+
+# The site is built by Astro from this repository and zorzo-api's domain folder at main (docs/lld.md, "Stack").
+# Three kinds of job run side by side (zorzo-api F02-T41):
+# - build-tests: the real build, the build tests (fixture rounds, fixture domain), the fixture build into dist-test/
+#   and the edge tests (wrangler pages dev with the edge function), one after the other in one job, because every
+#   astro build and astro sync rewrites the checkout's shared .astro/ (AGENTS.md, "Commands").
+# - playwright: the browser tests in four shards (--shard=i/4), each in its own checkout, building dist-test/ through
+#   playwright.config.ts's web server. Each shard keeps Playwright's default of 2 workers on the 4-vCPU runner:
+#   SwiftShader draws the brain on the CPU, so more workers per shard make each test slower, and more shards add
+#   CPUs instead. Four keep the longest shard below build-tests. The tests run headless, which launches
+#   Chromium's headless shell only, so the shards install just that (--only-shell).
+# - browser-tests: only aggregates. It passes when every other job passed, and is the one check to read before a
+#   merge; if: always() makes it run, and fail, when a job before it failed or was cancelled.
 jobs:
-  # The site is built by Astro from this repository and zorzo-api's domain folder at main (docs/lld.md, "Stack"):
-  # the real build must pass, then the build tests (fixture rounds, fixture domain) and the browser tests, which
-  # build the site with the fixture rounds into dist-test/. The edge tests serve that build in wrangler pages dev with
-  # the edge function (npm run test:edge, and the Playwright `edge` project). Astro's telemetry is off in the
-  # package.json `astro` script every build runs through, for local runs, and in this job's env, for any astro call
-  # in CI. (The job keeps its name: branch protection may require it.)
-  browser-tests:
+  build-tests:
     runs-on: ubuntu-latest
-    env:
-      ZORZO_API_DIR: .zorzo-api
-      ASTRO_TELEMETRY_DISABLED: "1"
-      WRANGLER_SEND_METRICS: "false"
     steps:
       - uses: actions/checkout@v4
         with:
@@ -50,11 +59,42 @@ jobs:
       - run: npm run test:build
       - run: npm run build:test
       - run: npm run test:edge
-      - run: npx playwright install --with-deps chromium
-      - run: npx playwright test
+
+  playwright:
+    runs-on: ubuntu-latest
+    strategy:
+      # A failing shard doesn't cancel the others: every failing test shows in one run, with its traces.
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+      - run: npm ci
+      - run: npm run fetch-api
+      - run: npx playwright install --with-deps --only-shell chromium
+      - run: npx playwright test --shard=${{ matrix.shard }}/${{ strategy.job-total }}
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: playwright-traces
+          name: playwright-traces-${{ matrix.shard }}
           path: test-results/
           retention-days: 7
+
+  browser-tests:
+    needs: [build-tests, playwright]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "results: $RESULTS"
+          for result in $RESULTS; do
+            [ "$result" = success ] || exit 1
+          done
