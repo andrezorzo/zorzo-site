@@ -1,10 +1,10 @@
-import { askQuestion, expect, serveStream, stream, test, type Page } from "./fixtures";
+import { askQuestion, expect, markContent, serveStream, stream, test, treeName, treeText, type Page } from "./fixtures";
 
 // F04-T04: each `tool` event is one line of the steps list, with a fixed label per tool and argument and its
 // status; each tool source a checked claim cites is a numbered citation and an item with its link (zorzo-api
 // LLD "Front against the API", `tool` and `claim`).
 
-async function ask(page: Page, name: "tools" | "tool-failures" | "contact") {
+async function ask(page: Page, name: "tools" | "tool-failures" | "contact" | "no-context" | "declined") {
   await serveStream(page, stream(name));
   await page.goto("/");
   await expect(page.locator("#stage")).toHaveClass(/ready/);
@@ -107,6 +107,28 @@ for (const { locale, lang } of [{ locale: "en-US", lang: "en" as const }, { loca
       await answer.locator(".cite").nth(2).click();
       await expect(page.locator("#ansSources li.is-open")).toHaveCount(1);
       await expect(page.locator("#ansSources li.is-open")).toContainText(text.projects);
+    });
+
+    // F02-T37, AC1: the answer panel's marks are drawn and not read
+    test("the answer's marks are not read", async ({ page }) => {
+      for (const [name, selector] of [["no-context", ".ans-examples button"], ["declined", ".ans-suggest"]] as const) {
+        await ask(page, name);
+        const mark = page.locator(`#answer ${selector}`).first();
+        await expect(mark).toBeVisible();
+        const text = (await mark.textContent())!.trim();
+        await expect(mark).toHaveAccessibleName(text);
+        expect(await treeName(page, `#answer ${selector}`)).toBe(text);
+        expect(await markContent(mark)).toMatch(/^">/);
+        const question = page.locator("#ansQ");
+        const asked = (await question.textContent())!.trim();
+        expect(await treeText(page, "#ansQ")).toBe(asked);
+        expect(await markContent(question)).toMatch(/^">/);
+      }
+      await ask(page, "tools");
+      const line = page.locator("#telemetry li").first();
+      const lineText = (await line.textContent())!.trim();
+      expect(await treeText(page, "#telemetry li")).toBe(lineText);
+      expect(await markContent(line)).toMatch(/^"›/);
     });
 
     test("a tool source without a web link shows no link", async ({ page }) => {
