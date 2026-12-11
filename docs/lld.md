@@ -97,7 +97,8 @@ wrangler.toml        the Function's runtime config (section 9)
 **Routes, one language per page.** `/`, `/blog/`, `/blog/<slug>/` in English and `/pt/`, `/pt/blog/`,
 `/pt/blog/<slug>/` in Portuguese; `<slug>` is a round folder's name (date and slug) or a corpus post's base
 (section 7), so a post's URL never changes with its title. Each page has `lang` `en` or `pt-BR`, only that language's text, and
-`<link rel="alternate" hreflang>` to itself, to the other language and `x-default` to the English URL, all absolute.
+`<link rel="alternate" hreflang>` to itself, to the other language and `x-default` to the English URL, all absolute. The two 404 pages (below) are the exception: they carry
+`<meta name="robots" content="noindex">` and no `og:url` and no alternates (`noindex` on `Base.astro`).
 The page text comes from `src/i18n/<locale>.json`; the text the scripts draw comes from `i18n.js`, which reads the
 page's `lang` once: nothing is redrawn in place, since switching loads the other page.
 
@@ -539,7 +540,8 @@ access) and section "Errors" for the body. This section is how this repository b
 **Static paths and 404.** Every other path is a file of `dist/`, the slash redirect of a folder's `index.html`
 (`/blog` → `/blog/`), or `404` with the nearest `404.html` up the tree: `src/pages/404.astro` builds `404.html`
 (English) and `src/pages/pt/404.astro` builds `pt/404.html` (Portuguese), each with the layout, a line and a link
-home (strings `notFound` in `src/i18n/<locale>.json`). Without a top-level `404.html` Pages would answer any
+home (strings `notFound` in `src/i18n/<locale>.json`). Both are `noindex`, with no `og:url` or alternates, which a page that stands for no URL of either language
+cannot have. Without a top-level `404.html` Pages would answer any
 unknown path with `/index.html` and `200`. Astro writes the Portuguese page to `pt/404/index.html`, so the
 integration in `src/lib/not-found.mjs` moves it to `pt/404.html` after the build, and fails the build when it is
 missing.

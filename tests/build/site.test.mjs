@@ -149,6 +149,28 @@ describe("the fixture site", () => {
     }
   });
 
+  // F02-T37, AC6 (T32-72): a 404 page is no page to index or to alternate with another language
+  test("only the 404 pages are noindex and have no alternates", () => {
+    const found = readdirSync(out, { recursive: true }).filter((name) => name.endsWith(".html"));
+    for (const notFound of ["404.html", path.join("pt", "404.html")]) assert.ok(found.includes(notFound), notFound);
+    for (const file of found) {
+      const html = readFileSync(path.join(out, file), "utf8");
+      const tags = startTags(html);
+      const robots = tags.filter(({ tag, attrs }) => tag === "meta" && attrs.name === "robots");
+      const ogUrl = tags.filter(({ tag, attrs }) => tag === "meta" && attrs.property === "og:url");
+      const alternates = tags.filter(({ tag, attrs }) => tag === "link" && attrs.rel === "alternate");
+      if (file.endsWith("404.html")) {
+        assert.deepEqual(robots.map(({ attrs }) => attrs.content), ["noindex"], `${file} robots`);
+        assert.equal(ogUrl.length + alternates.length, 0, `${file} og:url and alternates`);
+        assert.ok(tags.some(({ tag, attrs }) => tag === "meta" && attrs.property === "og:title"), `${file} keeps og:title`);
+      } else {
+        assert.equal(robots.length, 0, `${file} robots`);
+        assert.equal(ogUrl.length, 1, `${file} og:url`);
+        assert.deepEqual(alternates.map(({ attrs }) => attrs.hreflang).sort(), ["en", "pt-BR", "x-default"], `${file} alternates`);
+      }
+    }
+  });
+
   test("every page records the zorzo-api commit it read", () => {
     for (const urlPath of PAGES) for (const locale of ["en", "pt"]) {
       assert.match(page(out, at(locale, urlPath)), new RegExp(`<meta name="zorzo-api-commit" content="${api.commit}">`));
