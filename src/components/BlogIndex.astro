@@ -23,9 +23,9 @@ const title = (post: { posts: Record<Locale, { data: { title: string } }> }) => 
     <Fragment>
       <h2>{t.blog.posts}</h2>
       <ol class="corpus-list">
-        {posts.map(({ date, posts: [first, ...rest] }) => first.series
-          ? <PostRow class="corpus-series" linkClass="series-name" date={date} href={localePath(locale, `/blog/series/${first.series.slug}/`)} title={first.series.name[locale]}><ol>{[first, ...rest].map((post) => <li><a href={href(post)}>{title(post)}</a></li>)}</ol></PostRow>
-          : <PostRow date={date} href={href(first)} title={title(first)} />)}
+        {posts.map((item) => item.posts[0].series
+          ? <PostRow class="corpus-series" linkClass="series-name" date={item.date} href={localePath(locale, `/blog/series/${item.posts[0].series.slug}/`)} title={item.posts[0].series.name[locale]}><ol>{item.posts.map((post) => <li><a href={href(post)}>{title(post)}</a></li>)}</ol></PostRow>
+          : <PostRow date={item.date} href={href(item.posts[0])} title={title(item.posts[0])} />)}
       </ol>
     </Fragment>
   )}

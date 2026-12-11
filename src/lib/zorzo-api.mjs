@@ -2,11 +2,11 @@
 // ZORZO_API_DIR (default ../zorzo-api, beside this repository), of which only the domain folder is read, and the
 // commit the build used, recorded on every page. Any missing piece stops the build, naming the path.
 
-import { extractFrontmatter } from "@astrojs/markdown-remark";
 import { execFileSync } from "node:child_process";
-import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, realpathSync } from "node:fs";
 import path from "node:path";
 import { parse } from "yaml";
+import { markdownFile } from "./markdown-file.mjs";
 
 const DEFAULT_DIR = "../zorzo-api";
 const DOMAIN = "domains/zorzo/src/domain_zorzo";
@@ -45,16 +45,12 @@ const POST_NAME = /^[a-z0-9][a-z0-9-]*-(?:en|pt)\.md$/;
  * The corpus files of kind `post`, by name: the kind in their front matter is the only mark of a blog post (zorzo-api
  * LLD "Configuration", "Domain values"), never the file name. A front matter that can't be read (a duplicated key
  * too, which the ingest's YAML reader would take silently) or a post whose name isn't a doc_key stops the build,
- * naming the file. Read again only when a file's name or modification time changed (an edit under `astro dev`).
+ * naming the file. Each file is read again only when its modification time changed (`markdownFile`).
  */
-let postFiles = { key: null, names: [] };
 export function corpusPostFiles() {
   const corpus = corpusDir();
-  const markdown = readdirSync(corpus).filter((name) => name.endsWith(".md")).sort();
-  const key = [corpus, ...markdown.map((name) => `${name}:${statSync(path.join(corpus, name)).mtimeMs}`)].join("\n");
-  if (postFiles.key === key) return postFiles.names;
-  const names = markdown.filter((name) => {
-    const front = extractFrontmatter(readFileSync(path.join(corpus, name), "utf8"));
+  return readdirSync(corpus).filter((name) => name.endsWith(".md")).sort().filter((name) => {
+    const { front } = markdownFile(path.join(corpus, name));
     let kind;
     try {
       kind = front === undefined ? undefined : parse(front)?.kind;
@@ -65,8 +61,6 @@ export function corpusPostFiles() {
     if (!POST_NAME.test(name)) throw new Error(`${name}: a corpus post's file is named <base>-<en|pt>.md, its doc_key`);
     return true;
   });
-  postFiles = { key, names };
-  return names;
 }
 
 /** The domain's link_hosts, lowercased: the hosts a link in a post or a section may point to. */

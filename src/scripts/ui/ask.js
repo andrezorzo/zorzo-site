@@ -24,8 +24,7 @@ export function startAsk({ scene: brain, stage, ask, published, health, bot }) {
   let scene = brain;   // becomes null if the brain fails: from then on, the path without 3D
   const chunks = published.corpus.chunks;
   const byId = new Map(chunks.map((c, k) => [c.id, k]));
-  let docTitles = null;   // built on the first `get_document` line, which names the document
-  const docTitle = (key) => (docTitles ??= new Map(chunks.map((c) => [c.doc_key, c.title]))).get(key);
+  const docTitles = new Map(chunks.map((c) => [c.doc_key, c.title]));   // `get_document`'s line names the document
   const tele = $("telemetry"), teleList = tele.querySelector("ol");
   const ans = $("answer"), ansText = $("ansText"), ansSrc = $("ansSources");
   const citeLine = $("citeLine"), citeDot = $("citeDot"), citeSvg = $("cite");
@@ -45,7 +44,7 @@ export function startAsk({ scene: brain, stage, ask, published, health, bot }) {
   function toolLine(ev, open) {
     const newLine = () => {
       const text = t();
-      return { li: teleLine(""), text, label: text.toolLabel(ev.name, ev.argument, docTitle(ev.argument)) };
+      return { li: teleLine(""), text, label: text.toolLabel(ev.name, ev.argument, docTitles.get(ev.argument)) };
     };
     if (ev.status === "start") { const line = newLine(); line.li.textContent = `${line.label}…`; open.set(ev.i, line); return; }
     const line = open.get(ev.i) ?? newLine();   // an end with no `start` still gets its line
@@ -314,11 +313,12 @@ export function startAsk({ scene: brain, stage, ask, published, health, bot }) {
       ...c.sources.map((id) => ({ key: id, render: (n) => sourceItem(id, titles.get(id) ?? "", n) })),
       ...(c.tool_sources ?? []).map((s) => ({ key: s.id, render: (n) => toolSourceItem(s, n) })),
     ];
-    const renders = new Map(claims.flatMap(cited).map(({ key, render }) => [key, render]));
+    const sources = claims.map(cited);   // per claim, in the claims' order
+    const renders = new Map(sources.flat().map(({ key, render }) => [key, render]));
     const order = [];   // cited keys in citation order; a removed claim shows no citation, so it adds none
-    for (const c of claims) if (c.verdict !== "unsupported") for (const { key } of cited(c)) if (!order.includes(key)) order.push(key);
+    claims.forEach((c, k) => { if (c.verdict !== "unsupported") for (const { key } of sources[k]) if (!order.includes(key)) order.push(key); });
     const items = new Map();
-    for (const c of claims) {
+    claims.forEach((c, k) => {
       const span = document.createElement("span"); span.className = `claim ${c.verdict}`;
       if (c.verdict === "unsupported") {
         const s = document.createElement("s"); s.textContent = c.text;
@@ -326,7 +326,7 @@ export function startAsk({ scene: brain, stage, ask, published, health, bot }) {
         span.append(s, why);
       } else {
         span.append(c.text);
-        for (const { key } of cited(c)) {
+        for (const { key } of sources[k]) {
           const n = order.indexOf(key) + 1, b = document.createElement("button");
           b.type = "button"; b.className = "cite"; b.textContent = `[${n}]`; b.setAttribute("aria-label", t().cite(n));
           b.addEventListener("click", () => openSource(items.get(key)));
@@ -334,7 +334,7 @@ export function startAsk({ scene: brain, stage, ask, published, health, bot }) {
         }
       }
       ansText.append(span, " ");
-    }
+    });
     if (!order.length) return;
     sourcesHeading(t().sources(order.length));
     order.forEach((key, i) => items.set(key, renders.get(key)(i + 1)));

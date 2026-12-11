@@ -21,7 +21,7 @@ function seen(entry) {
 export function initReveal(blocks) {
   if (REDUCED) return;
   document.documentElement.classList.add("reveal");
-  let left = 0;
+  let left = blocks.length;
   const watcher = new IntersectionObserver((entries) => {
     for (const entry of entries) {
       if (!seen(entry)) continue;
@@ -30,5 +30,5 @@ export function initReveal(blocks) {
       if (--left === 0) watcher.disconnect();
     }
   }, { threshold: THRESHOLDS });
-  blocks.forEach((block) => { left += 1; watcher.observe(block); });
+  blocks.forEach((block) => watcher.observe(block));
 }
