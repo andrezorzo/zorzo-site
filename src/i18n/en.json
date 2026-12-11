@@ -75,7 +75,7 @@
     "stage": "Stage",
     "provenance": "Measured on eval set {eval_set} · corpus version {corpus}.",
     "candidate": "Candidate",
-    "run": "Run date",
+    "run": "Run date (UTC)",
     "commit": "Commit",
     "config": "Models config",
     "probe": "Probe",

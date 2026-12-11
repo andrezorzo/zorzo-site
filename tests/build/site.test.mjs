@@ -142,6 +142,13 @@ describe("the fixture site", () => {
     }
   });
 
+  // F02-T37, AC3 (T32-59): the run column holds a UTC date
+  test("the run column says its date is UTC", () => {
+    for (const [locale, header] of [["en", "Run date (UTC)"], ["pt", "Data da execução (UTC)"]]) {
+      for (const round of [FIRST, SECOND]) assert.ok(cells(page(out, at(locale, `/blog/${round}/`))).includes(header), `${locale} ${round}`);
+    }
+  });
+
   test("every page records the zorzo-api commit it read", () => {
     for (const urlPath of PAGES) for (const locale of ["en", "pt"]) {
       assert.match(page(out, at(locale, urlPath)), new RegExp(`<meta name="zorzo-api-commit" content="${api.commit}">`));

@@ -75,7 +75,7 @@
     "stage": "Estágio",
     "provenance": "Medido no conjunto de avaliação {eval_set} · versão do corpus {corpus}.",
     "candidate": "Candidato",
-    "run": "Data da execução",
+    "run": "Data da execução (UTC)",
     "commit": "Commit",
     "config": "Configuração de modelos",
     "probe": "Sonda",
