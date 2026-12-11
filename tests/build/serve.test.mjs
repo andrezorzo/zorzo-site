@@ -1,7 +1,8 @@
 // tools/serve.py serves /data/ and /demo-data/ from the repository, regular files only and nothing outside those
 // folders: a folder, a traversal (encoded or not), a symlink pointing out of the folder or a name the filesystem
 // refuses gets a 404, and so does a dot segment. /api/ and /dash/ (the bare /dash too, and HEAD as well as GET) go to
-// their upstream, matched and sent on the normalized path. The script runs from a copy in a temporary repository,
+// their upstream, matched on the normalized path and sent on it still encoded (ASCII; a %2F stays in its segment, and
+// a segment hiding a .. behind one is refused). The script runs from a copy in a temporary repository,
 // since it serves the folders next to its own tools/ folder; two local servers stand in for the API and the dashboard.
 //
 // Run with: npm run test:build
@@ -10,6 +11,7 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { copyFileSync, mkdirSync, symlinkSync, writeFileSync } from "node:fs";
 import http from "node:http";
+import net from "node:net";
 import path from "node:path";
 import { after, before, test } from "node:test";
 import { cleanUp, freePort, ROOT, tempDir } from "./helpers.mjs";
@@ -127,6 +129,7 @@ for (const [method, target, name, url] of [
   ["GET", "/dash/../api/v1/health", "api", "/api/v1/health"],
   ["GET", "/dash/%2e%2e/api/v1/health", "api", "/api/v1/health"],
   ["GET", "/dash/t/ab%2Fcd", "dash", "/dash/t/ab%2Fcd"],
+  ["GET", "/dash/t/%c3%a9", "dash", "/dash/t/%C3%A9"],
   ["GET", "/dash//t/./abc", "dash", "/dash/t/abc"],
 ]) {
   test(`${method} ${target} goes to the ${name} upstream${url ? ` as ${url}` : ""}`, async () => {
@@ -135,3 +138,21 @@ for (const [method, target, name, url] of [
     if (url) assert.deepEqual(JSON.parse(res.body), { name, method, url });
   });
 }
+
+for (const target of ["/dash%2F..%2Fdata/inside.json", "/dash/%2e%2e%2fapi/v1/health", "/api/v1/%2E%2E%2F..%2Fx"]) {
+  test(`${target} hides a .. behind an escaped slash: 404, sent nowhere`, async () => {
+    assert.equal((await get(target)).statusCode, 404);
+  });
+}
+
+test("a raw non-ASCII byte in the path is forwarded escaped, so the upstream gets an ASCII path", async () => {
+  const head = await new Promise((resolve, reject) => {
+    let reply = "";
+    const socket = net.connect(port, "127.0.0.1", () => {
+      socket.end(Buffer.concat([Buffer.from("GET /dash/t/"), Buffer.from([0xe9]), Buffer.from(" HTTP/1.0\r\n\r\n")]));
+    });
+    socket.setEncoding("latin1").on("data", (chunk) => { reply += chunk; }).on("end", () => resolve(reply)).on("error", reject);
+  });
+  assert.match(head, /^HTTP\/1\.[01] 200 /);
+  assert.deepEqual(JSON.parse(head.slice(head.indexOf("\r\n\r\n") + 4)), { name: "dash", method: "GET", url: "/dash/t/%E9" });
+});
