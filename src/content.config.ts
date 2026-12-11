@@ -55,7 +55,7 @@ const postSchema = z.strictObject({
   title: text.transform((s) => s.trim()),
   // the date as written: YAML would read an unquoted one as a Date, so `checked` puts the written text in its place
   // before the schema runs (writtenDate)
-  date: z.string(),
+  date: z.union([z.date(), z.string()]),   // a string by then; the union keeps the build's error for a missing date
   lang: z.enum(LANGS),
   reviewed_by_owner: z.literal(true),
 });
@@ -172,7 +172,7 @@ function checkResults(filePath: string, data: z.infer<typeof resultsSchema>) {
   // `round` is the UTC date of the file's run; a round's runs may span earlier days, and the folder's date is the
   // owner's local date (UTC-3), so any run on the next UTC day is accepted, not only one late in his evening.
   const latest = addDays(date, MAX_RUN_DAYS_AFTER);
-  if (data.round > latest) throw new Error(`${roundFile(filePath)}: round must be no later than ${latest}, the day after the folder's date (${date})`);
+  if (data.round > latest) throw new Error(`${roundFile(filePath)}: round must be a date at most ${MAX_RUN_DAYS_AFTER} day after the folder's date (${date})`);
 }
 
 /** Each round folder as a whole: a real name, both posts, at least one results file, one file per stage and candidate. */

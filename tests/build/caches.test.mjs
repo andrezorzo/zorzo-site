@@ -11,7 +11,7 @@ import { markdownFile } from "../../src/lib/markdown-file.mjs";
 import { corpusPostFiles } from "../../src/lib/zorzo-api.mjs";
 import { cleanUp, DOMAIN, fixtureApi, tempDir } from "./helpers.mjs";
 
-after(cleanUp);
+after(() => cleanUp());
 
 /** Writes `text` to `file` with a modification time `seconds` after the epoch, so each write is a new time. */
 function write(file, text, seconds) {
