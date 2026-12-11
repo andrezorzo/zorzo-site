@@ -1,10 +1,10 @@
-import { askQuestion, expect, serveStream, stream, test, type Page } from "./fixtures";
+import { askQuestion, expect, markContent, serveStream, stream, test, treeName, treeText, type Page } from "./fixtures";
 
 // F04-T04: each `tool` event is one line of the steps list, with a fixed label per tool and argument and its
 // status; each tool source a checked claim cites is a numbered citation and an item with its link (zorzo-api
 // LLD "Front against the API", `tool` and `claim`).
 
-async function ask(page: Page, name: "tools" | "tool-failures" | "contact") {
+async function ask(page: Page, name: "tools" | "tool-failures" | "contact" | "no-context" | "declined") {
   await serveStream(page, stream(name));
   await page.goto("/");
   await expect(page.locator("#stage")).toHaveClass(/ready/);
@@ -107,6 +107,63 @@ for (const { locale, lang } of [{ locale: "en-US", lang: "en" as const }, { loca
       await answer.locator(".cite").nth(2).click();
       await expect(page.locator("#ansSources li.is-open")).toHaveCount(1);
       await expect(page.locator("#ansSources li.is-open")).toContainText(text.projects);
+    });
+
+    // F02-T37, AC1: the answer panel's marks are drawn and not read
+    test("the answer's marks are not read", async ({ page }) => {
+      for (const [name, selector] of [["no-context", ".ans-examples button"], ["declined", ".ans-suggest"]] as const) {
+        await ask(page, name);
+        const mark = page.locator(`#answer ${selector}`).first();
+        await expect(mark).toBeVisible();
+        const text = (await mark.textContent())!.trim();
+        await expect(mark).toHaveAccessibleName(text);
+        expect(await treeName(page, `#answer ${selector}`)).toBe(text);
+        expect(await markContent(mark)).toMatch(/^">/);
+        const question = page.locator("#ansQ");
+        const asked = (await question.textContent())!.trim();
+        expect(await treeText(page, "#ansQ")).toBe(asked);
+        expect(await markContent(question)).toMatch(/^">/);
+      }
+      await ask(page, "tools");
+      const line = page.locator("#telemetry li").first();
+      const lineText = (await line.textContent())!.trim();
+      expect(await treeText(page, "#telemetry li")).toBe(lineText);
+      expect(await markContent(line)).toMatch(/^"›/);
+    });
+
+    // F02-T37, AC4 (T32-61): the item holds nothing a keyboard stops on but its link
+    test("a tool source is no tab stop", async ({ page }) => {
+      await ask(page, "tools");
+      const items = page.locator("#ansSources li");
+      await expect(items).toHaveCount(2);
+      const [chunk, tool] = [items.nth(0), items.nth(1)];
+      await expect(tool.locator(".src--tool")).toHaveJSProperty("tagName", "DIV");
+      await expect(tool.locator("button")).toHaveCount(0);
+      // the stops from the chunk's item on, as "<tag> in <item>": its link (when it has one), then the tool source's link
+      await chunk.locator(".src").focus();
+      const stops: string[] = [];
+      for (let i = 0; i < 3; i++) {
+        await page.keyboard.press("Tab");
+        stops.push(await page.evaluate(() => {
+          const el = document.activeElement!;
+          return `${el.tagName.toLowerCase()} in ${el.closest("#ansSources li") ? el.closest("li")!.querySelector(".src--tool") ? "tool" : "chunk" : "outside"}`;
+        }));
+      }
+      expect(stops.filter((stop) => stop.endsWith("in tool"))).toEqual(["a in tool"]);   // its link, nothing else
+      await expect(tool.locator("a")).not.toBeFocused();   // focus moved on past it
+      await page.locator("#ansText .cite").nth(2).click();   // a citation still opens the tool source's item
+      await expect(tool).toHaveClass(/is-open/);
+    });
+
+    // F02-T37, AC5 (T32-62): the link under a source at 390 x 844, and unchanged at 1440 x 900
+    test("a source's link is readable on a phone", async ({ page }) => {
+      const linkSize = () => page.locator("#ansSources li").nth(1).locator("a.src-link").evaluate((a) => getComputedStyle(a).fontSize);
+      await page.setViewportSize({ width: 390, height: 844 });
+      await ask(page, "tools");
+      await expect(page.locator("#ansSources li")).toHaveCount(2);
+      expect(await linkSize()).toBe("12px");
+      await page.setViewportSize({ width: 1440, height: 900 });
+      expect(await linkSize()).toBe("12.375px");   // 11 * min(1440 / 1280, 900 / 716), as before
     });
 
     test("a tool source without a web link shows no link", async ({ page }) => {

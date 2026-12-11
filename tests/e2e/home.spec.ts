@@ -1,4 +1,4 @@
-import { expect, openCard, settled, test } from "./fixtures";
+import { expect, markContent, openCard, settled, test, treeName } from "./fixtures";
 import type { Locator, Page } from "@playwright/test";
 
 // F05-T06: the home page below the brain. The text runs to the career strip's edge, the hero's navigation and the
@@ -194,8 +194,10 @@ test.describe("at 1440 px", () => {
     }
   });
 
-  test("the FAQ has one heading and opens each answer", async ({ page }) => {
-    for (const { path } of PAGES) {
+  // One test per page: opening and closing every question of both languages in one test ran past the 30 s
+  // timeout on CI's slower runners.
+  for (const { path } of PAGES) {
+    test(`the FAQ on ${path} has one heading and opens each answer`, async ({ page }) => {
       await page.goto(path);
       const faq = page.locator("#faq");
       // the section's h2 is its only heading above the questions: no document title (h3)
@@ -207,6 +209,27 @@ test.describe("at 1440 px", () => {
       // every other heading is a question, inside its control
       await expect(faq.locator(":is(h4, h5, h6)")).toHaveCount(await faq.locator(".doc > details > summary > h4").count());
       for (let i = 0; i < count; i++) await expectOpensAndCloses(questions.nth(i), body(questions.nth(i)).first());
+    });
+  }
+
+  // F02-T37, AC1: the marks are drawn by CSS and left out of the names (CSS alternative text, `content: ">" / ""`)
+  test("the FAQ's questions are named without their mark", async ({ page }) => {
+    for (const { path, projects } of PAGES) {
+      await page.goto(path);
+      const questions = page.locator("#faq .doc > details > summary > h4");
+      const count = await questions.count();
+      expect(count).toBeGreaterThan(0);
+      for (let i = 0; i < count; i++) {
+        const text = (await questions.nth(i).textContent())!.trim();
+        await expect(questions.nth(i)).toHaveAccessibleName(text);
+        expect(await treeName(page, "#faq .doc > details > summary > h4", i), `${path} question ${i}`).toBe(text);
+        expect(await markContent(questions.nth(i))).toMatch(/^">/);
+      }
+      // the projects' names share the rotating mark's rule
+      const summary = page.locator("#projects .repos > li > details > summary").first();
+      expect(await treeName(page, "#projects .repos > li > details > summary")).not.toMatch(/^>/);
+      expect(await markContent(summary.locator(".repo-name"))).toMatch(/^">/);
+      await expect(summary.locator(".repo-name")).toHaveText(projects[0].name);
     }
   });
 

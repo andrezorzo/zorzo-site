@@ -242,8 +242,8 @@ export function startAsk({ scene: brain, stage, ask, published, health, bot }) {
    * stream carries no passage text, so there is nothing to open and no brain point.
    */
   function toolSourceItem(source, n) {
-    const li = document.createElement("li"), b = document.createElement("button");
-    li.dataset.id = source.id; b.type = "button"; b.className = "src src--tool";
+    const li = document.createElement("li"), b = document.createElement("div");   // not a control: it has nothing to open
+    li.dataset.id = source.id; b.className = "src src--tool";
     const row = document.createElement("span"); row.className = "src-top";
     const a = document.createElement("span"); a.textContent = `[${n}] ${t().toolSource(source.tool)}`;
     row.append(a); b.append(row); li.append(b);

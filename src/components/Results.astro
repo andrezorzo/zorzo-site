@@ -1,6 +1,7 @@
 ---
 // A round's measurements, from its results files (never from the post's text): the provenance line, then one
-// table per stage, in the order route, answer, judge, one row per candidate sorted by name (docs/lld.md, "Blog").
+// table per stage, in the order route, answer, judge, one row per candidate sorted by name, each row with the commit
+// and the models config it ran on (docs/lld.md, "Blog").
 // Numbers are rounded to three decimals with the language's decimal mark; a value that misses a different target
 // gets more digits, up to six, until the two don't print the same.
 import { strings } from "../i18n/index.mjs";
@@ -55,23 +56,22 @@ function metricCell(m: any) {
   return parts.join(" · ");
 }
 const failuresCell = (f: any) => FAILURE_KINDS.filter((k) => f[k]).map((k) => `${(t.kinds as any)[k]} ${f[k]}`).join(", ") || t.none;
-const short = (values: string[]) => [...new Set(values)].sort(byText).map((v) => v.slice(0, HASH_SHOWN)).join(", ");
+const short = (value: string) => value.slice(0, HASH_SHOWN);
 
-const provenance = t.provenance
-  .replace("{commit}", short(results.map((r) => r.commit)))
-  .replace("{eval_set}", [...new Set(results.map((r) => r.eval_set as string))].sort(byText).join(", "))
-  .replace("{corpus}", short(results.map((r) => String(r.corpus_version))))
-  .replace("{config}", short(results.map((r) => r.model_config_version)));
+const distinct = (key: string) => [...new Set(results.map((r) => String(r[key])))].sort(byText).join(", ");
+const provenance = t.provenance.replace("{eval_set}", distinct("eval_set")).replace("{corpus}", distinct("corpus_version"));
 
 const tables = STAGES.map((stage) => {
   const rows = results.filter((r) => r.stage === stage).sort((a, b) => byText(a.candidate, b.candidate));
   const columns: [string, string][] = [];
   for (const row of rows) for (const m of row.metrics) if (!columns.some(([n, l]) => n === m.name && l === m.lang)) columns.push([m.name, m.lang]);
-  const head = [t.candidate, t.run, t.probe, ...columns.map(([n, l]) => `${n} (${l})`), t.requests, "p50 / p95 ms", t.failures, t.unmeasured];
+  const head = [t.candidate, t.run, t.commit, t.config, t.probe, ...columns.map(([n, l]) => `${n} (${l})`), t.requests, "p50 / p95 ms", t.failures, t.unmeasured];
   const body = rows.map((row) => ({
     candidate: row.candidate,
     cells: [
       row.round,
+      short(row.commit),
+      short(row.model_config_version),
       row.probe.passed ? t.passed : t.failed,
       ...columns.map(([n, l]) => metricCell(row.metrics.find((m: any) => m.name === n && m.lang === l))),
       `${count(row.calls.requests)} (${count(row.calls.successes)} ok)`,

@@ -97,7 +97,8 @@ wrangler.toml        the Function's runtime config (section 9)
 **Routes, one language per page.** `/`, `/blog/`, `/blog/<slug>/` in English and `/pt/`, `/pt/blog/`,
 `/pt/blog/<slug>/` in Portuguese; `<slug>` is a round folder's name (date and slug) or a corpus post's base
 (section 7), so a post's URL never changes with its title. Each page has `lang` `en` or `pt-BR`, only that language's text, and
-`<link rel="alternate" hreflang>` to itself, to the other language and `x-default` to the English URL, all absolute.
+`<link rel="alternate" hreflang>` to itself, to the other language and `x-default` to the English URL, all absolute. The two 404 pages (below) are the exception: they carry
+`<meta name="robots" content="noindex">` and no `og:url` and no alternates (`noindex` on `Base.astro`).
 The page text comes from `src/i18n/<locale>.json`; the text the scripts draw comes from `i18n.js`, which reads the
 page's `lang` once: nothing is redrawn in place, since switching loads the other page.
 
@@ -183,7 +184,7 @@ LLD "Front against the API"; how this code does it:
   first use; within a claim its chunks come first, then its tool sources, since the event carries them as two
   arrays. A tool source's item is "[n] <the tool's fixed label>" ("Projects list") and, when its URL is `http`
   or `https`, the URL as a link in a new tab (`rel="noopener"`), the rule of a chunk's link; it has no text to
-  open and no brain point. A reused answer draws its tool sources the same way, since nothing is looked up.
+  open and no brain point, so its item is a `div`, not a control, and the only keyboard stop in it is the link. A reused answer draws its tool sources the same way, since nothing is looked up.
 - Each `tool` event is one line of the steps list: drawn on `start` as "<label>…", completed in place by the
   end with the same `i` as "<label> · <status>" (the time, "reused" for a cached result, "nothing found",
   "unavailable", "refused"), and marked "cut" when the stream ends with it still open. The label is a fixed
@@ -453,15 +454,15 @@ this code, are in zorzo-api `docs/lld.md`, "Published data", "Corpus posts on th
   breve" when there is no round; `/blog/<round>/` and `/pt/blog/<round>/`, one page per round and language. Each
   post page has the bar (the way back and the switch), the date, the title, the prose (the Markdown through the
   post rules: `#` becomes `h2`, heading ids dropped) and, per stage in the order route, answer, judge, a table
-  (`Results.astro`) with one row per candidate (sorted by name): run date, probe verdict, each metric per language
+  (`Results.astro`) with one row per candidate (sorted by name): run date (UTC), the commit and the models config it ran on (each cut to 12 characters), probe verdict, each metric per language
   (value, target and verdict, or "reported"), requests and successes, p50 / p95 ms, failures by kind and
   failed-to-measure cases. A corpus post's page, `/blog/<base>/` and `/pt/blog/<base>/` (`CorpusPost.astro`), has
   the bar, "Updated {date}" / "Atualizado em {date}" from `updated`, the title as `h1`, the series line and links
   when it has a series, and the prose from the corpus file through the post rules, with its figures; no results
   table. Every string from a results file is escaped; numbers are rounded to three decimals
   (an exact tie to the even digit), with the language's decimal mark, and a value that misses a different target
-  gets more digits (up to six) until the two don't print the same. The provenance line shows the eval set's
-  version in full and the commit and models config cut to 12 characters. The results files are not deployed: the
+  gets more digits (up to six) until the two don't print the same. The provenance line above the tables shows the eval set's
+  version and the corpus version, each once per post; no line lists the commits or the configs together. The results files are not deployed: the
   tables are built from them.
 - **Series:** the posts with one `series` in a language, in `part` order. Each page shows "{series} · part {n} of
   {m}" / "{series} · parte {n} de {m}" and links the previous and next part ("Previous" / "Anterior", "Next" /
@@ -539,7 +540,8 @@ access) and section "Errors" for the body. This section is how this repository b
 **Static paths and 404.** Every other path is a file of `dist/`, the slash redirect of a folder's `index.html`
 (`/blog` → `/blog/`), or `404` with the nearest `404.html` up the tree: `src/pages/404.astro` builds `404.html`
 (English) and `src/pages/pt/404.astro` builds `pt/404.html` (Portuguese), each with the layout, a line and a link
-home (strings `notFound` in `src/i18n/<locale>.json`). Without a top-level `404.html` Pages would answer any
+home (strings `notFound` in `src/i18n/<locale>.json`). Both are `noindex`, with no `og:url` or alternates, which a page that stands for no URL of either language
+cannot have. Without a top-level `404.html` Pages would answer any
 unknown path with `/index.html` and `200`. Astro writes the Portuguese page to `pt/404/index.html`, so the
 integration in `src/lib/not-found.mjs` moves it to `pt/404.html` after the build, and fails the build when it is
 missing.

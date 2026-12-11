@@ -121,7 +121,7 @@ html { scroll-behavior: smooth; }
 .telemetry header button { border: 0; background: none; color: var(--lilac-dim); cursor: pointer; font: inherit; font-size: 14px; line-height: 1; }
 .telemetry ol { list-style: none; margin: 4px 0 0; padding: 0; }
 .telemetry li { animation: tl-in .25s ease both; }
-.telemetry li::before { content: "› "; color: var(--mint); }
+.telemetry li::before { content: "› "; content: "› " / ""; color: var(--mint); }
 .telemetry li.warn { color: var(--amber); }
 .telemetry li.dim { color: var(--lilac-dim); }
 @keyframes tl-in { from { opacity: 0; transform: translateX(-6px); } }
@@ -141,7 +141,7 @@ html { scroll-behavior: smooth; }
 .answer[hidden] { display: none; }
 .answer header { display: flex; justify-content: space-between; gap: 12px; }
 .ans-q { margin: 0; color: var(--mint-hi); font-size: calc(15 * var(--px)); }
-.ans-q::before { content: "> "; color: var(--mint); }
+.ans-q::before { content: "> "; content: "> " / ""; color: var(--mint); }
 .answer header button { border: 0; background: none; color: var(--lilac); font: inherit; font-size: 18px; line-height: 1; cursor: pointer; }
 .ans-actions { display: flex; align-items: baseline; gap: 10px; flex: none; }
 .answer header .ans-restart { font-size: calc(11 * var(--px)); white-space: nowrap; }
@@ -174,7 +174,7 @@ html { scroll-behavior: smooth; }
 .ans-note a { color: var(--mint-hi); }
 .ans-note a:hover { color: var(--amber); }
 .ans-suggest { border: 0; padding: 0; background: none; font: inherit; color: var(--mint-hi); text-align: left; cursor: pointer; }
-.ans-suggest::before { content: "> "; color: var(--mint); }
+.ans-suggest::before { content: "> "; content: "> " / ""; color: var(--mint); }
 .ans-suggest:hover { color: var(--amber); }
 .ans-contact { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: calc(12 * var(--px)) 0 0; padding: 0; list-style: none; font-size: calc(11 * var(--px)); }
 .ans-contact a { color: var(--lilac); }
@@ -182,7 +182,7 @@ html { scroll-behavior: smooth; }
 .ans-examples { list-style: none; margin: 6px 0 0; padding: 0; }
 .ans-examples li + li { margin-top: 4px; }
 .ans-examples button { border: 0; padding: 2px 0; background: none; font: inherit; color: var(--mint-hi); text-align: left; cursor: pointer; }
-.ans-examples button::before { content: "> "; color: var(--mint); }
+.ans-examples button::before { content: "> "; content: "> " / ""; color: var(--mint); }
 .ans-examples button:hover { color: var(--amber); }
 svg.cite-lines { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 5; pointer-events: none; opacity: 0; transition: opacity .15s ease; overflow: visible; border: 0; background: none; margin: 0; padding: 0; }
 svg.cite-lines.is-on { opacity: 1; }
@@ -211,6 +211,7 @@ svg.cite-lines circle { fill: none; stroke: var(--amber); stroke-width: 1.3; }
   .ans-text { font-size: 15px; }
   .ans-note, .src-top { font-size: 12px; }
   .src-text { font-size: 13px; }
+  .src-link { font-size: 12px; }
   .tok { font-size: 13px; }
 }
 .label.flip { direction: rtl; }
@@ -402,7 +403,7 @@ svg.cite-lines circle { fill: none; stroke: var(--amber); stroke-width: 1.3; }
 .doc th, .doc td { overflow-wrap: anywhere; }
 .doc h3 { margin: 0 0 20px; font-size: 19px; }
 .doc h4, .doc h5, .doc h6 { margin: 36px 0 0; font-weight: 500; font-size: 16px; line-height: 1.4; color: var(--mint-hi); }
-.doc h4::before { content: "> "; color: var(--mint); }
+.doc h4::before { content: "> "; content: "> " / ""; color: var(--mint); }
 .doc h3 + h4 { margin-top: 0; }
 .doc p { margin: 12px 0 0; }
 .doc ul, .doc ol { margin: 12px 0 0; padding-left: 1.4em; }
@@ -420,7 +421,7 @@ svg.cite-lines circle { fill: none; stroke: var(--amber); stroke-width: 1.3; }
 .content summary::-webkit-details-marker { display: none; }
 .doc > details { margin-top: 20px; }
 .doc > details > summary h4 { margin: 0; }
-.doc summary h4::before, .repos .repo-name::before { content: ">"; display: inline-block; width: 1ch; margin-right: 1ch; text-align: center; color: var(--mint); transition: transform .24s ease-out; }
+.doc summary h4::before, .repos .repo-name::before { content: ">"; content: ">" / ""; display: inline-block; width: 1ch; margin-right: 1ch; text-align: center; color: var(--mint); transition: transform .24s ease-out; }
 .doc details[open] > summary h4::before, .repos details[open] .repo-name::before { transform: rotate(90deg); }
 .read-more { margin-top: 12px; }
 .read-more > summary { width: fit-content; color: var(--mint-hi); text-decoration: underline; text-underline-offset: .2em; text-decoration-thickness: 1px; }

@@ -1,4 +1,4 @@
-import { test as base, expect, type Locator, type Page, type Request } from "@playwright/test";
+import { test as base, expect, type CDPSession, type Locator, type Page, type Request } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
@@ -125,3 +125,40 @@ export async function settled(locator: Locator, ignoring = "") {
     .flatMap((el) => el.getAnimations({ subtree: true }))
     .filter((a) => !skip || !(a.effect as KeyframeEffect)?.target?.matches(skip)).length, ignoring)).toBe(0);
 }
+
+/** Runs `fn` on a CDP session, with the DOM node of the `index`th element matching `selector`. */
+async function withNode<T>(page: Page, selector: string, index: number, fn: (cdp: CDPSession, nodeId: number) => Promise<T>) {
+  const cdp = await page.context().newCDPSession(page);
+  try {
+    const { root } = await cdp.send("DOM.getDocument");
+    const { nodeIds } = await cdp.send("DOM.querySelectorAll", { nodeId: root.nodeId, selector });
+    return await fn(cdp, nodeIds[index]);
+  } finally {
+    await cdp.detach();
+  }
+}
+
+/**
+ * The accessible name Chromium's own accessibility tree gives the `index`th element matching `selector`: what a
+ * screen reader is handed (Playwright's `toHaveAccessibleName` computes the name itself).
+ */
+export const treeName = (page: Page, selector: string, index = 0) => withNode(page, selector, index, async (cdp, nodeId) => {
+  const { nodes } = await cdp.send("Accessibility.getPartialAXTree", { nodeId, fetchRelatives: false });
+  return String(nodes[0].name?.value ?? "");
+});
+
+/**
+ * What Chromium's accessibility tree holds as text under the `index`th element matching `selector`, for an element
+ * with no name of its own (a paragraph, a list item): its StaticText nodes in order, the drawn marks included.
+ */
+export const treeText = (page: Page, selector: string, index = 0) => withNode(page, selector, index, async (cdp, nodeId) => {
+  const { node } = await cdp.send("DOM.describeNode", { nodeId });
+  const { nodes } = await cdp.send("Accessibility.getFullAXTree");
+  const byId = new Map(nodes.map((n) => [n.nodeId, n]));
+  const start = nodes.find((n) => n.backendDOMNodeId === node.backendNodeId);
+  const text = (n: typeof nodes[number]): string => n.role?.value === "StaticText" ? String(n.name?.value ?? "") : (n.childIds ?? []).map((id) => text(byId.get(id)!)).join("");
+  return text(start!);
+});
+
+/** The computed `content` of the element's `::before`. */
+export const markContent = (locator: Locator) => locator.evaluate((el) => getComputedStyle(el, "::before").content);
