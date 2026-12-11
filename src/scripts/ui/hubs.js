@@ -2,7 +2,7 @@
 // Only with the 3D brain: without it, the plain links of the hub list show instead.
 
 import { t } from "../i18n.js";
-import { $ } from "../util.js";
+import { $, clamp } from "../util.js";
 
 export function startHubs(scene, stage) {
   const labels = scene.hubIds.map(() => {
@@ -38,7 +38,7 @@ export function startHubs(scene, stage) {
     if (!cardSide) cardSide = { h: x + 90 * s + w > W - 8 ? -1 : 1, v: y - 70 * s - hh < 8 ? 1 : -1 };
     const side = cardSide.h;
     let left = side > 0 ? x + 90 * s : x - 90 * s - w, top = cardSide.v < 0 ? y - 70 * s - hh : y + 60 * s;
-    left = Math.max(8, Math.min(W - w - 8, left)); top = Math.max(8, Math.min(H - hh - 8, top));
+    left = clamp(left, 8, W - w - 8); top = clamp(top, 8, H - hh - 8);
     card.style.transform = `translate(${left}px, ${top}px)`;
     const cx = side > 0 ? left : left + w, cy = top + (top > y ? 0 : hh);
     leaderLine.setAttribute("points", `${x},${y} ${x + (cx - x) * 0.45},${cy} ${cx},${cy}`);
@@ -81,7 +81,8 @@ export function startHubs(scene, stage) {
   scene.onFrame(place);
   scene.onFail(() => { cardHub = -1; card.hidden = true; card.classList.remove("is-on"); leader.classList.remove("is-on"); });
 
-  // a label may be shorter than its card's title (`label`), so the labels stay clear of each other
+  // a label may be shorter than its card's title (`label`), so the labels stay clear of each other: a new hub with a
+  // long title needs a `label` in both languages' `hubs` (i18n.js), or only the overlap test catches it, afterwards
   scene.hubIds.forEach((id, j) => { const h = t().hubs[id]; labels[j].textContent = h.label ?? h.title; });
   labelW = labels.map((el) => el.offsetWidth);   // measured once, not every frame
 }

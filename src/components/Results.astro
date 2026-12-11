@@ -4,8 +4,10 @@
 // Numbers are rounded to three decimals with the language's decimal mark; a value that misses a different target
 // gets more digits, up to six, until the two don't print the same.
 import { strings } from "../i18n/index.mjs";
+import { byText } from "../lib/blog.mjs";
+import type { Locale } from "../i18n/locale";
 
-interface Props { results: any[]; locale: "en" | "pt" }
+interface Props { results: any[]; locale: Locale }
 const { results, locale } = Astro.props;
 const t = strings[locale].blog;
 
@@ -15,9 +17,12 @@ const DECIMALS = 3;
 const MAX_DECIMALS = 6;
 const HASH_SHOWN = 12;
 const DASH = "—";
-const byText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
-/** x rounded to d decimals, an exact tie to the even digit (as Python's format does, so pages don't change). */
+/**
+ * x rounded to d decimals, an exact tie to the even digit, as Python's format does: it kept the pages the deleted
+ * generator (tools/build_posts.py) wrote. Once those pages need not stay byte for byte, toFixed alone can replace it,
+ * moving a tie up. The content sync keeps |x| under 1e21, where toFixed writes plain digits.
+ */
 function fixed(x: number, d: number) {
   const exact = Math.abs(x).toFixed(100);
   const [int, frac] = exact.split(".");

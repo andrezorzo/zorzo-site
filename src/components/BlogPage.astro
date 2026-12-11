@@ -2,8 +2,9 @@
 // A blog page, /blog/<slug>/ in one language: a round's post or a corpus post (docs/lld.md, "Blog").
 import BlogPost from "./BlogPost.astro";
 import CorpusPost from "./CorpusPost.astro";
+import type { Locale } from "../i18n/locale";
 
-interface Props { round?: any; post?: any; locale: "en" | "pt" }
+interface Props { round?: any; post?: any; locale: Locale }
 const { round, post, locale } = Astro.props;
 ---
 {round ? <BlogPost round={round} locale={locale} /> : <CorpusPost post={post} locale={locale} />}

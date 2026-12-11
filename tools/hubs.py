@@ -11,11 +11,10 @@ key as it is (a dust point has 3 decimals, so a hub moves under 0.001 brain unit
   uv run tools/hubs.py
 """
 import json
-from pathlib import Path
 
 import numpy as np
 
-BRAIN = Path(__file__).resolve().parent.parent / "public" / "assets" / "data" / "brain.json"
+from pack_brain import BRAIN, write   # the committed brain.json and its compact writer
 OUTSIDE = 1.03   # a hub sits this much further out than its surface point
 DECIMALS = 4
 
@@ -42,5 +41,5 @@ if __name__ == "__main__":
     data = json.loads(BRAIN.read_text())
     dust = np.array(data["dust"], dtype=float).reshape(-1, 3) / data["q"]
     data["hubs"] = place(dust)
-    BRAIN.write_text(json.dumps(data, separators=(",", ":")))
+    write(data, BRAIN)
     print(f"wrote {BRAIN}: {len(data['hubs'])} hubs")

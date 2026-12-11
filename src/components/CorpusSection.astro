@@ -4,11 +4,11 @@
 // the generated text can clash with the page's own (#faq, #narrative).
 import { getEntry } from "astro:content";
 import { strings } from "../i18n/index.mjs";
+import type { Locale } from "../i18n/locale";
+import { renderedHtml } from "../lib/rendered.mjs";
 
-interface Props { name: "faq" | "narrative"; locale: "en" | "pt" }
+interface Props { name: "faq" | "narrative"; locale: Locale }
 const { name, locale } = Astro.props;
-const entry = await getEntry("sections", `corpus/${name}-${locale}`);
-if (!entry?.rendered) throw new Error(`corpus/${name}-${locale}.md: not rendered`);
-const html = entry.rendered.html.replace(/<(h[1-6]) id="[^"]*">/g, "<$1>");
+const html = renderedHtml(await getEntry("sections", `corpus/${name}-${locale}`), `corpus/${name}-${locale}.md`);
 ---
 <div class="doc" lang={strings[locale].lang} set:html={html} />

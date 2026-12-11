@@ -1,0 +1,26 @@
+---
+// A blog page's frame: the page head, `main.content.blog` with the bar, the page's content (the default slot) and
+// the footer's link home. `title` is the page's own part; the author's name follows it.
+import Base from "../layouts/Base.astro";
+import BlogBar from "./BlogBar.astro";
+import { localePath } from "../i18n/index.mjs";
+import type { Locale } from "../i18n/locale";
+import { AUTHOR } from "../lib/site.mjs";
+
+interface Props {
+  locale: Locale;
+  /** the page's path in English, as Base takes it */
+  path: string;
+  title: string;
+  description: string;
+  ogType: "website" | "article";
+}
+const { locale, path, title, description, ogType } = Astro.props;
+---
+<Base locale={locale} path={path} title={`${title} · ${AUTHOR}`} description={description} ogType={ogType}>
+  <main class="content blog">
+    <BlogBar locale={locale} path={path} />
+    <slot />
+    <footer class="foot"><p><a href={localePath(locale, "/")}>{AUTHOR}</a></p></footer>
+  </main>
+</Base>

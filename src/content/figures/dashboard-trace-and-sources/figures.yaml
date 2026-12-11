@@ -1,4 +1,4 @@
-# The figure of the corpus post dashboard-trace-and-sources (zorzo-api F04-T12), closing the section it names.
+# The figure of the corpus post dashboard-trace-and-sources (zorzo-api F04-T12).
 figures:
   - image: ./trace.png
     section: {en: "Timeline", pt: "Linha do tempo"}

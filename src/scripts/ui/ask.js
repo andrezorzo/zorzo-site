@@ -6,7 +6,7 @@
 import { AskError, newConversation, questionSent } from "../data/api.js";
 import { currentLang, t } from "../i18n.js";
 import { namedIn, term, words } from "../text.js";
-import { $, REDUCED } from "../util.js";
+import { $, clamp, REDUCED } from "../util.js";
 
 const MAX_TOKENS = 7;                       // words that fly from the box
 const flightStart = (n) => n * 140;          // ms after the question, per word
@@ -69,7 +69,7 @@ export function startAsk({ scene: brain, stage, ask, published, health, bot }) {
     left = Math.max(minLeft, left);
     if (left + w > W - 8) left = W - w - 8;
     if (openA) top = Math.max(8, H * 0.08);   // with the answer open: top-right corner, out of the way
-    top = Math.max(8, Math.min(H - h - 90 * s - ex, top));
+    top = clamp(top, 8, H - h - 90 * s - ex);
     tele.style.transform = `translate(${left}px, ${top}px)`;
   }
 
@@ -166,9 +166,13 @@ export function startAsk({ scene: brain, stage, ask, published, health, bot }) {
     ansText.textContent = t().blockedBy(block.layer, block.category);
     ansText.className = "ans-text warn";
     const note = noteLine("", ""), defenses = document.createElement("a");
-    defenses.href = `/dash/defenses?lang=${currentLang()}`; defenses.textContent = t().defensesLink;
+    defenses.href = dashUrl("defenses"); defenses.textContent = t().defensesLink;
     note.append(defenses, " · ", t().blockMistake);
     ansText.after(note, contactLinks(contact));
+  }
+  /** A dashboard page on this origin, in the page's language (zorzo-api LLD "Interface language"). */
+  function dashUrl(path) {
+    return `/dash/${path}?lang=${currentLang()}`;
   }
   /** A question that got no answer: the reason, and the public trace when the API sent one. */
   function showFailure({ kind, traceId, retryAfter }) {
@@ -184,7 +188,7 @@ export function startAsk({ scene: brain, stage, ask, published, health, bot }) {
   function traceNote(traceId) {
     const note = document.createElement("p"), link = document.createElement("a");
     note.className = "ans-note ans-trace";
-    link.href = `/dash/t/${encodeURIComponent(traceId)}?lang=${currentLang()}`;
+    link.href = dashUrl(`t/${encodeURIComponent(traceId)}`);
     link.textContent = t().trace;
     note.append(link);
     return note;
@@ -299,16 +303,22 @@ export function startAsk({ scene: brain, stage, ask, published, health, bot }) {
    * The checked claims: each with numbered citations (numbered in order of first use), an unsupported one
    * struck through as removed, the gap sentence as a plain note; the cited sources listed below, a citation
    * opening its passage. Chunks and tool sources share the numbers; within a claim its chunks come first,
-   * then its tool sources (keys: a chunk id is a number, a passage id a string, so they never collide).
+   * then its tool sources (keys: a chunk id is a number, a passage id a string, so they never collide). Each cited
+   * source is { key, render }, `render(n)` drawing its item in the list as number n.
    */
   function showClaims(claims, hits) {
     clearDraft();
-    const cited = (c) => [...c.sources, ...(c.tool_sources ?? []).map((s) => s.id)];
-    const toolSources = new Map(claims.flatMap((c) => c.tool_sources ?? []).map((s) => [s.id, s]));
+    const titles = new Map(hits.map((h) => [h.id, h.title]));
+    const cited = (c) => [
+      ...c.sources.map((id) => ({ key: id, render: (n) => sourceItem(id, titles.get(id) ?? "", n) })),
+      ...(c.tool_sources ?? []).map((s) => ({ key: s.id, render: (n) => toolSourceItem(s, n) })),
+    ];
+    const sources = claims.map(cited);   // per claim, in the claims' order
+    const renders = new Map(sources.flat().map(({ key, render }) => [key, render]));
     const order = [];   // cited keys in citation order; a removed claim shows no citation, so it adds none
-    for (const c of claims) if (c.verdict !== "unsupported") for (const id of cited(c)) if (!order.includes(id)) order.push(id);
+    claims.forEach((c, k) => { if (c.verdict !== "unsupported") for (const { key } of sources[k]) if (!order.includes(key)) order.push(key); });
     const items = new Map();
-    for (const c of claims) {
+    claims.forEach((c, k) => {
       const span = document.createElement("span"); span.className = `claim ${c.verdict}`;
       if (c.verdict === "unsupported") {
         const s = document.createElement("s"); s.textContent = c.text;
@@ -316,19 +326,18 @@ export function startAsk({ scene: brain, stage, ask, published, health, bot }) {
         span.append(s, why);
       } else {
         span.append(c.text);
-        for (const id of cited(c)) {
-          const n = order.indexOf(id) + 1, b = document.createElement("button");
+        for (const { key } of sources[k]) {
+          const n = order.indexOf(key) + 1, b = document.createElement("button");
           b.type = "button"; b.className = "cite"; b.textContent = `[${n}]`; b.setAttribute("aria-label", t().cite(n));
-          b.addEventListener("click", () => openSource(items.get(id)));
+          b.addEventListener("click", () => openSource(items.get(key)));
           span.append(" ", b);
         }
       }
       ansText.append(span, " ");
-    }
+    });
     if (!order.length) return;
     sourcesHeading(t().sources(order.length));
-    const titles = new Map(hits.map((h) => [h.id, h.title]));
-    order.forEach((id, i) => items.set(id, typeof id === "string" ? toolSourceItem(toolSources.get(id), i + 1) : sourceItem(id, titles.get(id) ?? "", i + 1)));
+    order.forEach((key, i) => items.set(key, renders.get(key)(i + 1)));
   }
   function openSource(li) {
     if (!li) return;

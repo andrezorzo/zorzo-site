@@ -15,10 +15,16 @@ import json, sys
 from pathlib import Path
 
 Q = 10000   # pools keep 4 decimals; dust has 3, so this is lossless for both
+BRAIN = Path(__file__).resolve().parent.parent / "public" / "assets" / "data" / "brain.json"   # the committed data
 
 
 def flat(points: list) -> list[int]:
     return [round(c * Q) for p in points for c in p]
+
+
+def write(data: dict, dst: Path) -> None:
+    """The data as compact JSON, the way the site loads it."""
+    dst.write_text(json.dumps(data, separators=(",", ":")))
 
 
 def pack(data: dict, out_dir: Path) -> None:
@@ -28,7 +34,7 @@ def pack(data: dict, out_dir: Path) -> None:
     out["pools"] = {r: flat(p) for r, p in data["pools"].items()}
     out["bright"] = [round(b * 100) for b in data["bright"]]
     dst = out_dir / "brain.json"
-    dst.write_text(json.dumps(out, separators=(",", ":")))
+    write(out, dst)
     print(f"wrote {dst} {round(dst.stat().st_size / 1024, 1)} KB")
 
 

@@ -23,11 +23,6 @@ export default defineConfig({
   output: "static",
   trailingSlash: "always",
   build: { format: "directory" },
-  i18n: {
-    defaultLocale: "en",
-    locales: ["en", "pt"],
-    routing: { prefixDefaultLocale: false },
-  },
   devToolbar: { enabled: false },
   // the Portuguese 404 page at pt/404.html, where Pages looks for it
   integrations: [notFoundPages(["pt"])],

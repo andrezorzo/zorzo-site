@@ -18,6 +18,9 @@ export function mulberry32(a) {
   };
 }
 
+/** `x` kept within [lo, hi]; when the range is empty (hi < lo), lo. */
+export const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
+
 /** The visitor asked the system for less motion: no brain, no typing, no rotating placeholder. */
 export const REDUCED = matchMedia("(prefers-reduced-motion: reduce)").matches;
 

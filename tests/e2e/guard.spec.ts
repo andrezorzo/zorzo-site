@@ -22,31 +22,31 @@ async function expectContactLinks(page: Page) {
   for (const [i, c] of CONTACT.entries()) await expect(links.nth(i)).toHaveAttribute("href", c.href);
 }
 
+test("a block names its layer and reason", async ({ page }) => {
+  await ask(page, "blocked");
+  const text = page.locator("#ansText");
+  await expect(text).toHaveText(/(layer|camada) L2/);
+  await expect(text).toHaveText(/attempt to change the agent's rules|tentativa de mudar as regras/);
+  await expect(text).toHaveClass(/warn/);
+  await expect(page.locator("#answer")).toContainText(/A mistake\? Get in touch|Foi um engano\? Fale comigo/);
+  await expectContactLinks(page);   // "this was a mistake?" points to the contact options
+  await expect(page.locator("#ansSources .src")).toHaveCount(0);
+});
+
 // The defenses link opens the page in the interface language (zorzo-api F04-T08, decision 1).
 for (const { locale, lang } of [{ locale: "en-US", lang: "en" }, { locale: "pt-BR", lang: "pt" }]) {
   test.describe(`in ${lang}`, () => {
     test.use({ locale });
 
-    test("a block names its layer and reason", async ({ page }) => {
-      await ask(page, "blocked");
-      await expect(page.locator("html")).toHaveAttribute("lang", lang === "pt" ? "pt-BR" : "en");   // the Portuguese browser lands on /pt/
-      const text = page.locator("#ansText");
-      await expect(text).toHaveText(/(layer|camada) L2/);
-      await expect(text).toHaveText(/attempt to change the agent's rules|tentativa de mudar as regras/);
-      await expect(text).toHaveClass(/warn/);
-      await expect(page.locator(`#answer a[href='/dash/defenses?lang=${lang}']`)).toHaveCount(1);
-      await expect(page.locator("#answer")).toContainText(/A mistake\? Get in touch|Foi um engano\? Fale comigo/);
-      await expectContactLinks(page);   // "this was a mistake?" points to the contact options
-      await expect(page.locator("#ansSources .src")).toHaveCount(0);
-    });
-
     test("the page in each language draws the block in its language", async ({ page }) => {
       await ask(page, "blocked");
+      await expect(page.locator("html")).toHaveAttribute("lang", lang === "pt" ? "pt-BR" : "en");   // the Portuguese browser lands on /pt/
       // the whole block note: the reason, the link's text and the mistake line, shown once and only in this language
       const now = lang === "en"
         ? { reason: /layer L2/, link: "See the defenses page", mistake: "A mistake? Get in touch:", other: /camada|engano/ }
         : { reason: /camada L2/, link: "Ver o painel de defesas", mistake: "Foi um engano? Fale comigo:", other: /layer|mistake/ };
       await expect(page.locator("#ansText")).toHaveText(now.reason);
+      await expect(page.locator(`#answer a[href='/dash/defenses?lang=${lang}']`)).toHaveCount(1);
       await expect(page.locator("#answer a[href^='/dash/defenses']")).toHaveText(now.link);
       await expect(page.locator("#answer")).toContainText(now.mistake);
       await expect(page.locator("#answer")).not.toContainText(now.other);

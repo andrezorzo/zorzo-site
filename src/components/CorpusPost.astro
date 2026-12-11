@@ -4,20 +4,20 @@
 // heading ids dropped. The prose is split before each <h2> (the post rules leave no raw HTML, and text is escaped,
 // so only a `#` heading starts one), and each figure from zorzo-site closes the section whose heading it names.
 import { Image } from "astro:assets";
-import Base from "../layouts/Base.astro";
-import BlogBar from "./BlogBar.astro";
+import BlogShell from "./BlogShell.astro";
 import SeriesNav from "./SeriesNav.astro";
-import { localePath, strings } from "../i18n/index.mjs";
+import { strings } from "../i18n/index.mjs";
+import type { Locale } from "../i18n/locale";
 import { figuresOf } from "../lib/blog.mjs";
+import { renderedHtml } from "../lib/rendered.mjs";
 
-interface Props { post: any; locale: "en" | "pt" }
+interface Props { post: any; locale: Locale }
 const { post, locale } = Astro.props;
 const entry = post.posts[locale];
 const t = strings[locale].blog;
-const AUTHOR = "André de Castro Zorzo";
 const path = `/blog/${post.slug}/`;
 const date = entry.data.updated;
-const html = (entry.rendered?.html ?? "").replace(/<(h[1-6]) id="[^"]*">/g, "<$1>");
+const html = renderedHtml(entry);
 
 // The i-th <h2> opens the i-th `#` section the content sync read (`sections`), so a figure names its section by the
 // same heading text the sync checked it against.
@@ -30,27 +30,23 @@ const sections = [
   ...parts.map((part, i) => ({ html: part, figures: figures.filter((f: any) => f.section[locale] === entry.data.sections[i]) })),
 ];
 ---
-<Base locale={locale} path={path} title={`${entry.data.title} · ${AUTHOR}`} description={entry.data.title} ogType="article">
-  <main class="content blog">
-    <BlogBar locale={locale} path={path} />
-    <article class="post">
-      <p class="post-date"><time datetime={date}>{t.updated.replace("{date}", date)}</time></p>
-      <h1>{entry.data.title}</h1>
-      {post.series && <SeriesNav series={post.series} locale={locale} />}
-      <div class="doc">
-        {sections.map((section) => (
-          <Fragment>
-            <Fragment set:html={section.html} />
-            {section.figures.map((figure: any) => (
-              <figure>
-                <Image src={figure.image} alt={figure.alt[locale]} loading="lazy" />
-                {figure.caption && <figcaption>{figure.caption[locale]}</figcaption>}
-              </figure>
-            ))}
-          </Fragment>
-        ))}
-      </div>
-    </article>
-    <footer class="foot"><p><a href={localePath(locale, "/")}>{AUTHOR}</a></p></footer>
-  </main>
-</Base>
+<BlogShell locale={locale} path={path} title={entry.data.title} description={entry.data.title} ogType="article">
+  <article class="post">
+    <p class="post-date"><time datetime={date}>{t.updated.replace("{date}", date)}</time></p>
+    <h1>{entry.data.title}</h1>
+    {post.series && <SeriesNav series={post.series} locale={locale} />}
+    <div class="doc">
+      {sections.map((section) => (
+        <Fragment>
+          <Fragment set:html={section.html} />
+          {section.figures.map((figure: any) => (
+            <figure>
+              <Image src={figure.image} alt={figure.alt[locale]} loading="lazy" />
+              {figure.caption && <figcaption>{figure.caption[locale]}</figcaption>}
+            </figure>
+          ))}
+        </Fragment>
+      ))}
+    </div>
+  </article>
+</BlogShell>

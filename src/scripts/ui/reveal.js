@@ -17,15 +17,17 @@ function seen(entry) {
     && (entry.intersectionRatio >= VISIBLE_RATIO || entry.intersectionRect.height >= VISIBLE_RATIO * screen);
 }
 
-/** Watches each of `blocks` and marks it `is-in` once it has been seen. */
+/** Watches each of `blocks` and marks it `is-in` once it has been seen; the watcher stops after the last. */
 export function initReveal(blocks) {
   if (REDUCED) return;
   document.documentElement.classList.add("reveal");
+  let left = blocks.length;
   const watcher = new IntersectionObserver((entries) => {
     for (const entry of entries) {
-      if (!seen(entry)) continue;
+      if (!seen(entry) || entry.target.classList.contains("is-in")) continue;   // one batch can hold a block twice
       entry.target.classList.add("is-in");
       watcher.unobserve(entry.target);
+      if (--left === 0) watcher.disconnect();
     }
   }, { threshold: THRESHOLDS });
   blocks.forEach((block) => watcher.observe(block));

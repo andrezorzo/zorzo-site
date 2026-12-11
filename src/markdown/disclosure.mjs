@@ -4,9 +4,8 @@
 // paragraph, and the rest goes into one <details class="read-more">. Runs after allowlist.mjs, links.mjs and
 // headings.mjs, on section files only, and adds only these elements as tree nodes around their filtered output.
 
-import path from "node:path";
 import { strings } from "../i18n/index.mjs";
-import { fileName, modeOf } from "./allowlist.mjs";
+import { fileName, modeOf, sectionName } from "./allowlist.mjs";
 import { SHIFT } from "./headings.mjs";
 
 const TITLE = 1 + SHIFT.section;      // a `#` heading, after the shift
@@ -50,7 +49,7 @@ function narrative(children, t) {
 export default function disclosure({ sectionFiles } = {}) {
   return (tree, file) => {
     if (modeOf(file, sectionFiles) !== "section") return;
-    const name = path.basename(String(file.path)).replace(/-[a-z]+\.md$/, "");   // faq-en.md → faq
+    const name = sectionName(file);
     const lang = file.data?.astro?.frontmatter?.lang;
     if (name === "faq") tree.children = faq(tree.children);
     else if (name === "narrative") {

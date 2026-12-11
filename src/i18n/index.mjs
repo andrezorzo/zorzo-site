@@ -4,7 +4,6 @@
 import en from "./en.json";
 import pt from "./pt.json";
 
-export const LOCALES = ["en", "pt"];
 export const strings = { en, pt };
 
 /** The URL path of a page (its path in English, e.g. "/blog/") in a locale. */
