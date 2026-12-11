@@ -7,6 +7,18 @@ import type { Page } from "@playwright/test";
 
 const FIRST = "2026-12-04-first-round";
 const SECOND = "2026-12-18-second-round";
+const CLOCK_LEAD_MS = 1_000;   // pauseAt takes a time ahead of the page's clock, which keeps moving until the call lands
+
+/** Opens the brain's card with the page clock running, then stops the clock: the brain's sway stops with it, so
+ * the card holds still and a real click lands on its link. (The brain is not drawn under reduced motion, so
+ * the page clock is the way to freeze it.) */
+async function openStillCard(page: Page, path: string, title: string, labelText = title) {
+  await page.clock.install();
+  await page.goto(path);
+  const card = await openCard(page, title, labelText);
+  await page.clock.pauseAt(await page.evaluate((lead) => Date.now() + lead, CLOCK_LEAD_MS));
+  return card;
+}
 
 /** The index lists both rounds, newest first, and opens the first round's post. */
 async function expectIndexOpensThePost(page: Page) {
@@ -22,62 +34,55 @@ async function expectIndexOpensThePost(page: Page) {
 }
 
 test("the blog hub opens the index and the index opens the post", async ({ page }) => {
-  await page.goto("/");
-  const card = await openCard(page, "Blog");
+  const card = await openStillCard(page, "/", "Blog");
   const link = card.getByRole("link", { name: "Read the blog" });
   await expect(link).toHaveAttribute("href", "/blog/");
   await expect(card.locator(".soon")).toHaveCount(0);
-  // the card follows its point while the brain sways, so it is never still enough for a pointer click
-  await link.dispatchEvent("click");
+  await link.click();
   await expectIndexOpensThePost(page);
 });
 
 // F05-T06, AC8: the "How this site works" card links to the post in the page's language, not "coming soon"
-test("the how card opens its post", async ({ page }) => {
-  for (const { path, title, name, href } of [
-    { path: "/", title: "How this site works", name: "Read the post", href: "/blog/how-the-site-works/" },
-    { path: "/pt/", title: "Como este site funciona", name: "Ler o post", href: "/pt/blog/how-the-site-works/" },
-  ]) {
-    await page.goto(path);
-    const card = await openCard(page, title);
+for (const { path, title, name, href } of [
+  { path: "/", title: "How this site works", name: "Read the post", href: "/blog/how-the-site-works/" },
+  { path: "/pt/", title: "Como este site funciona", name: "Ler o post", href: "/pt/blog/how-the-site-works/" },
+]) {
+  test(`the how card on ${path} opens its post`, async ({ page }) => {
+    const card = await openStillCard(page, path, title);
     const link = card.getByRole("link", { name, exact: true });
     await expect(link).toHaveAttribute("href", href);
     await expect(card).not.toContainText(/coming soon|em breve/);
-    await link.dispatchEvent("click");
+    await link.click();
     await expect(page).toHaveURL(new RegExp(`${href}$`));
     await expect(page.locator(".post h1")).toBeVisible();
-  }
-});
+  });
+}
 
-// F05-T07, AC3: two points on the back of the brain open cards that lead to their series pages
-test("the series points open their series pages", async ({ page }) => {
+// F05-T06, AC8 above; F05-T07, AC3: two points on the back of the brain open cards that lead to their series pages
+test("the series points sit on the back half of the brain", async ({ page }) => {
   const brain = await (await page.request.get("/assets/data/brain.json")).json();
   for (const id of ["built", "evaluated"]) {
     const hub = brain.hubs.find((h: { id: string }) => h.id === id);
     expect(hub.p[0], `${id} sits on the back half`).toBeGreaterThan(0);
   }
-  for (const { path, cards } of [
-    { path: "/", cards: [
-      { label: "How this was built", title: "Blog · How this was built", line: "From idea to spec, tasks and plans, code and merge: how the site was made.", name: "Read the series", href: "/blog/series/how-this-was-built/" },
-      { label: "How the site is evaluated", title: "Blog · How the site is evaluated", line: "The eval set, the metrics, the judge and the gate that decides what goes live.", name: "Read the series", href: "/blog/series/how-the-site-is-evaluated/" },
-    ] },
-    { path: "/pt/", cards: [
-      { label: "Como este site foi feito", title: "Blog · Como este site foi feito", line: "Da ideia à spec, das tarefas aos planos, do código ao merge: como o site foi feito.", name: "Ler a série", href: "/pt/blog/series/how-this-was-built/" },
-      { label: "Como o site é avaliado", title: "Blog · Como o site é avaliado", line: "O conjunto de avaliação, as métricas, o juiz e o portão que decide o que vai ao ar.", name: "Ler a série", href: "/pt/blog/series/how-the-site-is-evaluated/" },
-    ] },
-  ]) {
-    for (const { label, title, line, name, href } of cards) {
-      await page.goto(path);
-      const card = await openCard(page, title, label);
-      await expect(card.locator("p")).toHaveText(line);
-      const link = card.getByRole("link", { name, exact: true });
-      await expect(link).toHaveAttribute("href", href);
-      await link.dispatchEvent("click");
-      await expect(page).toHaveURL(new RegExp(`${href}$`));
-      await expect(page.locator("main h1")).toHaveText(label);
-    }
-  }
 });
+
+for (const { path, label, title, line, name, href } of [
+  { path: "/", label: "How this was built", title: "Blog · How this was built", line: "From idea to spec, tasks and plans, code and merge: how the site was made.", name: "Read the series", href: "/blog/series/how-this-was-built/" },
+  { path: "/", label: "How the site is evaluated", title: "Blog · How the site is evaluated", line: "The eval set, the metrics, the judge and the gate that decides what goes live.", name: "Read the series", href: "/blog/series/how-the-site-is-evaluated/" },
+  { path: "/pt/", label: "Como este site foi feito", title: "Blog · Como este site foi feito", line: "Da ideia à spec, das tarefas aos planos, do código ao merge: como o site foi feito.", name: "Ler a série", href: "/pt/blog/series/how-this-was-built/" },
+  { path: "/pt/", label: "Como o site é avaliado", title: "Blog · Como o site é avaliado", line: "O conjunto de avaliação, as métricas, o juiz e o portão que decide o que vai ao ar.", name: "Ler a série", href: "/pt/blog/series/how-the-site-is-evaluated/" },
+]) {
+  test(`the series point "${label}" on ${path} opens its series page`, async ({ page }) => {
+    const card = await openStillCard(page, path, title, label);
+    await expect(card.locator("p")).toHaveText(line);
+    const link = card.getByRole("link", { name, exact: true });
+    await expect(link).toHaveAttribute("href", href);
+    await link.click();
+    await expect(page).toHaveURL(new RegExp(`${href}$`));
+    await expect(page.locator("main h1")).toHaveText(label);
+  });
+}
 
 test("the no-WebGL hub list opens the blog index", async ({ page }) => {
   await withoutWebGL(page);

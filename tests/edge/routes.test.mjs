@@ -3,7 +3,7 @@
 // static files is the contract in docs/lld.md, "Edge function".
 
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { after, before, test } from "node:test";
 import { ROOT } from "../build/helpers.mjs";
@@ -11,14 +11,20 @@ import { PROBE_HEADER, startEdge } from "./runtime.mjs";
 
 const SITE = path.join(ROOT, "dist-test");
 const ROUND = "2026-12-04-first-round";
-const SCRIPT = `/_astro/${readdirSync(path.join(SITE, "_astro")).find((name) => name.endsWith(".js"))}`;
+let SCRIPT;   // a built script of the fixture build, found in before()
 
 const UNAVAILABLE = { error: { code: "unavailable", message: "The backend is not connected yet.", trace_id: null } };
 const TRACE = "5d1c2b9a-8d4e-4f6a-b2c1-9e7d5a3b1c0f";
 const HASH = "0123456789abcdef";
 
 let edge;
-before(async () => { edge = await startEdge(); });
+before(async () => {
+  assert.ok(existsSync(path.join(SITE, "_astro")), `${SITE}/_astro/ is missing: run npm run build:test first`);
+  const script = readdirSync(path.join(SITE, "_astro")).find((name) => name.endsWith(".js"));
+  assert.ok(script, `${SITE}/_astro/ has no .js file`);
+  SCRIPT = `/_astro/${script}`;
+  edge = await startEdge();
+});
 after(async () => { await edge?.stop(); });
 
 const get = (urlPath, init = {}) => fetch(`${edge.url}${urlPath}`, { redirect: "manual", ...init });

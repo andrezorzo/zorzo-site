@@ -134,7 +134,7 @@ test("a suggestion is hidden and inert once the API goes offline", async ({ page
   page.on("request", (r) => { if (isAskRequest(r)) requests.push(r.url()); });
   await suggestion.dispatchEvent("click");
   expect(await page.locator("#q").inputValue()).toBe(question);
-  // and no request: the bot-check stub answers on the next task, so one round of tasks lets a send show up
+  // and no request: the bot-check token is already in hand, so a send would go out within one round of tasks
   await page.evaluate(() => new Promise((done) => setTimeout(done)));
   expect(requests).toEqual([]);
 });

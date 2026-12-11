@@ -7,8 +7,9 @@ live, and `/dash/*` to the dashboard, so the trace link opens on the same origin
 
   python3 tools/serve.py [PORT] [--root DIR]      (or: npm run serve, which builds first)
 
-PORT defaults to 4173; the API address comes from API_URL (default http://127.0.0.1:8000) and the dashboard's from
-DASH_URL (default http://127.0.0.1:8001, zorzo-api's compose `dashboard` service). Binds to 127.0.0.1.
+PORT defaults to 4173; 0 binds a free port, and the line printed at start says which. The API address comes from
+API_URL (default http://127.0.0.1:8000) and the dashboard's from DASH_URL (default http://127.0.0.1:8001,
+zorzo-api's compose `dashboard` service). Binds to 127.0.0.1.
 """
 import argparse, http.client, os, posixpath
 from functools import partial
@@ -115,5 +116,5 @@ if __name__ == "__main__":
     if not (site / "index.html").is_file():
         parser.error(f"{site} has no index.html: build the site first (npm run build)")
     server = ThreadingHTTPServer(("127.0.0.1", args.port), partial(Handler, directory=str(site)))
-    print(f"http://127.0.0.1:{args.port}  {site}  (/api/* → {API.geturl()}, /dash/* → {DASH.geturl()})", flush=True)
+    print(f"http://127.0.0.1:{server.server_address[1]}  {site}  (/api/* → {API.geturl()}, /dash/* → {DASH.geturl()})", flush=True)
     server.serve_forever()

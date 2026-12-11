@@ -11,7 +11,7 @@ import { copyFileSync, mkdirSync, symlinkSync, writeFileSync } from "node:fs";
 import http from "node:http";
 import path from "node:path";
 import { after, before, test } from "node:test";
-import { cleanUp, freePort, ROOT, tempDir } from "./helpers.mjs";
+import { cleanUp, ROOT, tempDir } from "./helpers.mjs";
 
 let server, port;
 
@@ -42,10 +42,15 @@ before(async () => {
   symlinkSync("snap", path.join(repo, "data", "current"));
   mkdirSync(path.join(repo, "demo-data"));
   writeFileSync(path.join(repo, "demo-data", "manifest.json"), "{}");
-  port = await freePort();
-  server = spawn("python3", [path.join(repo, "tools", "serve.py"), String(port)], { stdio: ["ignore", "pipe", "inherit"] });
-  await new Promise((resolve, reject) => {
-    server.stdout.once("data", resolve);
+  // port 0: serve.py binds a free port itself and prints the one it got, so no other process can take it first
+  server = spawn("python3", [path.join(repo, "tools", "serve.py"), "0"], { stdio: ["ignore", "pipe", "pipe"] });
+  server.stderr.resume();   // each request is logged there; the test output stays clean
+  port = await new Promise((resolve, reject) => {
+    server.stdout.once("data", (line) => {
+      const match = /^http:\/\/127\.0\.0\.1:(\d+)/.exec(String(line));
+      if (match) resolve(Number(match[1]));
+      else reject(new Error(`serve.py printed ${line}`));
+    });
     server.once("exit", (code) => reject(new Error(`serve.py exited (${code})`)));
     server.once("error", reject);
   });
