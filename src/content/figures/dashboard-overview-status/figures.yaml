@@ -1,10 +1,10 @@
-# The figure of the corpus post dashboard-overview-status (zorzo-api F04-T12).
+# The figure of the corpus post dashboard-overview-status (zorzo-api F04-T12, recaptured in F02-T38).
 figures:
   - image: ./overview-status.png
     section: {en: "Today's budget", pt: "Orçamento de hoje"}
     alt:
-      en: "The right column of the dashboard overview: the status panel with the mode, uptime and providers, the active chain with each stage's models in fallback order, and the budget gauge with the paid cutoff marked."
-      pt: "A coluna da direita da visão geral do painel: o painel de status com o modo, o uptime e os provedores, a cadeia ativa com os modelos de cada stage em ordem de fallback, e o medidor de orçamento com o corte do pago marcado."
+      en: "The right column of the dashboard overview: the status panel with the mode, the uptime over 30 days and the providers, the active chain with each stage's models in fallback order and the paid entry last, and the budget gauge with the paid cutoff marked."
+      pt: "A coluna da direita da visão geral do painel: o painel de status com o modo, o uptime de 30 dias e os provedores, a cadeia ativa com os modelos de cada stage em ordem de fallback e a entrada paga por último, e o medidor de orçamento com o corte do pago marcado."
     caption:
       en: "Status, active chain and today's budget. Example data from a local test database, not the live site."
       pt: "Status, cadeia ativa e orçamento de hoje. Dados de exemplo de um banco de teste local, não do site no ar."

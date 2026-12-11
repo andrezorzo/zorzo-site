@@ -1,10 +1,18 @@
-# The figure of the corpus post dashboard-trace-and-sources (zorzo-api F04-T12).
+# The figures of the corpus post dashboard-trace-and-sources (zorzo-api F04-T12, recaptured in F02-T38).
 figures:
-  - image: ./trace.png
+  - image: ./trace-header-claims.png
+    section: {en: "Claims", pt: "Claims"}
+    alt:
+      en: "The top of a trace page on a phone: the header with the outcome, question, total time, cost, language, intent and corpus version, then the claims with their verdicts and the numbers of the sources they cite."
+      pt: "O topo de uma página de trace no celular: o cabeçalho com o resultado, a pergunta, o tempo total, o custo, a língua, o intent e a versão do corpus, e depois as claims com seus vereditos e os números das fontes que citam."
+    caption:
+      en: "A trace's header and claims. Example data from a local test database, not the live site."
+      pt: "Cabeçalho e claims de um trace. Dados de exemplo de um banco de teste local, não do site no ar."
+  - image: ./trace-timeline.png
     section: {en: "Timeline", pt: "Linha do tempo"}
     alt:
-      en: "The trace page of one answer: the header with the outcome, question, total time, cost, language, intent and corpus version, the claims with their verdicts and citations, and the timeline with one bar per step."
-      pt: "A página de trace de uma resposta: o cabeçalho com o resultado, a pergunta, o tempo total, o custo, a língua, o intent e a versão do corpus, as claims com vereditos e citações, e a linha do tempo com uma barra por passo."
+      en: "The timeline of the same trace on a phone: one row per step with its bar on the total time, its time, its model and provider or no model call, tokens and cost, the answer step marked fallback with its reason."
+      pt: "A linha do tempo do mesmo trace no celular: uma linha por passo com sua barra sobre o tempo total, o tempo, o modelo e o provedor ou nenhuma chamada de modelo, os tokens e o custo, e o passo answer marcado como fallback com o motivo."
     caption:
-      en: "A trace's header, claims and timeline. Example data from a local test database, not the live site."
-      pt: "Cabeçalho, claims e linha do tempo de um trace. Dados de exemplo de um banco de teste local, não do site no ar."
+      en: "A trace's timeline. Example data from a local test database, not the live site."
+      pt: "A linha do tempo de um trace. Dados de exemplo de um banco de teste local, não do site no ar."
