@@ -9,7 +9,7 @@ import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { after, before, describe, test } from "node:test";
-import { astro, byId, cells, cleanUp, commitApi, DOMAIN, edit, editResults, FIRST, fixtureApi, fixtureFigures, fixtureRounds, page, ROOT, SECOND, startTags, textOf } from "./helpers.mjs";
+import { astro, byId, cells, cleanUp, commitApi, DOMAIN, edit, editResults, FIRST, fixtureApi, fixtureFigures, fixtureRounds, links, page, ROOT, SECOND, startTags, textOf } from "./helpers.mjs";
 
 const SITE = "https://zorzo.dev.br";
 const en = JSON.parse(readFileSync(path.join(ROOT, "src", "i18n", "en.json"), "utf8"));
@@ -26,7 +26,7 @@ function ownText(locale, urlPath) {
   return [t.blog.results, t.blog.candidate, t.blog.provenance.split(" {")[0]];
 }
 
-after(cleanUp);
+after(() => cleanUp());
 
 describe("the fixture site", () => {
   let out, api;
@@ -151,13 +151,15 @@ test("a narrative with only a link definition after its first paragraph has no r
   assert.doesNotMatch(narrative, /<details/);
 });
 
-test("a value that misses its target never prints as the target", () => {
-  const rounds = fixtureRounds([FIRST]);
-  const metric = { name: "abstention", lang: "en", value: 0.9996, target: 1.0, passed: false, n: 20 };
-  editResults(path.join(rounds, FIRST, "route-flash-lite.json"), (d) => { d.metrics = [metric]; });
-  const result = astro("build", { rounds, api: fixtureApi().dir });
-  assert.equal(result.status, 0, result.output);
-  assert.ok(cells(page(result.out, `/blog/${FIRST}/`)).includes("0.9996 · target 1 · failed"));
+// src/components/Results.astro keeps its own copy of the stages and failure kinds `rag_core.evals.stage` defines
+// (zorzo-api): the fixture results files, written by that code's schema, must agree with it.
+test("the results table's stages and failure kinds are the results files'", () => {
+  const source = readFileSync(path.join(ROOT, "src", "components", "Results.astro"), "utf8");
+  const listed = (name) => JSON.parse(new RegExp(`const ${name} = (\\[[^\\]]*\\]);`).exec(source)[1]);
+  const files = [FIRST, SECOND].flatMap((round) => readdirSync(path.join(ROOT, "tests", "fixtures", "rounds", round))
+    .filter((name) => name.endsWith(".json")).map((name) => JSON.parse(readFileSync(path.join(ROOT, "tests", "fixtures", "rounds", round, name), "utf8"))));
+  assert.deepEqual(listed("STAGES"), [...new Set(files.map((f) => f.stage))].sort((a, b) => listed("STAGES").indexOf(a) - listed("STAGES").indexOf(b)));
+  for (const file of files) assert.deepEqual(Object.keys(file.calls.failures), listed("FAILURE_KINDS"), `${file.stage} ${file.candidate}`);
 });
 
 // The rendering rules, on a section (FAQ) and on a post, built once with every construct in them.
@@ -173,7 +175,7 @@ describe("the Markdown rules", () => {
   };
   const SECTION_TAGS = new Set(["div", "h3", "h4", "h5", "h6", "p", "ul", "ol", "li", "strong", "em", "table", "thead", "tbody", "tr", "th", "td", "a"]);
   const ATTRS = new Set(["div class", "div lang", "a href", "ol start"]);
-  let faq, post;
+  let faq, post, built;
 
   before(() => {
     const api = fixtureApi();
@@ -200,14 +202,18 @@ describe("the Markdown rules", () => {
       "A bare www.evil.com and someone@example.com stay text.",
       "- [ ] a task",
       "~~struck~~ text",
+      "~one~ text",
       Object.entries(LINKS).map(([label, href]) => `- [${label}](${href})`).join("\n"),
       "###### deep heading",
     ].join("\n\n")}\n`);
     const rounds = fixtureRounds([FIRST]);
     const postFile = path.join(rounds, FIRST, "post-en.md");
     writeFileSync(postFile, `${readFileSync(postFile, "utf8")}\n> Quoted.\n\n\`\`\`\ncode block\n\`\`\`\n\n![alt words](https://github.com/x.png)\n\n| A | B |\n| --- | ---: |\n| 1 | 2 |\n\n##### five\n`);
+    // a value that misses its target, for the results test below, so one build serves both
+    editResults(path.join(rounds, FIRST, "route-flash-lite.json"), (d) => { d.metrics = [{ name: "abstention", lang: "en", value: 0.9996, target: 1.0, passed: false, n: 20 }]; });
     const result = astro("build", { rounds, api: api.dir });
     assert.equal(result.status, 0, result.output);
+    built = result.out;
     faq = /<div class="doc"[\s\S]*<\/div>/.exec(byId(page(result.out, "/"), "faq"))[0];
     post = /<div class="doc">([\s\S]*?)<\/div>\s*<section class="post-results">/.exec(page(result.out, `/blog/${FIRST}/`))[1];
   });
@@ -226,7 +232,7 @@ describe("the Markdown rules", () => {
     assert.deepEqual([...new Set(tags.map(({ tag }) => tag))].filter((t) => !SECTION_TAGS.has(t)), []);
     assert.deepEqual([...new Set(tags.flatMap(({ tag, attrs }) => Object.keys(attrs).map((a) => `${tag} ${a}`)))].filter((a) => !ATTRS.has(a)), []);
     const text = textOf(faq);
-    for (const kept of ["A quoted line.", "inline code", "indented code", "fenced code", "a brain picture", "Line one", "line two.", "Left", "Right", "[ ] a task", "~~struck~~ text", "deep heading"]) {
+    for (const kept of ["A quoted line.", "inline code", "indented code", "fenced code", "a brain picture", "Line one", "line two.", "Left", "Right", "[ ] a task", "~~struck~~ text", "~one~ text", "deep heading"]) {
       assert.ok(text.includes(kept), `keeps "${kept}"`);
     }
     assert.match(faq, /<h6>deep heading<\/h6>/);   // h6 shifted two levels stays h6
@@ -242,6 +248,10 @@ describe("the Markdown rules", () => {
     assert.deepEqual(hrefs, [LINKS.code, LINKS.profile]);
     for (const label of Object.keys(LINKS)) assert.ok(textOf(faq).includes(label));
     assert.ok(textOf(faq).includes("A bare www.evil.com and someone@example.com stay text."));
+  });
+
+  test("a value that misses its target never prints as the target", () => {
+    assert.ok(cells(page(built, `/blog/${FIRST}/`)).includes("0.9996 · target 1 · failed"));
   });
 
   test("a post keeps only the allowed tags, with the same text rules", () => {
@@ -322,9 +332,9 @@ describe("corpus posts", () => {
       const one = page(out, at(locale, "/blog/series-one/")), two = page(out, at(locale, "/blog/series-two/"));
       assert.ok(textOf(one).includes(`${series[locale]} · ${part} 1 ${of} 2`));
       assert.ok(textOf(two).includes(`${series[locale]} · ${part} 2 ${of} 2`));
-      const links = (html) => startTags(byId(html, "series-nav") ?? "").filter(({ tag }) => tag === "a").map(({ attrs }) => [attrs.rel, attrs.href]);
-      assert.deepEqual(links(one), [["next", at(locale, "/blog/series-two/")]]);
-      assert.deepEqual(links(two), [["prev", at(locale, "/blog/series-one/")]]);
+      const navLinks = (html) => startTags(byId(html, "series-nav") ?? "").filter(({ tag }) => tag === "a").map(({ attrs }) => [attrs.rel, attrs.href]);
+      assert.deepEqual(navLinks(one), [["next", at(locale, "/blog/series-two/")]]);
+      assert.deepEqual(navLinks(two), [["prev", at(locale, "/blog/series-one/")]]);
       assert.ok(textOf(byId(one, "series-nav")).includes(next) && !textOf(byId(one, "series-nav")).includes(previous));
       assert.ok(textOf(byId(two, "series-nav")).includes(previous) && !textOf(byId(two, "series-nav")).includes(next));
       assert.equal(byId(page(out, at(locale, NOTES)), "series-nav"), null);
@@ -343,8 +353,7 @@ describe("corpus posts", () => {
       assert.match(html, new RegExp(`<h1>${name}</h1>`));
       assert.match(html, new RegExp(`<title>${name} · Blog · André de Castro Zorzo</title>`));
       const list = /<ol class="series-parts">([\s\S]*?)<\/ol>/.exec(html)[1];
-      const links = [...list.matchAll(/<a href="([^"]+)">([^<]*)<\/a>/g)].map(([, href, text]) => [href, text]);
-      assert.deepEqual(links, parts);
+      assert.deepEqual(links(list), parts);
       assert.deepEqual([...list.matchAll(/<time datetime="([^"]+)">/g)].map(([, d]) => d), ["2026-12-01", "2026-12-05"]);
       const switchLink = startTags(html).find(({ tag, attrs }) => tag === "a" && attrs["data-lang"]);
       assert.equal(switchLink.attrs.href, other);
@@ -359,8 +368,7 @@ describe("corpus posts", () => {
       assert.match(list, new RegExp(`<a class="series-name" href="${series}">${name}</a>`));
       for (const part of ["/blog/series-one/", "/blog/series-two/"]) {
         const line = /<p class="series">([\s\S]*?)<\/p>/.exec(page(out, at(locale, part)))[1];
-        const links = [...line.matchAll(/<a href="([^"]+)">([^<]*)<\/a>/g)].map(([, href, text]) => [href, text]);
-        assert.deepEqual(links, [[series, name]], `${at(locale, part)}: only the series name is a link`);
+        assert.deepEqual(links(line), [[series, name]], `${at(locale, part)}: only the series name is a link`);
       }
     }
   });
@@ -451,7 +459,7 @@ test("a new series gets its page", () => {
     const html = page(result.out, at(locale, "/blog/series/cafe-code-the-sequel/"));
     assert.match(html, new RegExp(`<h1>${NAMES[locale].replace("&", "&amp;")}</h1>`));
     const list = /<ol class="series-parts">([\s\S]*?)<\/ol>/.exec(html)[1];
-    assert.deepEqual([...list.matchAll(/<a href="([^"]+)">([^<]*)<\/a>/g)].map(([, href, text]) => [href, text]),
+    assert.deepEqual(links(list),
       [[at(locale, "/blog/brew/"), TITLES[locale][0]], [at(locale, "/blog/pour/"), TITLES[locale][1]]]);
     assert.ok(existsSync(path.join(result.out, at(locale, "/blog/series/a-fixture-series/index.html"))));
   }
