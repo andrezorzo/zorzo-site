@@ -58,9 +58,8 @@ function metricCell(m: any) {
 const failuresCell = (f: any) => FAILURE_KINDS.filter((k) => f[k]).map((k) => `${(t.kinds as any)[k]} ${f[k]}`).join(", ") || t.none;
 const short = (value: string) => value.slice(0, HASH_SHOWN);
 
-const provenance = t.provenance
-  .replace("{eval_set}", [...new Set(results.map((r) => r.eval_set as string))].sort(byText).join(", "))
-  .replace("{corpus}", [...new Set(results.map((r) => String(r.corpus_version)))].sort(byText).join(", "));
+const distinct = (key: string) => [...new Set(results.map((r) => String(r[key])))].sort(byText).join(", ");
+const provenance = t.provenance.replace("{eval_set}", distinct("eval_set")).replace("{corpus}", distinct("corpus_version"));
 
 const tables = STAGES.map((stage) => {
   const rows = results.filter((r) => r.stage === stage).sort((a, b) => byText(a.candidate, b.candidate));

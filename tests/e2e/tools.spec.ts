@@ -150,7 +150,6 @@ for (const { locale, lang } of [{ locale: "en-US", lang: "en" as const }, { loca
         }));
       }
       expect(stops.filter((stop) => stop.endsWith("in tool"))).toEqual(["a in tool"]);   // its link, nothing else
-      expect(stops.indexOf("a in tool")).toBeGreaterThanOrEqual(0);
       await expect(tool.locator("a")).not.toBeFocused();   // focus moved on past it
       await page.locator("#ansText .cite").nth(2).click();   // a citation still opens the tool source's item
       await expect(tool).toHaveClass(/is-open/);
