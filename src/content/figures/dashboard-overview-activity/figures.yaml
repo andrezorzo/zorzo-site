@@ -1,4 +1,4 @@
-# The figure of the corpus post dashboard-overview-activity (zorzo-api F04-T12).
+# The figure of the corpus post dashboard-overview-activity (zorzo-api F04-T12, recaptured in F02-T38).
 figures:
   - image: ./overview-activity.png
     section: {en: "Questions per day × outcome", pt: "Perguntas por dia × resultado"}
