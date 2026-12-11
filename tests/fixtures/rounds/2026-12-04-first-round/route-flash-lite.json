@@ -5,7 +5,7 @@
   "commit": "abc1234",
   "eval_set": "zorzo@3f2a9c1b7d04",
   "corpus_version": 2,
-  "model_config_version": "1b7e1b7e1b7e1b7e1b7e1b7e1b7e1b7e1b7e1b7e1b7e1b7e1b7e1b7e1b7e1b7e",
+  "model_config_version": "aaaa000000010000000000000000000000000000000000000000000000000000",
   "probe": {
     "passed": true,
     "calls": [

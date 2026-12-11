@@ -453,15 +453,15 @@ this code, are in zorzo-api `docs/lld.md`, "Published data", "Corpus posts on th
   breve" when there is no round; `/blog/<round>/` and `/pt/blog/<round>/`, one page per round and language. Each
   post page has the bar (the way back and the switch), the date, the title, the prose (the Markdown through the
   post rules: `#` becomes `h2`, heading ids dropped) and, per stage in the order route, answer, judge, a table
-  (`Results.astro`) with one row per candidate (sorted by name): run date, probe verdict, each metric per language
+  (`Results.astro`) with one row per candidate (sorted by name): run date, the commit and the models config it ran on (each cut to 12 characters), probe verdict, each metric per language
   (value, target and verdict, or "reported"), requests and successes, p50 / p95 ms, failures by kind and
   failed-to-measure cases. A corpus post's page, `/blog/<base>/` and `/pt/blog/<base>/` (`CorpusPost.astro`), has
   the bar, "Updated {date}" / "Atualizado em {date}" from `updated`, the title as `h1`, the series line and links
   when it has a series, and the prose from the corpus file through the post rules, with its figures; no results
   table. Every string from a results file is escaped; numbers are rounded to three decimals
   (an exact tie to the even digit), with the language's decimal mark, and a value that misses a different target
-  gets more digits (up to six) until the two don't print the same. The provenance line shows the eval set's
-  version in full and the commit and models config cut to 12 characters. The results files are not deployed: the
+  gets more digits (up to six) until the two don't print the same. The provenance line above the tables shows the eval set's
+  version and the corpus version, each once per post; no line lists the commits or the configs together. The results files are not deployed: the
   tables are built from them.
 - **Series:** the posts with one `series` in a language, in `part` order. Each page shows "{series} · part {n} of
   {m}" / "{series} · parte {n} de {m}" and links the previous and next part ("Previous" / "Anterior", "Next" /

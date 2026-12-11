@@ -2,10 +2,10 @@
   "round": "2026-12-03",
   "stage": "answer",
   "candidate": "meta/llama-5-70b",
-  "commit": "abc1234",
+  "commit": "def5678",
   "eval_set": "zorzo@3f2a9c1b7d04",
   "corpus_version": 2,
-  "model_config_version": "1b7e1b7e1b7e1b7e1b7e1b7e1b7e1b7e1b7e1b7e1b7e1b7e1b7e1b7e1b7e1b7e",
+  "model_config_version": "aaaa000000030000000000000000000000000000000000000000000000000000",
   "probe": {
     "passed": true,
     "calls": [

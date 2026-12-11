@@ -107,11 +107,39 @@ describe("the fixture site", () => {
     assert.ok(all.includes("800 / 2100") && all.includes("— / —") && all.includes("rate limited 3, timeout 1, empty 1"));
     // every string from a results file is escaped: the candidate named with markup shows as text
     assert.ok(html.includes("example/tiny-&lt;b&gt;model&lt;/b&gt;") && !html.includes("<b>model</b>"));
-    assert.ok(text.includes("Measured at commit abc1234 · eval set zorzo@3f2a9c1b7d04 · corpus version 2 · models config 1b7e1b7e1b7e."));
+    assert.ok(text.includes("Measured on eval set zorzo@3f2a9c1b7d04 · corpus version 2."));
     assert.ok(startTags(html).some(({ tag, attrs }) => tag === "a" && attrs.href === "https://github.com/andrezorzo/zorzo-api"));
     const ptHtml = page(out, `/pt/blog/${FIRST}/`);
     assert.ok(cells(ptHtml).includes("0,95 · meta 0,9 · passou"));
     assert.ok(cells(ptHtml).includes("limite de taxa 3, tempo esgotado 1, vazia 1"));
+  });
+
+  // F02-T37, AC2 (T32-55): the commit and the config each row ran on, in its own cells
+  test("each row shows the commit and config it ran on", () => {
+    const rows = (html, stage) => {
+      const table = new RegExp(`<h3>[^<]*: ${stage}</h3>[\\s\\S]*?<table[\\s\\S]*?</table>`).exec(html)[0];
+      const [head, ...body] = [...table.matchAll(/<tr>([\s\S]*?)<\/tr>/g)].map(([, r]) => cells(r));
+      return { head, body };
+    };
+    const expected = {
+      route: { "google/gemini-3.5-flash-lite": ["abc1234", "aaaa00000001"], "example/tiny-<b>model</b>": ["abc1234", "aaaa00000002"] },
+      answer: { "meta/llama-5-70b": ["def5678", "aaaa00000003"] },
+    };
+    for (const locale of ["en", "pt"]) {
+      const t = STRINGS[locale].blog;
+      const html = page(out, at(locale, `/blog/${FIRST}/`));
+      for (const [stage, candidates] of Object.entries(expected)) {
+        const { head, body } = rows(html, stage);
+        const [commit, config] = [head.indexOf(t.commit), head.indexOf(t.config)];
+        assert.equal(commit, head.indexOf(t.run) + 1, `${locale} ${stage} commit follows the run date`);
+        assert.equal(config, commit + 1, `${locale} ${stage} config follows the commit`);
+        assert.equal(body.length, Object.keys(candidates).length, `${locale} ${stage} rows`);
+        for (const row of body) assert.deepEqual([row[commit], row[config]], candidates[row[0]], `${locale} ${stage} ${row[0]}`);
+      }
+      const text = textOf(html);
+      assert.ok(!text.includes("1b7e1b7e") && !/aaaa00000001, |abc1234, def5678/.test(text), `${locale} lists no config or commit together`);
+      assert.ok(text.includes(t.provenance.replace("{eval_set}", "zorzo@3f2a9c1b7d04").replace("{corpus}", "2")));
+    }
   });
 
   test("every page records the zorzo-api commit it read", () => {
