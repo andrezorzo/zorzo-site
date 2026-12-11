@@ -1,4 +1,5 @@
-import { expect, test, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { expect, settled, test } from "./fixtures";
 
 // F02-T02, AC3 (F05-T01): the FAQ and the career narrative, built from the corpus, read in full below the brain,
 // each page with its own language's sections, with or without JavaScript. Since F05-T06 their parts start closed:
@@ -30,7 +31,7 @@ async function openParts(page: Page, sections = SECTIONS) {
     await part.locator(":scope > summary").click();
     await expect(part).toHaveAttribute("open");
   }
-  await expect.poll(() => parts.evaluateAll((els) => els.flatMap((el) => el.getAnimations({ subtree: true })).length)).toBe(0);
+  await settled(parts);
 }
 
 test.describe("with JavaScript off", () => {

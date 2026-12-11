@@ -1,4 +1,4 @@
-import { expect, test } from "./fixtures";
+import { expect, settled, test } from "./fixtures";
 import type { Page } from "@playwright/test";
 
 // F05-T08: the career strip points to its cards. A stretch under the pointer (or a tap on a phone) names its
@@ -60,8 +60,8 @@ async function openStrip(page: Page, path: string) {
   await centerStrip(page);
   // the "now" stretch's pulse never ends, so its animation is left out of the wait
   await expect.poll(() => page.locator("#career").evaluate((b) =>
-    (!document.documentElement.classList.contains("reveal") || b.classList.contains("is-in"))
-    && b.getAnimations({ subtree: true }).filter((a) => !(a.effect as KeyframeEffect)?.target?.matches(".seg.now")).length === 0)).toBe(true);
+    !document.documentElement.classList.contains("reveal") || b.classList.contains("is-in"))).toBe(true);
+  await settled(page.locator("#career"), ".seg.now");
 }
 
 /** The center of a stretch, in page coordinates of the viewport. */
@@ -92,13 +92,14 @@ async function expectShown(page: Page, role: string, text: string) {
   await expect(card(page, role).locator("b")).toHaveCSS("color", AMBER);
 }
 
-/** The pop-up's box lies inside the viewport. */
-async function expectTipOnScreen(page: Page) {
+/** The pop-up's box lies inside the viewport, across (`axes` "x") or across and down (the default). */
+async function expectTipOnScreen(page: Page, axes: "x" | "xy" = "xy") {
   const box = (await page.locator(TIP).boundingBox())!;
   const view = page.viewportSize()!;
   expect(box.x).toBeGreaterThanOrEqual(0);
-  expect(box.y).toBeGreaterThanOrEqual(0);
   expect(box.x + box.width).toBeLessThanOrEqual(view.width);
+  if (axes === "x") return;   // the clamp only moves the pop-up sideways; its y is the strip's, tested below
+  expect(box.y).toBeGreaterThanOrEqual(0);
   expect(box.y + box.height).toBeLessThanOrEqual(view.height);
 }
 
@@ -219,7 +220,7 @@ test.describe("on a phone", () => {
       await tap(page, role);
       await expect(page.locator(TIP)).toBeVisible();
       await expect(stretch(page, role)).toHaveClass(LIT);
-      await expectTipOnScreen(page);
+      await expectTipOnScreen(page, "x");
     }
   });
 

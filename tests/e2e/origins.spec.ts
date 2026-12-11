@@ -9,7 +9,9 @@ const FIRST = "2026-12-04-first-round";
 const PAGES = ["/", "/blog/", `/blog/${FIRST}/`, "/pt/", "/pt/blog/", `/pt/blog/${FIRST}/`];
 const DOMAIN = "domains/zorzo/src/domain_zorzo";
 
-/** The commit the test build read: the checkout at ZORZO_API_DIR (default ../zorzo-api), -dirty when its domain folder changed. */
+/** The commit the test build read: the checkout at ZORZO_API_DIR (default ../zorzo-api), -dirty when its domain folder changed.
+ * Deliberately not imported from src/lib/zorzo-api.mjs: the test checks the build's answer against an independent
+ * reading of the checkout, so a bug in that module can't agree with itself. */
 function apiCommit() {
   const dir = path.resolve(process.env.ZORZO_API_DIR || "../zorzo-api");
   const git = (...args: string[]) => execFileSync("git", ["-C", dir, ...args], { encoding: "utf8" });

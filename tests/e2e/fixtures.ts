@@ -1,4 +1,4 @@
-import { test as base, expect, type Page, type Request } from "@playwright/test";
+import { test as base, expect, type Locator, type Page, type Request } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
@@ -116,4 +116,12 @@ export async function openCard(page: Page, title: string, labelText = title) {
     await expect(card.locator("h3")).toHaveText(title, { timeout: 1000 });
   }).toPass();
   return card;
+}
+
+/** Waits until no animation runs in the locator's elements or their descendants. `ignoring` is a selector for
+ * animation targets that never end (a pulse) and are left out of the wait. */
+export async function settled(locator: Locator, ignoring = "") {
+  await expect.poll(() => locator.evaluateAll((els, skip) => els
+    .flatMap((el) => el.getAnimations({ subtree: true }))
+    .filter((a) => !skip || !(a.effect as KeyframeEffect)?.target?.matches(skip)).length, ignoring)).toBe(0);
 }
