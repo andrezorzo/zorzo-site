@@ -156,6 +156,17 @@ for (const { locale, lang } of [{ locale: "en-US", lang: "en" as const }, { loca
       await expect(tool).toHaveClass(/is-open/);
     });
 
+    // F02-T37, AC5 (T32-62): the link under a source at 390 x 844, and unchanged at 1440 x 900
+    test("a source's link is readable on a phone", async ({ page }) => {
+      const linkSize = () => page.locator("#ansSources li").nth(1).locator("a.src-link").evaluate((a) => getComputedStyle(a).fontSize);
+      await page.setViewportSize({ width: 390, height: 844 });
+      await ask(page, "tools");
+      await expect(page.locator("#ansSources li")).toHaveCount(2);
+      expect(await linkSize()).toBe("12px");
+      await page.setViewportSize({ width: 1440, height: 900 });
+      expect(await linkSize()).toBe("12.375px");   // 11 * min(1440 / 1280, 900 / 716), as before
+    });
+
     test("a tool source without a web link shows no link", async ({ page }) => {
       await ask(page, "tool-failures");
       const items = page.locator("#ansSources li");

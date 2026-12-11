@@ -211,6 +211,7 @@ svg.cite-lines circle { fill: none; stroke: var(--amber); stroke-width: 1.3; }
   .ans-text { font-size: 15px; }
   .ans-note, .src-top { font-size: 12px; }
   .src-text { font-size: 13px; }
+  .src-link { font-size: 12px; }
   .tok { font-size: 13px; }
 }
 .label.flip { direction: rtl; }
