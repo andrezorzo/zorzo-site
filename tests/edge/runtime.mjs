@@ -24,12 +24,14 @@ const STOP_TIMEOUT_MS = 5_000;
 // START_TIMEOUT_MS
 const READY_FETCH_TIMEOUT_MS = 2_000;
 // run by the watchdog (see startEdge): when its stdin closes, which is when this process dies, it ends the runtime's
-// group and removes the project folder
+// group (unless told it is retired) and removes the project folder
 const WATCHDOG_SOURCE = `
 const { rmSync } = require("node:fs");
 const [group, dir] = [Number(process.argv[1]), process.argv[2]];
+let retired = false;   // the runtime says its group ended: the id may be someone else's, only the folder is left
+process.stdin.on("data", (chunk) => { if (String(chunk).includes("retired")) retired = true; });
 process.stdin.on("close", () => {
-  try { process.kill(-group, "SIGKILL"); } catch { /* already gone */ }
+  if (!retired) try { process.kill(-group, "SIGKILL"); } catch { /* already gone */ }
   rmSync(dir, { recursive: true, force: true, maxRetries: ${REMOVE_RETRIES}, retryDelay: ${REMOVE_RETRY_MS} });
   process.exit(0);
 });
@@ -136,7 +138,8 @@ export async function startEdge({ site = "dist-test", args = [], port } = {}) {
   const retire = () => {
     clearInterval(poll);
     gone = true;
-    watchdog.kill();   // it would kill a group id that may be someone else's by now
+    // it would kill a group id that may be someone else's by now; it still removes the folder if this process dies
+    watchdog.stdin.write("retired\n");
   };
   child.on("exit", () => {
     if (!signalGroup(0)) return retire();
