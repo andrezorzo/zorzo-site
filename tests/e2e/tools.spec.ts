@@ -131,6 +131,31 @@ for (const { locale, lang } of [{ locale: "en-US", lang: "en" as const }, { loca
       expect(await markContent(line)).toMatch(/^"›/);
     });
 
+    // F02-T37, AC4 (T32-61): the item holds nothing a keyboard stops on but its link
+    test("a tool source is no tab stop", async ({ page }) => {
+      await ask(page, "tools");
+      const items = page.locator("#ansSources li");
+      await expect(items).toHaveCount(2);
+      const [chunk, tool] = [items.nth(0), items.nth(1)];
+      await expect(tool.locator(".src--tool")).toHaveJSProperty("tagName", "DIV");
+      await expect(tool.locator("button")).toHaveCount(0);
+      // the stops from the chunk's item on, as "<tag> in <item>": its link (when it has one), then the tool source's link
+      await chunk.locator(".src").focus();
+      const stops: string[] = [];
+      for (let i = 0; i < 3; i++) {
+        await page.keyboard.press("Tab");
+        stops.push(await page.evaluate(() => {
+          const el = document.activeElement!;
+          return `${el.tagName.toLowerCase()} in ${el.closest("#ansSources li") ? el.closest("li")!.querySelector(".src--tool") ? "tool" : "chunk" : "outside"}`;
+        }));
+      }
+      expect(stops.filter((stop) => stop.endsWith("in tool"))).toEqual(["a in tool"]);   // its link, nothing else
+      expect(stops.indexOf("a in tool")).toBeGreaterThanOrEqual(0);
+      await expect(tool.locator("a")).not.toBeFocused();   // focus moved on past it
+      await page.locator("#ansText .cite").nth(2).click();   // a citation still opens the tool source's item
+      await expect(tool).toHaveClass(/is-open/);
+    });
+
     test("a tool source without a web link shows no link", async ({ page }) => {
       await ask(page, "tool-failures");
       const items = page.locator("#ansSources li");

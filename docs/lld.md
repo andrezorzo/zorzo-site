@@ -183,7 +183,7 @@ LLD "Front against the API"; how this code does it:
   first use; within a claim its chunks come first, then its tool sources, since the event carries them as two
   arrays. A tool source's item is "[n] <the tool's fixed label>" ("Projects list") and, when its URL is `http`
   or `https`, the URL as a link in a new tab (`rel="noopener"`), the rule of a chunk's link; it has no text to
-  open and no brain point. A reused answer draws its tool sources the same way, since nothing is looked up.
+  open and no brain point, so its item is a `div`, not a control, and the only keyboard stop in it is the link. A reused answer draws its tool sources the same way, since nothing is looked up.
 - Each `tool` event is one line of the steps list: drawn on `start` as "<label>…", completed in place by the
   end with the same `i` as "<label> · <status>" (the time, "reused" for a cached result, "nothing found",
   "unavailable", "refused"), and marked "cut" when the stream ends with it still open. The label is a fixed
