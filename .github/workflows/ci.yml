@@ -35,7 +35,7 @@ env:
 # - build-tests: the real build, the build tests (fixture rounds, fixture domain), the fixture build into dist-test/
 #   and the edge tests (wrangler pages dev with the edge function), one after the other in one job, because every
 #   astro build and astro sync rewrites the checkout's shared .astro/ (AGENTS.md, "Commands").
-# - playwright: the browser tests in four shards (--shard=i/4), each in its own checkout, building dist-test/ through
+# - playwright: the browser tests in four shards, each building dist-test/ in its own checkout through
 #   playwright.config.ts's web server. Each shard keeps Playwright's default of 2 workers on the 4-vCPU runner:
 #   SwiftShader draws the brain on the CPU, so more workers per shard make each test slower, and more shards add
 #   CPUs instead. Four keep the longest shard below build-tests. The tests run headless, which launches
