@@ -55,7 +55,7 @@
     "resume": "Baixar currículo (PDF)"
   },
   "footer": {
-    "privacy": "As respostas usam os free tiers de OpenRouter e Google e, quando eles acabam, um modelo pago no OpenRouter, com teto diário. Perguntas e trechos enviados podem ser usados por eles para treinar modelos."
+    "privacy": "As respostas usam os free tiers do Groq e do Google AI Studio e, quando eles acabam, um modelo pago no OpenRouter, com teto diário. Perguntas e trechos enviados podem ser usados por eles para treinar modelos."
   },
   "notFound": {
     "title": "Página não encontrada",

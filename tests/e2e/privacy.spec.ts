@@ -10,11 +10,11 @@ test("the free-tier notice shows under the box and names the providers in the fo
   await page.goto("/");
   await expect(page.locator("#askPrivacy")).toBeVisible();
   await expect(page.locator("#askPrivacy")).toHaveText(/^\s*Mostly free AI tiers: questions may be used to train models/, shown);
-  await expect(page.locator("#footPrivacy")).toContainText("free tiers of OpenRouter and Google", shown);
+  await expect(page.locator("#footPrivacy")).toContainText("free tiers of Groq and Google AI Studio and, when those run out, a paid model on OpenRouter", shown);
   await expect(page.locator("#q")).toHaveAttribute("aria-describedby", "askPrivacy");
   await page.goto("/pt/");
   await expect(page.locator("#askPrivacy")).toHaveText(/^\s*Sobretudo free tiers de IA: perguntas podem ser usadas para treino/, shown);
-  await expect(page.locator("#footPrivacy")).toContainText("free tiers de OpenRouter e Google", shown);
+  await expect(page.locator("#footPrivacy")).toContainText("free tiers do Groq e do Google AI Studio e, quando eles acabam, um modelo pago no OpenRouter", shown);
 });
 
 // Narrower than 17:20 the intro is placed from the top and the box from the bottom, so a taller stack could push
