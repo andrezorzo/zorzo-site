@@ -55,7 +55,7 @@
     "resume": "Download résumé (PDF)"
   },
   "footer": {
-    "privacy": "Answers use the free tiers of OpenRouter and Google, and a paid model on OpenRouter, with a daily cap, when those run out. Questions and the passages sent with them may be used by these providers to train their models."
+    "privacy": "Answers use the free tiers of Groq and Google AI Studio and, when those run out, a paid model on OpenRouter, with a daily cap. Questions and the passages sent with them may be used by these providers to train their models."
   },
   "notFound": {
     "title": "Page not found",
