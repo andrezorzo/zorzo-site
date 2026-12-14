@@ -3,6 +3,7 @@
 // Only with the 3D brain: without it, the plain links of the hub list show instead.
 
 import { t } from "../i18n.js";
+import { chunkLabel } from "../text.js";
 import { $, clamp, siteLink } from "../util.js";
 
 const CARD_EXCERPT_CHARS = 160;   // a chunk card's text, cut at the last space before this many characters
@@ -27,7 +28,7 @@ export function startHubs(scene, stage, { chunks, relation, onChange }) {
     $("labels").append(el); return el;
   });
   const card = $("card"), leader = $("leader"), leaderLine = $("leaderLine"), leaderDot = $("leaderDot"), answer = $("answer");
-  let open = null, hideTimer = 0, cardSide = null, labelW = [];   // open: { kind, index, point } of the card shown
+  let open = null, hideTimer = 0, cardSide = null, labelW = [];   // open: the { kind, index } whose card shows
 
   const pointOf = ({ kind, index }) => (kind === "hub" ? scene.hubPoint(index) : index);
   const same = (a, b) => a && b && a.kind === b.kind && a.index === b.index;
@@ -43,7 +44,7 @@ export function startHubs(scene, stage, { chunks, relation, onChange }) {
    * answer on screen, and its source's link (siteLink) in a new tab. */
   function fillChunk(k) {
     const ch = chunks[k], text = t();
-    const ttl = document.createElement("h3"); ttl.textContent = `${ch.title} › ${ch.heading.split(/ [›>] /).pop()}`;
+    const ttl = document.createElement("h3"); ttl.textContent = chunkLabel(ch);
     const p = document.createElement("p"); p.textContent = excerpt(ch.text, CARD_EXCERPT_CHARS);
     card.append(ttl, p);
     const rel = relation(k);
@@ -67,7 +68,7 @@ export function startHubs(scene, stage, { chunks, relation, onChange }) {
       labels[j].classList.toggle("on", open?.kind === "hub" && j === open.index);
     });
     if (!open) return;
-    const [x, y] = scene.screenOf(open.point), w = card.offsetWidth, hh = card.offsetHeight;
+    const [x, y] = scene.screenOf(pointOf(open)), w = card.offsetWidth, hh = card.offsetHeight;
     // which side (left/right, above/below) is chosen once, when the card opens: recomputing it every frame made
     // the card jump while the brain tilted under the moving pointer, so its link could not be reached
     if (!cardSide) cardSide = { h: x + 90 * s + w > W - 8 ? -1 : 1, v: y - 70 * s - hh < 8 ? 1 : -1 };
@@ -82,9 +83,12 @@ export function startHubs(scene, stage, { chunks, relation, onChange }) {
     leaderDot.setAttribute("cx", x); leaderDot.setAttribute("cy", y);
   }
 
-  function hideNow() {
+  function closeCard() {
     clearTimeout(hideTimer); hideTimer = 0;
     open = null; card.classList.remove("is-on"); leader.classList.remove("is-on");
+  }
+  function hideNow() {
+    closeCard();
     setTimeout(() => { if (!open) card.hidden = true; }, 160);
   }
   /** Opens the card of `target` ({kind, index}); null closes it after a short delay (the pointer may be on its way). */
@@ -92,7 +96,7 @@ export function startHubs(scene, stage, { chunks, relation, onChange }) {
     clearTimeout(hideTimer); hideTimer = 0;
     if (!target) { hideTimer = setTimeout(hideNow, 450); return; }
     if (same(target, open)) return;
-    open = { ...target, point: pointOf(target) }; cardSide = null;
+    open = target; cardSide = null;
     card.replaceChildren();
     if (target.kind === "hub") fillHub(target.index); else fillChunk(target.index);
     card.hidden = false;
@@ -106,7 +110,7 @@ export function startHubs(scene, stage, { chunks, relation, onChange }) {
 
   // an open card stays open while the pointer travels from its point to it (the box spanning both)
   function inCorridor(px, py) {
-    const [x, y] = scene.screenOf(open.point), c = card.getBoundingClientRect(), o = stage.getBoundingClientRect(), pad = 24;
+    const [x, y] = scene.screenOf(pointOf(open)), c = card.getBoundingClientRect(), o = stage.getBoundingClientRect(), pad = 24;
     const l = Math.min(x, c.left - o.left) - pad, r = Math.max(x, c.right - o.left) + pad;
     const tp = Math.min(y, c.top - o.top) - pad, b = Math.max(y, c.bottom - o.top) + pad;
     return px >= l && px <= r && py >= tp && py <= b;
@@ -123,7 +127,7 @@ export function startHubs(scene, stage, { chunks, relation, onChange }) {
   // a chunk's card says how it relates to the answer: a new answer, or none, closes it
   onChange(() => { if (open?.kind === "chunk") hideNow(); });
   scene.onFrame(place);
-  scene.onFail(() => { clearTimeout(hideTimer); hideTimer = 0; open = null; card.hidden = true; card.classList.remove("is-on"); leader.classList.remove("is-on"); });
+  scene.onFail(() => { closeCard(); card.hidden = true; });
 
   // a label may be shorter than its card's title (`label`), so the labels stay clear of each other: a new hub with a
   // long title needs a `label` in both languages' `hubs` (i18n.js), or only the overlap test catches it, afterwards

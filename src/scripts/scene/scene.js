@@ -19,6 +19,7 @@ const D = 7;
 // a chunk point's glow (aGlow: 0..1 base, above 1 held lit): at rest, retrieved for the answer but not cited, cited
 const FRONT_Z = -0.1;   // a chunk point behind this depth faces away: a tap can't pick it
 const GLOW_REST = 0.55, GLOW_RETRIEVED = 1.35, GLOW_CITED = 2;
+const GLOW_HOVER = 2;   // a point under the pointer
 // the cited tint: the shader mixes a hot point 55% toward white, so this deeper amber is drawn as the site's --amber
 // (#F5D58A), the colour of the citation marks
 const CITED_COLOR = "#E8A100";
@@ -263,22 +264,20 @@ export function createScene({ canvas, stage, brain: DATA, chunks, entities }) {
   const citedColor = new THREE.Color(CITED_COLOR);
   function paint(i) {
     glow[i] = ownGlow(i);
-    if (cited.has(i)) citedColor.toArray(col, i * 3); else col.set(baseCol.subarray(i * 3, i * 3 + 3), i * 3);
-  }
-  function repaint(ids) { ids.forEach(paint); glowAttr.needsUpdate = colAttr.needsUpdate = true; }
-  function clearHeld() {
-    const was = [...cited, ...retrieved];
-    cited.clear(); retrieved.clear();
-    repaint(was);
+    if (cited.has(i)) citedColor.toArray(col, i * 3);
+    else for (let j = i * 3; j < i * 3 + 3; j++) col[j] = baseCol[j];
   }
   /** Replaces what stays lit: `cited` chunks amber at full glow, `retrieved` ones at a soft glow in their own colour. */
   function hold({ cited: c = [], retrieved: r = [] }) {
-    const was = [...cited, ...retrieved];
+    const touched = new Set([...cited, ...retrieved, ...c, ...r]);
+    if (!touched.size) return;   // nothing was lit and nothing is: no upload
     cited.clear(); retrieved.clear();
     c.forEach((k) => cited.add(k));
     r.forEach((k) => { if (!cited.has(k)) retrieved.add(k); });
-    repaint([...was, ...cited, ...retrieved]);
+    touched.forEach(paint);
+    glowAttr.needsUpdate = colAttr.needsUpdate = true;
   }
+  const clearHeld = () => hold({});
   /* ---- impulses: breadth-first along the edges from a start chunk; each point flashes as the wave passes, and
      the flash fades: a wave never changes what stays lit */
   function fireAt(i) { fire[i] = uniforms.uTime.value; fireAttr.needsUpdate = true; }
@@ -340,7 +339,7 @@ export function createScene({ canvas, stage, brain: DATA, chunks, entities }) {
     if (i !== hoverI) {
       if (hoverI >= 0 && hoverI < C) { glow[hoverI] = ownGlow(hoverI); glowAttr.needsUpdate = true; }   // back to its own state
       hoverI = i;
-      if (i >= 0 && i < C) { glow[i] = GLOW_CITED; glowAttr.needsUpdate = true; }
+      if (i >= 0 && i < C) { glow[i] = GLOW_HOVER; glowAttr.needsUpdate = true; }
       canvas.style.cursor = i >= 0 ? "pointer" : "grab";
     }
     dispatch(hoverFns, target(i), px, py);
@@ -420,7 +419,7 @@ export function createScene({ canvas, stage, brain: DATA, chunks, entities }) {
   if (DBG) {
     const indexOf = new Map(chunks.map((c, k) => [c.id, k]));
     const ids = (set) => [...set].map((k) => chunks[k].id);
-    const c = new THREE.Color();
+    const tmpColor = new THREE.Color();
     window.__brain = Object.freeze({
       /** The chunk ids that stay lit, by look. */
       held: () => ({ cited: ids(cited), retrieved: ids(retrieved) }),
@@ -430,7 +429,7 @@ export function createScene({ canvas, stage, brain: DATA, chunks, entities }) {
         if (k === undefined) return null;
         brain.updateMatrixWorld();
         const [x, y, z] = screenOf(k), r = canvas.getBoundingClientRect();
-        return { x: r.left + x, y: r.top + y, front: z >= FRONT_Z, glow: glow[k], color: `#${c.fromArray(col, k * 3).getHexString()}` };
+        return { x: r.left + x, y: r.top + y, front: z >= FRONT_Z, glow: glow[k], color: `#${tmpColor.fromArray(col, k * 3).getHexString()}` };
       },
     });
   }

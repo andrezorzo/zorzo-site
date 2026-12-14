@@ -5,7 +5,7 @@
 
 import { AskError, newConversation, questionSent } from "../data/api.js";
 import { currentLang, t } from "../i18n.js";
-import { namedIn, term, words } from "../text.js";
+import { chunkLabel, namedIn, term, words } from "../text.js";
 import { $, clamp, REDUCED, siteLink } from "../util.js";
 
 const MAX_TOKENS = 7;                       // words that fly from the box
@@ -234,7 +234,7 @@ export function startAsk({ scene: brain, stage, ask, published, health, bot }) {
     li.dataset.id = id; b.type = "button"; b.className = "src";
     const row = document.createElement("span"); row.className = "src-top";
     const a = document.createElement("span");
-    a.textContent = ch ? `[${n}] ${ch.title} › ${ch.heading.split(/ [›>] /).pop()}` : `[${n}] ${title}`;
+    a.textContent = `[${n}] ${ch ? chunkLabel(ch) : title}`;
     row.append(a);
     if (rel !== undefined) {
       const r = document.createElement("span"); r.className = "rel"; r.style.setProperty("--rel", rel.toFixed(2)); r.textContent = rel.toFixed(2);
@@ -506,8 +506,8 @@ export function startAsk({ scene: brain, stage, ask, published, health, bot }) {
       if (failure) return;
       const cited = new Map();
       citedKeys.forEach((key, i) => { const k = byId.get(key); if (k !== undefined) cited.set(k, i + 1); });
-      setReply({ cited, retrieved: new Set(ks.filter((k) => !cited.has(k))) });
-      const c = [...cited.keys()], r = [...reply.retrieved];
+      const c = [...cited.keys()], r = ks.filter((k) => !cited.has(k));
+      setReply({ cited, retrieved: new Set(r) });
       if (!scene || (!c.length && !r.length)) return;
       try { scene.hold({ cited: c, retrieved: r }); if (impulse) scene.impulse(c[0] ?? r[0], 2); } catch (err) { console.error(err); scene.fail(); }
     };

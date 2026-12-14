@@ -13,7 +13,8 @@ const TURN_SETTLE_MS = 300;      // a drag's turn shows within a few frames
 const TAP_WAIT_MS = 60_000;
 const DRAG_FROM = [0.88, 0.62];  // a spot of the canvas clear of the brain, the panels and the box (fractions of it)
 const TURN_PX = 100;             // one drag's length
-const CARD_EXCERPT_CHARS = 160;
+const CARD_EXCERPT_CHARS = 160;   // mirrors hubs.js: the card's text is cut before this many characters
+const HELD = { cited: [1, 2], retrieved: [3, 5] };   // answer.sse's cited chunks and the hits it doesn't cite
 
 type Point = { x: number; y: number; front: boolean; glow: number; color: string };
 const point = (page: Page, id: number): Promise<Point> => page.evaluate((id) => (window as any).__brain.point(id), id);
@@ -86,7 +87,7 @@ for (const [lang, lines] of Object.entries(LINES)) {
     const rest = await point(page, 3);   // a chunk at rest, before any answer
     await askQuestion(page, "Which AWS services has he used?");
     await expect(page.locator("#ansText .claim")).toHaveCount(4);
-    await expect.poll(() => held(page)).toEqual({ cited: [1, 2], retrieved: [3, 5] });
+    await expect.poll(() => held(page)).toEqual(HELD);
 
     // the looks: cited amber at full glow; retrieved softer, in its own colour; everything else at rest
     const [c1, c2, r3, r5] = await Promise.all([1, 2, 3, 5].map((id) => point(page, id)));
@@ -99,23 +100,22 @@ for (const [lang, lines] of Object.entries(LINES)) {
       const [r, g, b] = rgb(c.color);
       expect(r > g && g > b && b < r / 3, `${c.color} reads amber`).toBe(true);
     }
-    for (const id of [4, 6, 7]) expect((await point(page, id)).glow).toBe(rest.glow);
+    for (const p of await Promise.all([4, 6, 7].map((id) => point(page, id)))) expect(p.glow).toBe(rest.glow);
 
-    const expected = { cited: [1, 2], retrieved: [3, 5] };
     const cited = await tapChunk(page, 2, "FAQ › Cloud");
     await expect(cited.locator("p").first()).toHaveText(text(2));
     await expect(cited.locator(".card-rel")).toHaveText(lines.cited);
-    expect(await held(page)).toEqual(expected);   // the tap's wave lights its neighbours only while it passes
+    expect(await held(page)).toEqual(HELD);   // the tap's wave lights its neighbours only while it passes
 
     const found = await tapChunk(page, 3, "FAQ › Availability");
     await expect(found.locator(".card-rel")).toHaveText(lines.retrieved);
-    expect(await held(page)).toEqual(expected);
+    expect(await held(page)).toEqual(HELD);
 
     // chunk 6: cited only by a removed claim; chunk 4: not retrieved at all
     for (const [id, title] of [[6, "How this site works › Retrieval"], [4, "Narrativa de carreira › Início"]] as const) {
       const card = await tapChunk(page, id, title);
       await expect(card.locator(".card-rel")).toHaveText(lines.none);
-      expect(await held(page)).toEqual(expected);
+      expect(await held(page)).toEqual(HELD);
     }
   });
 }
@@ -136,7 +136,7 @@ test("with no answer, a tapped chunk shows what it is", async ({ page }) => {
   await page.clock.resume();
   await askQuestion(page, "Which AWS services has he used?");
   await expect(page.locator("#ansText .claim")).toHaveCount(4);
-  await expect.poll(() => held(page)).toEqual({ cited: [1, 2], retrieved: [3, 5] });
+  await expect.poll(() => held(page)).toEqual(HELD);
   await page.locator("#ansClose").click();
   expect(await held(page)).toEqual({ cited: [], retrieved: [] });
   const after = await tapChunk(page, 2, "FAQ › Cloud");
