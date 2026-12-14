@@ -6,7 +6,7 @@
 import { AskError, newConversation, questionSent } from "../data/api.js";
 import { currentLang, t } from "../i18n.js";
 import { namedIn, term, words } from "../text.js";
-import { $, clamp, REDUCED } from "../util.js";
+import { $, clamp, REDUCED, siteLink } from "../util.js";
 
 const MAX_TOKENS = 7;                       // words that fly from the box
 const flightStart = (n) => n * 140;          // ms after the question, per word
@@ -236,10 +236,11 @@ export function startAsk({ scene: brain, stage, ask, published, health, bot }) {
     scene?.fire(k);
     return li;
   }
-  /** A source's link under its item, in a new tab; only web links: never a javascript: URL from the data. */
+  /** A source's link under its item, in a new tab: a web link only, a page of the site's own on this origin (`siteLink`). */
   function appendLink(li, url) {
-    if (!/^https?:\/\//i.test(url || "")) return;
-    const link = document.createElement("a"); link.className = "src-link"; link.href = url; link.textContent = url;
+    const href = siteLink(url);
+    if (!href) return;
+    const link = document.createElement("a"); link.className = "src-link"; link.href = href; link.textContent = href;
     link.target = "_blank"; link.rel = "noopener"; li.append(link);
   }
   /**
