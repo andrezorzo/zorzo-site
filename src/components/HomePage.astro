@@ -51,7 +51,10 @@ const hubSeries = Object.values(HUB_SERIES).flatMap((slug) => allSeries.filter((
       <header><span id="teleTitle">{t.hero.telemetry}</span><button type="button" id="teleClose" title={t.hero.close}>×</button></header>
       <ol></ol>
     </aside>
-    <LangSwitch locale={locale} path="/" />
+    <div class="corner">
+      <a class="dash-link" href={`/dash/?lang=${locale}`}>{t.hero.dashboard}</a>
+      <LangSwitch locale={locale} path="/" />
+    </div>
     <section class="intro" id="intro">
       <p class="term"><span class="term-path">~/andre $</span> <span id="typed" data-text={t.hero.typed}></span><span class="cursor" aria-hidden="true">_</span></p>
       <h1 class="name">{AUTHOR}</h1>

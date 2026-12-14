@@ -18,7 +18,8 @@
     "privacy": "Sobretudo free tiers de IA: perguntas podem ser usadas para treino. Não digite dados pessoais.",
     "resume": "Currículo (PDF)",
     "nav": { "label": "Seções", "career": "carreira", "projects": "projetos", "faq": "perguntas", "contact": "contato" },
-    "how": "Como este site funciona"
+    "how": "Como este site funciona",
+    "dashboard": "painel"
   },
   "career": {
     "heading": "carreira",

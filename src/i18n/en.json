@@ -18,7 +18,8 @@
     "privacy": "Mostly free AI tiers: questions may be used to train models. Don't type personal data.",
     "resume": "Résumé (PDF)",
     "nav": { "label": "Sections", "career": "career", "projects": "projects", "faq": "faq", "contact": "contact" },
-    "how": "How this site works"
+    "how": "How this site works",
+    "dashboard": "dashboard"
   },
   "career": {
     "heading": "career",
