@@ -1,4 +1,4 @@
-import { expect, test } from "./fixtures";
+import { expect, markContent, test } from "./fixtures";
 import type { Page } from "@playwright/test";
 
 // F05-T11, AC1 and AC2: a blog post takes the mock's look in the site's palette: the hero band, the contents column
@@ -76,7 +76,7 @@ test.describe("on a wide screen", () => {
     await page.goto(NOTES);
     const h2 = page.locator(".doc h2").first();
     expect(await h2.evaluate((el) => getComputedStyle(el, "::before").color)).toBe(MINT);
-    expect(await h2.evaluate((el) => getComputedStyle(el, "::before").content)).toMatch(/## /);
+    expect(await markContent(h2)).toMatch(/## /);
     const code = page.locator(".doc p > code").first();
     await expect(code).toHaveText("zorzo-site/src/components/Results.astro:42");
     expect(await code.evaluate((el) => getComputedStyle(el).color)).toBe(MINT);

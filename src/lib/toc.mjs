@@ -4,9 +4,12 @@
 import { slugOf } from "./slug.mjs";
 
 /** The ids a post page writes itself: the results section's h2 and the series links. */
-export const PAGE_IDS = ["results", "series-nav"];
+export const RESULTS_ID = "results";
+export const SERIES_NAV_ID = "series-nav";
+export const PAGE_IDS = [RESULTS_ID, SERIES_NAV_ID];
 const FALLBACK_ID = "section";
-const H2_OPEN = /<h2(?=[\s>])/g;
+/** An <h2> opening tag, with or without attributes (the split of a corpus post's sections uses it too). */
+export const H2_OPEN = /<h2(?=[\s>])/g;
 
 /**
  * The post's HTML (its heading ids already dropped, rendered.mjs) with an id on each <h2>, and its contents:
@@ -15,8 +18,6 @@ const H2_OPEN = /<h2(?=[\s>])/g;
  */
 export function withHeadingIds(html, headings, file) {
   const h2s = headings.filter(({ depth }) => depth === 2);
-  const count = html.match(H2_OPEN)?.length ?? 0;
-  if (count !== h2s.length) throw new Error(`${file}: ${count} h2 headings rendered, ${h2s.length} in the heading list`);
   const taken = new Set(PAGE_IDS);
   const entries = h2s.map(({ text }) => {
     const base = slugOf(text) || FALLBACK_ID;
@@ -25,9 +26,8 @@ export function withHeadingIds(html, headings, file) {
     taken.add(id);
     return { id, text: text.trim() };
   });
-  let i = 0;
-  return {
-    html: html.replace(H2_OPEN, () => `<h2 id="${entries[i++].id}"`),
-    toc: entries.filter(({ text }) => text),
-  };
+  let count = 0;
+  const withIds = html.replace(H2_OPEN, () => `<h2 id="${entries[count++]?.id}"`);
+  if (count !== entries.length) throw new Error(`${file}: ${count} h2 headings rendered, ${entries.length} in the heading list`);
+  return { html: withIds, toc: entries.filter(({ text }) => text) };
 }

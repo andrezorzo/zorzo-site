@@ -13,7 +13,7 @@ const { kind, date, title } = Astro.props;
 ---
 <header class="post-hero">
   <div class="post-hero-text post-grid">
-    <div class="post-hero-main">
+    <div>
       <p class="post-kind">{kind}</p>
       <p class="post-date"><time datetime={date.datetime}>{date.text}</time></p>
       <h1>{title}</h1>

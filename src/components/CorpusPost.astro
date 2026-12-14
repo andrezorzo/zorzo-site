@@ -15,7 +15,7 @@ import { strings } from "../i18n/index.mjs";
 import type { Locale } from "../i18n/locale";
 import { figuresOf } from "../lib/blog.mjs";
 import { renderedHtml } from "../lib/rendered.mjs";
-import { withHeadingIds } from "../lib/toc.mjs";
+import { H2_OPEN, withHeadingIds } from "../lib/toc.mjs";
 
 interface Props { post: any; locale: Locale }
 const { post, locale } = Astro.props;
@@ -28,8 +28,8 @@ const { html, toc } = withHeadingIds(renderedHtml(entry), entry.rendered.metadat
 // The i-th <h2> opens the i-th `#` section the content sync read (`sections`), so a figure names its section by the
 // same heading text the sync checked it against.
 const figures = await figuresOf(post.slug);
-const parts = html.split(/(?=<h2[\s>])/);
-const intro = parts[0]?.startsWith("<h2") ? "" : (parts.shift() ?? "");
+const parts = html.split(new RegExp(`(?=${H2_OPEN.source})`));
+const intro = parts[0]?.search(H2_OPEN) === 0 ? "" : (parts.shift() ?? "");
 if (parts.length !== entry.data.sections.length) throw new Error(`${entry.id}.md: write its sections as # headings (${parts.length} rendered, ${entry.data.sections.length} read)`);
 const sections = [
   { html: intro, figures: [] },

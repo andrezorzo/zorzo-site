@@ -320,6 +320,15 @@ svg.cite-lines circle { fill: none; stroke: var(--amber); stroke-width: 1.3; }
 /* ================================================================ content below the hero
    Same voice as the hero: mono, mint/lilac on near-black, amber = now. Left edge aligned with the intro. */
 :root { --text: #CFE7E8; --muted: #8E8BBE; --rule: rgba(192, 192, 224, .16); --measure: 68ch; }
+/* the blog's surfaces and post layout (F05-T11), sampled from the owner's mock */
+:root {
+  --band: #0F1626; --band-line: #1F2639;
+  --surface: #1B2131; --surface-line: #2A3246;
+  --pill: #21283E; --pill-line: #363D58;
+  --pill-mint: #1B3038; --pill-mint-line: #2D4B50;
+  --glass: rgba(22, 29, 42, .72); --glass-hi: rgba(48, 60, 82, .28);
+  --toc-w: 16.375rem; --article-w: 44rem; --post-gap: 3rem;
+}
 
 /* the hero's navigation: one link per section below */
 .sections {
@@ -477,10 +486,11 @@ html.reveal .block.is-in > * { opacity: 1; transform: none; }
    (LLD, "Blog"). Same voice as the content below the hero. A post's tables come from the results files and
    can be wider than the screen: they scroll inside their own box, never the page. */
 /* the bar: a band across the window (F05-T11), the site's way back drawn as the mock's logo and teal pill */
+/* the bar and a post's hero: bands across the window, out to the edges of .content's gutter */
+.content > .blog-bar, .post-hero { margin-inline: calc(-1 * var(--gutter)); background: var(--band); border-bottom: 1px solid var(--band-line); }
 .content > .blog-bar {
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px;
-  max-width: none; min-height: 3.5rem; margin-inline: calc(-1 * var(--gutter)); padding: .5rem var(--gutter);
-  background: var(--band); border-bottom: 1px solid var(--band-line);
+  max-width: none; min-height: 3.5rem; padding: .5rem var(--gutter);
 }
 @media (min-width: 64rem) { .content > .blog-bar { min-height: 5.4375rem; } }
 .blog-path { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; margin: 0; }
@@ -533,14 +543,6 @@ html.reveal .block.is-in > * { opacity: 1; transform: none; }
 /* ---------------------------------------------------------------- the post page (F05-T11; LLD "Blog", "Styles")
    The mock's look in the site's palette, sized in rem at the mock's 1536 px values. From 64rem the post grid holds
    the contents column and the article column; below, one column. The hero and the bar are bands across the window. */
-:root {
-  --band: #0F1626; --band-line: #1F2639;
-  --surface: #1B2131; --surface-line: #2A3246;
-  --pill: #21283E; --pill-line: #363D58;
-  --pill-mint: #1B3038; --pill-mint-line: #2D4B50;
-  --glass: rgba(22, 29, 42, .72); --glass-hi: rgba(48, 60, 82, .28);
-  --toc-w: 16.375rem; --article-w: 44rem; --post-gap: 3rem;
-}
 /* the ambient layer the glass blurs: two soft glows in the site's accents, behind everything, on a post page only */
 body:has(.post-hero) { background: transparent; }
 body:has(.post-hero)::before {
@@ -557,10 +559,7 @@ body:has(.post-hero)::before {
   .post-grid > :last-child { grid-column: 2; }
 }
 
-.post-hero {
-  position: relative; margin-inline: calc(-1 * var(--gutter)); padding: 2.5rem var(--gutter) 2rem;
-  background: var(--band); border-bottom: 1px solid var(--band-line);
-}
+.post-hero { position: relative; padding: 2.5rem var(--gutter) 2rem; }
 @media (min-width: 64rem) { .post-hero { padding-top: 4rem; padding-bottom: 3.5rem; } }
 .post-hero-text { position: relative; }
 .post-kind {
@@ -572,13 +571,12 @@ body:has(.post-hero)::before {
 .post-date { margin: .8rem 0 0; color: var(--muted); font-size: .78rem; font-variant-numeric: tabular-nums; }
 .post-hero h1 {
   max-width: 47.5rem; margin: 1.1rem 0 0; font-weight: 600; font-size: clamp(1.75rem, 1rem + 2.2vw, 2.625rem); line-height: 1.1;
-  letter-spacing: -.01em; color: var(--mint-hi); text-wrap: balance; overflow-wrap: break-word;
+  text-wrap: balance;
 }
 
 .post-body { margin-top: 2.5rem; }
 @media (min-width: 64rem) { .post-body { margin-top: 4rem; } }
-.post-main { min-width: 0; }
-.post-side { min-width: 0; }
+.post-grid > * { min-width: 0; }
 .post-toc {
   position: sticky; top: 2rem; max-height: calc(100svh - 4rem); overflow-y: auto; overscroll-behavior: contain;
   padding: 1.25rem 1.125rem; border-radius: 12px;
@@ -594,20 +592,22 @@ body:has(.post-hero)::before {
 .content .toc-list a:hover, .content .toc-list a:focus-visible { color: var(--mint); }
 .content .toc-list a:hover { transform: translateX(3px); }
 @media (prefers-reduced-motion: reduce) { .content .toc-list a { transition: none; } .content .toc-list a:hover { transform: none; } }
-.post-toc-compact { display: none; }
-@media (max-width: 63.99rem) {
-  .post-side { display: none; }
-  .post-toc-compact { display: block; margin-top: 1.5rem; padding: .75rem 1rem; border: 1px solid var(--surface-line); border-radius: 8px; background: var(--surface); }
-  .post-toc-compact > summary { font-weight: 500; font-size: .78rem; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
-  .post-toc-compact > summary::before { content: "> "; content: "> " / ""; color: var(--mint); }
-  .post-toc-compact[open] > summary::before { content: "v "; content: "v " / ""; }
-  .post-toc-compact + .post-body { margin-top: 1.5rem; }
+/* below 64rem the contents are the closed <details> after the hero; from 64rem, the sticky column */
+.post-side { display: none; }
+.post-toc-compact { margin-top: 1.5rem; padding: .75rem 1rem; border: 1px solid var(--surface-line); border-radius: 8px; background: var(--surface); }
+.post-toc-compact > summary { font-weight: 500; font-size: .78rem; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
+.post-toc-compact > summary::before { content: "> "; content: "> " / ""; color: var(--mint); }
+.post-toc-compact[open] > summary::before { content: "v "; content: "v " / ""; }
+.post-toc-compact + .post-body { margin-top: 1.5rem; }
+@media (min-width: 64rem) {
+  .post-side { display: block; }
+  .post-toc-compact { display: none; }
+  .post-toc-compact + .post-body { margin-top: 4rem; }
 }
 
 /* the article column: the reading measure */
 .post .doc { max-width: none; font-size: 1rem; line-height: 1.65; }
-.post .doc > p:first-child { font-size: 1.0625rem; line-height: 1.8; color: var(--mint-hi); }
-.post .doc > p:first-child { margin-top: 0; }
+.post .doc > p:first-child { margin-top: 0; font-size: 1.0625rem; line-height: 1.8; color: var(--mint-hi); }
 .post .doc p { margin-top: 1.125rem; }
 .post .doc h2, .post-results h2 {
   margin: 3rem 0 1rem; font-weight: 600; font-size: 1.375rem; line-height: 1.35; color: var(--mint-hi); scroll-margin-top: 2rem;

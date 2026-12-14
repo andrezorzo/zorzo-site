@@ -10,7 +10,7 @@ import Results from "./Results.astro";
 import { strings } from "../i18n/index.mjs";
 import type { Locale } from "../i18n/locale";
 import { renderedHtml } from "../lib/rendered.mjs";
-import { withHeadingIds } from "../lib/toc.mjs";
+import { RESULTS_ID, withHeadingIds } from "../lib/toc.mjs";
 
 interface Props { round: any; locale: Locale }
 const { round, locale } = Astro.props;
@@ -22,7 +22,7 @@ const { html, toc } = withHeadingIds(renderedHtml(post), post.rendered.metadata.
 <BlogShell locale={locale} path={path} title={post.data.title} description={post.data.title} ogType="article">
   <article class="post">
     <PostHero kind={t.rounds} date={{ datetime: round.date, text: round.date }} title={post.data.title} />
-    <PostBody toc={[...toc, { id: "results", text: t.results }]} locale={locale}>
+    <PostBody toc={[...toc, { id: RESULTS_ID, text: t.results }]} locale={locale}>
       <div class="doc" set:html={html} />
       <Results results={round.results} locale={locale} />
     </PostBody>
