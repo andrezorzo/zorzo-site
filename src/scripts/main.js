@@ -36,7 +36,6 @@ if (brainFiles) {
   try {
     const [{ createScene }, { unpackBrain }, brain] = await brainFiles;
     scene = createScene({ canvas: $("scene"), stage, brain: unpackBrain(brain), chunks: published.corpus.chunks, entities: published.entities });
-    startHubs(scene, stage);
   } catch (err) {
     console.error(err);   // the still image stays; asking still works
     scene?.fail();        // a scene already running stops through its own failure path
@@ -46,5 +45,14 @@ if (brainFiles) {
 stage.classList.toggle("no-gl", !scene);
 stage.classList.remove("no-js");   // in case the page's fallback timer fired on a slow load
 const bot = startTurnstile({ container: $("turnstile"), triggers: [$("ask"), $("askExamples")] });
-startAsk({ scene, stage, ask, published, health: apiHealth, bot });
+const answer = startAsk({ scene, stage, ask, published, health: apiHealth, bot });
+// the hubs after the answer: a chunk's card says how it relates to the answer on screen
+if (scene) {
+  try {
+    startHubs(scene, stage, { chunks: published.corpus.chunks, relation: answer.relation, onChange: answer.onChange });
+  } catch (err) {
+    console.error(err);
+    scene.fail();   // the answer goes on without the brain
+  }
+}
 stage.classList.add("ready");

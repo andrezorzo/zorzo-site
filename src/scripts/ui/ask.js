@@ -19,6 +19,8 @@ const flightDur = (n) => 950 + n * 40;
  * @param health the API's health (ui/health.js): its state drives the box, and a question that finds the API
  *   unreachable reports it
  * @param bot the bot check (ui/turnstile.js): `token()` hands out a fresh, single-use token
+ * @returns { relation(k), onChange(fn) }: how chunk k relates to the reply on screen, and a listener for when the
+ *   reply's chunks change (the brain's chunk card, ui/hubs.js)
  */
 export function startAsk({ scene: brain, stage, ask, published, health, bot }) {
   let scene = brain;   // becomes null if the brain fails: from then on, the path without 3D
@@ -33,6 +35,20 @@ export function startAsk({ scene: brain, stage, ask, published, health, bot }) {
   let current = null;            // AbortController of the question in flight
   let teleOn = false, teleAnchor = [], citeFrom = null, citeK = -1;
   const flights = [];
+  // the chunks of the reply on screen (a failure has none): `cited` chunk index → citation number, in citation
+  // order, and `retrieved`, the hits with a brain point that no published claim cites
+  let reply = null;
+  const changeFns = [];
+  function setReply(next) {
+    reply = next;
+    changeFns.forEach((fn) => { try { fn(); } catch (err) { console.error(err); } });
+  }
+  /** How chunk `k` relates to the reply on screen, or null with none (zorzo-site LLD "Brain data", "Effects"). */
+  function relation(k) {
+    if (!reply) return null;
+    if (reply.cited.has(k)) return { kind: "cited", n: reply.cited.get(k) };
+    return { kind: reply.retrieved.has(k) ? "retrieved" : "none" };
+  }
 
   /* ---- steps panel, next to the region the answer comes from */
   function teleLine(txt, cls) { const li = document.createElement("li"); li.textContent = txt; if (cls) li.className = cls; teleList.append(li); return li; }
@@ -96,7 +112,7 @@ export function startAsk({ scene: brain, stage, ask, published, health, bot }) {
       const x0 = box.left - sr.left + 18 + (box.width - 36) * (ws.length > 1 ? n / (ws.length - 1) : 0.5), y0 = box.top - sr.top;
       flights.push({ el, x0, y0, target, t0: performance.now() + flightStart(n), dur: flightDur(n), done: false,
         land() {
-          if (this.target >= 0) { scene.fire(this.target); if (this.target < scene.chunkCount) scene.impulse(this.target, 1, true); }
+          if (this.target >= 0) { scene.fire(this.target); if (this.target < scene.chunkCount) scene.impulse(this.target, 1); }
           if (--left === 0) onDone();
         } });
     });
@@ -231,7 +247,7 @@ export function startAsk({ scene: brain, stage, ask, published, health, bot }) {
     b.append(sn);
     b.addEventListener("mouseenter", () => hoverChunk(b, k));
     b.addEventListener("mouseleave", () => hoverChunk(null, -1));
-    b.addEventListener("click", () => { li.classList.toggle("is-open"); scene?.impulse(k, 2, true); });
+    b.addEventListener("click", () => { li.classList.toggle("is-open"); scene?.impulse(k, 2); });
     appendLink(li, ch.source_url);
     scene?.fire(k);
     return li;
@@ -310,7 +326,8 @@ export function startAsk({ scene: brain, stage, ask, published, health, bot }) {
    * struck through as removed, the gap sentence as a plain note; the cited sources listed below, a citation
    * opening its passage. Chunks and tool sources share the numbers; within a claim its chunks come first,
    * then its tool sources (keys: a chunk id is a number, a passage id a string, so they never collide). Each cited
-   * source is { key, render }, `render(n)` drawing its item in the list as number n.
+   * source is { key, render }, `render(n)` drawing its item in the list as number n. Returns the cited keys in
+   * citation order.
    */
   function showClaims(claims, hits) {
     clearDraft();
@@ -341,9 +358,10 @@ export function startAsk({ scene: brain, stage, ask, published, health, bot }) {
       }
       ansText.append(span, " ");
     });
-    if (!order.length) return;
+    if (!order.length) return order;
     sourcesHeading(t().sources(order.length));
     order.forEach((key, i) => items.set(key, renders.get(key)(i + 1)));
+    return order;
   }
   function openSource(li) {
     if (!li) return;
@@ -351,7 +369,7 @@ export function startAsk({ scene: brain, stage, ask, published, health, bot }) {
     li.classList.add("is-open");
     li.scrollIntoView({ block: "nearest", behavior: REDUCED ? "auto" : "smooth" });
     const k = byId.get(Number(li.dataset.id));
-    if (k !== undefined) scene?.impulse(k, 2, true);
+    if (k !== undefined) scene?.impulse(k, 2);
   }
   /** The label of an answer served from the cache (zorzo-api LLD "6.9 Answer cache"). */
   function reusedNote() {
@@ -390,7 +408,7 @@ export function startAsk({ scene: brain, stage, ask, published, health, bot }) {
 
   /* ---- one question: the events drive the steps, the brain and the panel */
   async function run(question) {
-    reset();
+    reset(); clearReply();
     const controller = new AbortController(), { signal } = controller;
     current = controller;
     const t0 = performance.now();
@@ -458,6 +476,7 @@ export function startAsk({ scene: brain, stage, ask, published, health, bot }) {
       failure = new AskError("failed", { traceId: done.trace_id });
     }
     const cached = Boolean(done?.cached);
+    let citedKeys = [];   // the reply's cited sources in citation order: chunk ids and tool source ids
     if (cached) teleLine(t().reused);   // a stored, verified answer: no retrieval, answer or judge ran
     teleLine(t().latency((performance.now() - t0).toFixed(0)));
     teleLine(usage ? t().costOf(usage.cost_usd) : t().cost, "dim");
@@ -465,7 +484,7 @@ export function startAsk({ scene: brain, stage, ask, published, health, bot }) {
       clearDraft();   // a draft left by a stream that broke is never shown as an answer
       if (failure) showFailure(failure);
       else if (blocked) showBlocked(blocked, done?.contact);
-      else if (claims.length) { showClaims(claims, hits); if (cached) ansText.after(reusedNote()); }
+      else if (claims.length) { citedKeys = showClaims(claims, hits); if (cached) ansText.after(reusedNote()); }
       else if (done?.notice === "no_context") { clearDraft(); showWithExamples(t().noContext); }   // instead of "not in my sources"
       else if (outcome === "abstained") showAbstention(hits, signal, suggestionNote(done?.suggestion));
       else if (outcome === "declined") showDecline(suggestionNote(done?.suggestion));
@@ -480,10 +499,17 @@ export function startAsk({ scene: brain, stage, ask, published, health, bot }) {
       if (!failure && done?.trace_id) ansBody.append(traceNote(done.trace_id));
       ansBody.scrollTop = 0;   // the checked answer starts at its top
     };
-    // the answer is on screen first; a brain effect that throws then ends the brain, not the answer
+    // the answer is on screen first, then its chunks: the cited ones (a tool source has no point) and the hits no
+    // published claim cites; a failure has none. The brain holds them lit; a brain effect that throws ends the
+    // brain, not the answer
     const holdBrain = (impulse) => {
-      if (!scene || !ks.length) return;
-      try { scene.hold(ks); if (impulse) scene.impulse(ks[0], 2, true); } catch (err) { console.error(err); scene.fail(); }
+      if (failure) return;
+      const cited = new Map();
+      citedKeys.forEach((key, i) => { const k = byId.get(key); if (k !== undefined) cited.set(k, i + 1); });
+      setReply({ cited, retrieved: new Set(ks.filter((k) => !cited.has(k))) });
+      const c = [...cited.keys()], r = [...reply.retrieved];
+      if (!scene || (!c.length && !r.length)) return;
+      try { scene.hold({ cited: c, retrieved: r }); if (impulse) scene.impulse(c[0] ?? r[0], 2); } catch (err) { console.error(err); scene.fail(); }
     };
     if (drafting) { render(); holdBrain(false); return; }   // the panel is open: the answer replaces the draft
     // the answer opens once the tokens land, so the brain lights up first
@@ -499,13 +525,15 @@ export function startAsk({ scene: brain, stage, ask, published, health, bot }) {
   $("ask").addEventListener("submit", (e) => { e.preventDefault(); const q = $("q").value.trim(); if (q) run(q); });
   $("q").addEventListener("input", () => { inputError.hidden = true; });
   // the question in flight stops, and its effects with it
-  function reset() { current?.abort(); current = null; clearFlights(); hoverChunk(null, -1); scene?.clearHeld(); inputError.hidden = true; }
+  function reset() { current?.abort(); current = null; clearFlights(); hoverChunk(null, -1); inputError.hidden = true; }
+  // the reply's chunks go with its panel (a new question, the panel closed); closing the steps panel keeps them
+  function clearReply() { scene?.clearHeld(); if (reply) setReply(null); }
   function hideTele() { teleOn = false; tele.hidden = true; }
   function stop() { reset(); hideTele(); }
   $("teleClose").addEventListener("click", stop);
   /** Stops the question and closes the panel; `renew`: a new conversation, a new id for the next question and the panel cleared. */
   function closePanel({ renew = false } = {}) {
-    stop();
+    stop(); clearReply();
     if (renew) { newConversation(); clearPanel(); }
     openAnswer(false);
   }
@@ -550,4 +578,5 @@ export function startAsk({ scene: brain, stage, ask, published, health, bot }) {
     scene.onFrame((now) => { stepFlights(now); placeTele(); placeCite(); });
     scene.onFail(() => { scene = null; clearFlights(); hoverChunk(null, -1); tele.style.transform = ""; });
   }
+  return { relation, onChange: (fn) => changeFns.push(fn) };
 }

@@ -84,6 +84,9 @@ const T = {
     newConversationNotice: "Nova conversa: a anterior ficou parada tempo demais, e as perguntas dela não contam mais.",
     noContext: "Não tenho contexto anterior nesta conversa — sobre o que você está perguntando?",
     otherLanguage: "Este site responde em português e inglês.",
+    // a chunk's card on the brain: how the chunk relates to the answer on screen, and its source's link
+    chunkCited: (n) => `Citado nesta resposta como [${n}]`, chunkRetrieved: "Encontrado para esta pergunta, não citado na resposta",
+    chunkNotInAnswer: "Não faz parte desta resposta", chunkSource: "Abrir a fonte",
     // a tool call's line in the steps list and a tool source's name: fixed text, filled only with registry
     // values and corpus titles, never model text (zorzo-api LLD "Front against the API", `tool`)
     tools: {
@@ -143,6 +146,8 @@ const T = {
     newConversationNotice: "New conversation: the last one was idle too long, so its questions no longer count.",
     noContext: "I don't have earlier context in this conversation — what are you asking about?",
     otherLanguage: "This site answers in English and Portuguese.",
+    chunkCited: (n) => `Cited in this answer as [${n}]`, chunkRetrieved: "Found for this question, not cited in the answer",
+    chunkNotInAnswer: "Not part of this answer", chunkSource: "Open the source",
     tools: {
       refused: "refused tool call",
       other: (name) => `using ${name}`,

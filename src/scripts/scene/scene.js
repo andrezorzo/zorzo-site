@@ -16,6 +16,12 @@ const REF_W = 1280, REF_H = 716, ORIGIN = [640, 287], UNIT = 305;
 const TIERS = [{ name: "low", pr: 1, keep: 0.4 }, { name: "mid", pr: 1.25, keep: 0.7 }, { name: "high", pr: 1.5, keep: 1 }];
 const IDLE_DX = 0.09;
 const D = 7;
+// a chunk point's glow (aGlow: 0..1 base, above 1 held lit): at rest, retrieved for the answer but not cited, cited
+const FRONT_Z = -0.1;   // a chunk point behind this depth faces away: a tap can't pick it
+const GLOW_REST = 0.55, GLOW_RETRIEVED = 1.35, GLOW_CITED = 2;
+// the cited tint: the shader mixes a hot point 55% toward white, so this deeper amber is drawn as the site's --amber
+// (#F5D58A), the colour of the citation marks
+const CITED_COLOR = "#E8A100";
 
 /**
  * Draws the brain on `canvas`. `chunks` are the published corpus chunks; `entities` carry the indices of the
@@ -83,13 +89,15 @@ export function createScene({ canvas, stage, brain: DATA, chunks, entities }) {
   const pos = new Float32Array(N * 3), col = new Float32Array(N * 3), size = new Float32Array(N),
     glow = new Float32Array(N), fire = new Float32Array(N).fill(-99), seed = new Float32Array(N), shape = new Float32Array(N);
   const iHub = (h) => C + h, iEnt = (e) => C + HN + e, iDust = (k) => C + HN + E + k;
-  anchors.forEach((p, i) => { pos.set(p, i * 3); grad(p[0]).toArray(col, i * 3); size[i] = 7.5; glow[i] = 0.55; seed[i] = rnd(); shape[i] = circ(p[0]) > 0.6 ? 1 : 0; });
+  anchors.forEach((p, i) => { pos.set(p, i * 3); grad(p[0]).toArray(col, i * 3); size[i] = 7.5; glow[i] = GLOW_REST; seed[i] = rnd(); shape[i] = circ(p[0]) > 0.6 ? 1 : 0; });
   DATA.hubs.forEach((h, j) => { const i = iHub(j); pos.set(h.p, i * 3); grad(h.p[0]).lerp(new THREE.Color("#FFFFFF"), 0.35).toArray(col, i * 3); size[i] = 13; glow[i] = 1.0; seed[i] = rnd(); });
   entityPoints.forEach((p, j) => { const i = iEnt(j); pos.set(p, i * 3); new THREE.Color("#E9B86C").toArray(col, i * 3); size[i] = 6.5; glow[i] = 0.5; seed[i] = rnd(); });
   dust.forEach((p, k) => { const i = iDust(k), b = DATA.bright[k]; pos.set(p, i * 3); grad(p[0]).toArray(col, i * 3); size[i] = 1.7 + 1.9 * b; glow[i] = 0.18 + 0.55 * b; seed[i] = rnd(); shape[i] = 0; if (isCirc[k]) { size[i] *= 0.7; glow[i] *= 0.8; } });
   const geo = new THREE.BufferGeometry();
   geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
-  geo.setAttribute("aColor", new THREE.BufferAttribute(col, 3));
+  const colAttr = new THREE.BufferAttribute(col, 3).setUsage(THREE.DynamicDrawUsage);
+  const baseCol = col.slice(0, C * 3);   // the chunks' own colours, put back when the answer's tint goes
+  geo.setAttribute("aColor", colAttr);
   geo.setAttribute("aSize", new THREE.BufferAttribute(size, 1));
   const glowAttr = new THREE.BufferAttribute(glow, 1).setUsage(THREE.DynamicDrawUsage);
   const fireAttr = new THREE.BufferAttribute(fire, 1).setUsage(THREE.DynamicDrawUsage);
@@ -244,19 +252,39 @@ export function createScene({ canvas, stage, brain: DATA, chunks, entities }) {
     for (let j = 0; j < HN; j++) { const [x, y] = screenOf(iHub(j)); const d = Math.hypot(x - px, y - py) - 6 * s; if (d < bd) { bd = d; best = iHub(j); } }
     if (best >= 0) return best;
     bd = COARSE ? 18 * s : 9 * s;
-    for (let i = 0; i < C; i++) { const [x, y, z] = screenOf(i); if (z < -0.1) continue; const d = Math.hypot(x - px, y - py); if (d < bd) { bd = d; best = i; } }
+    for (let i = 0; i < C; i++) { const [x, y, z] = screenOf(i); if (z < FRONT_Z) continue; const d = Math.hypot(x - px, y - py); if (d < bd) { bd = d; best = i; } }
     return best;
   }
   const target = (i) => (i < 0 ? null : i < C ? { kind: "chunk", index: i } : i < C + HN ? { kind: "hub", index: i - C } : null);
 
-  /* ---- impulses: breadth-first along the edges from a start chunk */
-  const held = new Set();
-  function clearHeld() { held.forEach((i) => { glow[i] = i < C ? 0.55 : glow[i]; }); held.clear(); glowAttr.needsUpdate = true; }
+  /* ---- what stays lit: the answer's chunks, set only by hold (the interface's), never by a wave */
+  const cited = new Set(), retrieved = new Set();   // chunk indices
+  const ownGlow = (i) => (cited.has(i) ? GLOW_CITED : retrieved.has(i) ? GLOW_RETRIEVED : GLOW_REST);
+  const citedColor = new THREE.Color(CITED_COLOR);
+  function paint(i) {
+    glow[i] = ownGlow(i);
+    if (cited.has(i)) citedColor.toArray(col, i * 3); else col.set(baseCol.subarray(i * 3, i * 3 + 3), i * 3);
+  }
+  function repaint(ids) { ids.forEach(paint); glowAttr.needsUpdate = colAttr.needsUpdate = true; }
+  function clearHeld() {
+    const was = [...cited, ...retrieved];
+    cited.clear(); retrieved.clear();
+    repaint(was);
+  }
+  /** Replaces what stays lit: `cited` chunks amber at full glow, `retrieved` ones at a soft glow in their own colour. */
+  function hold({ cited: c = [], retrieved: r = [] }) {
+    const was = [...cited, ...retrieved];
+    cited.clear(); retrieved.clear();
+    c.forEach((k) => cited.add(k));
+    r.forEach((k) => { if (!cited.has(k)) retrieved.add(k); });
+    repaint([...was, ...cited, ...retrieved]);
+  }
+  /* ---- impulses: breadth-first along the edges from a start chunk; each point flashes as the wave passes, and
+     the flash fades: a wave never changes what stays lit */
   function fireAt(i) { fire[i] = uniforms.uTime.value; fireAttr.needsUpdate = true; }
-  function impulse(start, depth = 3, keep = false) {
+  function impulse(start, depth = 3) {
     if (!adj[start]) return;   // no such chunk (an empty corpus)
     const t0 = uniforms.uTime.value, dur = axonUniforms.uDur.value;
-    if (!keep) clearHeld();
     const when = new Map([[start, t0]]);
     let frontier = [start];
     for (let d = 0; d < depth; d++) {
@@ -271,12 +299,9 @@ export function createScene({ canvas, stage, brain: DATA, chunks, entities }) {
       }
       frontier = next;
     }
-    when.forEach((tb, i) => { fire[i] = tb; held.add(i); });
+    when.forEach((tb, i) => { fire[i] = tb; });
     aStartAttr.needsUpdate = aDirAttr.needsUpdate = fireAttr.needsUpdate = true;
-    // the hits stay lit after the wave passes
-    setTimeout(() => { held.forEach((i) => { glow[i] = 2; }); glowAttr.needsUpdate = true; }, (depth * dur + 0.3) * 1000);
   }
-  function hold(ks) { ks.forEach((k) => { held.add(k); glow[k] = 2; }); glowAttr.needsUpdate = true; }
   function simulate() {
     if (!C) return;
     if (!E) { impulse(Math.floor(Math.random() * C)); return; }
@@ -313,9 +338,9 @@ export function createScene({ canvas, stage, brain: DATA, chunks, entities }) {
     tilt.tx = (px / W - 0.5); tilt.ty = (py / H - 0.5);
     const i = pick(px, py);
     if (i !== hoverI) {
-      if (hoverI >= 0 && hoverI < C) { glow[hoverI] = held.has(hoverI) ? 2 : 0.55; glowAttr.needsUpdate = true; }
+      if (hoverI >= 0 && hoverI < C) { glow[hoverI] = ownGlow(hoverI); glowAttr.needsUpdate = true; }   // back to its own state
       hoverI = i;
-      if (i >= 0 && i < C) { glow[i] = 2; glowAttr.needsUpdate = true; }
+      if (i >= 0 && i < C) { glow[i] = GLOW_CITED; glowAttr.needsUpdate = true; }
       canvas.style.cursor = i >= 0 ? "pointer" : "grab";
     }
     dispatch(hoverFns, target(i), px, py);
@@ -327,7 +352,7 @@ export function createScene({ canvas, stage, brain: DATA, chunks, entities }) {
   /* ---- idle sparks, like the video: a few chunks flare every ~2.5 s */
   let nextSpark = 0;
   function sparks(t) {
-    if (t < nextSpark || held.size) return;
+    if (t < nextSpark || cited.size || retrieved.size) return;
     nextSpark = t + 2.5;
     for (let k = 0; C && k < 5; k++) fire[Math.floor(Math.random() * C)] = t + Math.random() * 1.2;
     fire[iHub(Math.floor(Math.random() * HN))] = t + Math.random();
@@ -390,6 +415,25 @@ export function createScene({ canvas, stage, brain: DATA, chunks, entities }) {
     if (e.key === "s" || e.key === "S") simulate();
   });
   if (params.has("sim")) setTimeout(simulate, 600);
+
+  // the browser tests' window on the brain, only with ?debug (the fps line's switch); read-only, nothing else reads it
+  if (DBG) {
+    const indexOf = new Map(chunks.map((c, k) => [c.id, k]));
+    const ids = (set) => [...set].map((k) => chunks[k].id);
+    const c = new THREE.Color();
+    window.__brain = Object.freeze({
+      /** The chunk ids that stay lit, by look. */
+      held: () => ({ cited: ids(cited), retrieved: ids(retrieved) }),
+      /** A chunk's point in page coordinates, whether it faces the viewer (a tap can pick it), its glow and colour. */
+      point(id) {
+        const k = indexOf.get(id);
+        if (k === undefined) return null;
+        brain.updateMatrixWorld();
+        const [x, y, z] = screenOf(k), r = canvas.getBoundingClientRect();
+        return { x: r.left + x, y: r.top + y, front: z >= FRONT_Z, glow: glow[k], color: `#${c.fromArray(col, k * 3).getHexString()}` };
+      },
+    });
+  }
 
   return {
     chunkCount: C,
