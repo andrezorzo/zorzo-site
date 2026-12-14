@@ -1,4 +1,4 @@
-import { askQuestion, corpus, expect, serveStream, stream, test, type Page } from "./fixtures";
+import { askQuestion, corpus, expect, serveError, serveStream, stream, test, type Page } from "./fixtures";
 
 // F05-T10, AC3: after an answer, a lit point is a chunk of that answer, a cited chunk looks apart from one retrieved
 // but not cited, and tapping any chunk's point says what it is and how it relates to the answer, or that it isn't
@@ -142,4 +142,20 @@ test("with no answer, a tapped chunk shows what it is", async ({ page }) => {
   const after = await tapChunk(page, 2, "FAQ › Cloud");
   await expect(after.locator("p").first()).toHaveText(text(2));
   await expect(after.locator(".card-rel")).toHaveCount(0);
+});
+
+test("a refused question leaves the last answer lit", async ({ page }) => {
+  // the last reply stays until a question is accepted: a 422 keeps the panel, the brain and the cards as they were
+  test.slow();
+  await serveStream(page, stream("answer"));
+  await openBrain(page, "/");
+  await askQuestion(page, "Which AWS services has he used?");
+  await expect(page.locator("#ansText .claim")).toHaveCount(4);
+  await expect.poll(() => held(page)).toEqual(HELD);
+
+  await serveError(page, 422, "invalid_input");
+  await askQuestion(page, "x".repeat(10));
+  await expect(page.locator("#askError")).toBeVisible();
+  await expect(page.locator("#ansText .claim")).toHaveCount(4);
+  expect(await held(page)).toEqual(HELD);
 });

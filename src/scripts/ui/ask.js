@@ -408,7 +408,8 @@ export function startAsk({ scene: brain, stage, ask, published, health, bot }) {
 
   /* ---- one question: the events drive the steps, the brain and the panel */
   async function run(question) {
-    reset(); clearReply();
+    // the last reply stays lit until this question is accepted: a 422 leaves the panel, the brain and the cards as they were
+    reset();
     const controller = new AbortController(), { signal } = controller;
     current = controller;
     const t0 = performance.now();
@@ -425,7 +426,7 @@ export function startAsk({ scene: brain, stage, ask, published, health, bot }) {
       let first = true;
       for await (const ev of gated(question, signal)) {
         if (signal.aborted) return;
-        if (first) { first = false; health.reached(); }   // a stream: the API answers
+        if (first) { first = false; health.reached(); clearReply(); }   // a stream: the API answers, the last reply goes
         if (ev.kind === "stage" && ev.status === "end") {
           if (ev.name === "retrieve") { retrieveMs = ev.ms; continue; }   // shown with the hits
           // a block says so by its own line, once `blocked` arrives
@@ -466,6 +467,7 @@ export function startAsk({ scene: brain, stage, ask, published, health, bot }) {
       console.error(err);
     }
     for (const line of openTools.values()) endToolLine(line, "cut");   // a `start` with no end: the deadline cut it
+    if (failure?.kind !== "invalid") clearReply();   // no stream, a failure the panel shows: the last reply goes too
     if (failure?.kind === "invalid") {   // nothing to show in the panel: the question itself needs fixing
       hideTele();
       inputError.textContent = t().invalidInput; inputError.hidden = false;

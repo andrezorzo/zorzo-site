@@ -330,10 +330,12 @@ version reaches the brain with no front build (zorzo-api ADR 0010).
   `--amber` because the shader mixes a hot point toward white, so it is drawn as the citation marks' amber); a
   retrieved point at a soft glow (`GLOW_RETRIEVED`) in its region's colour; every other chunk at rest
   (`GLOW_REST`). A cached answer holds its cited chunks only (no retrieval); a failure holds nothing; a block, a
-  decline, the contact reply and `no_context` hold what they found. A new question, closing the panel and "New
-  conversation" clear it at once. The wave on a reply's arrival starts from the first cited chunk, else the first
-  retrieved. Hover brightens a point and, leaving it, puts it back to its own state. The constants are in
-  `scene.js`.
+  decline, the contact reply and `no_context` hold what they found. Closing the panel and "New conversation" clear it
+  at once; a new question clears it, with the reply's relations, only once the API takes the question (its stream
+  starts, or it fails with anything but a 422): a refused question (422) leaves the panel, the lit chunks and the
+  cards as they were, since the panel still shows that reply (owner's decision, 2026-12-14). The wave on a
+  reply's arrival starts from the first cited chunk, else the first retrieved. Hover brightens a point and,
+  leaving it, puts it back to its own state. The constants are in `scene.js`.
 - **The wave never holds.** `impulse(start, depth)` flashes its start and the neighbours it reaches as it passes
   (the flash and the axon trail fade) and never changes what stays lit: a token's landing, a source's click and a
   tap leave the reply's lit set as it was.
