@@ -139,8 +139,18 @@ html { scroll-behavior: smooth; }
 }
 @keyframes ans-in { from { opacity: 0; transform: translateX(-10px); } }
 .answer[hidden] { display: none; }
-.answer header { display: flex; justify-content: space-between; gap: 12px; }
-.ans-q { margin: 0; color: var(--mint-hi); font-size: calc(15 * var(--px)); }
+.answer header { display: flex; flex: none; justify-content: space-between; gap: 12px; }
+/* the question in the header: two lines at most, so a long one can't push the body off (the whole of it is the title) */
+.ans-q {
+  min-width: 0; margin: 0; color: var(--mint-hi); font-size: calc(15 * var(--px));
+  display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+/* everything under the header scrolls as one body: the text, the notes, the sources, the contact options and the trace
+   link; the panel never grows past its box (F05-T10) */
+.ans-body {
+  flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+  scrollbar-width: thin; scrollbar-color: rgba(192,192,224,.26) transparent;
+}
 .ans-q::before { content: "> "; content: "> " / ""; color: var(--mint); }
 .answer header button { border: 0; background: none; color: var(--lilac); font: inherit; font-size: 18px; line-height: 1; cursor: pointer; }
 .ans-actions { display: flex; align-items: baseline; gap: 10px; flex: none; }
@@ -159,7 +169,7 @@ html { scroll-behavior: smooth; }
 .cite:hover, .cite:focus-visible { color: var(--mint-hi); }
 .ans-sources li.is-open .src { border-color: rgba(245, 213, 138, .45); }
 .ans-sources li.is-open .src-text { display: block; -webkit-line-clamp: unset; overflow: visible; }
-.ans-sources { list-style: none; margin: calc(12 * var(--px)) 0 0; padding: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(192,192,224,.26) transparent; }
+.ans-sources { list-style: none; margin: calc(12 * var(--px)) 0 0; padding: 0; }
 .ans-sources h4 { margin: 0 0 6px; font-weight: 400; font-size: calc(11 * var(--px)); color: var(--lilac); letter-spacing: .04em; }
 .ans-sources li + li { margin-top: 6px; }
 .src { display: block; width: 100%; text-align: left; cursor: pointer; padding: 7px 9px; border: 1px solid transparent; background: rgba(216, 254, 254, .03); font: inherit; color: inherit; }

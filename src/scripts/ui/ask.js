@@ -26,7 +26,7 @@ export function startAsk({ scene: brain, stage, ask, published, health, bot }) {
   const byId = new Map(chunks.map((c, k) => [c.id, k]));
   const docTitles = new Map(chunks.map((c) => [c.doc_key, c.title]));   // `get_document`'s line names the document
   const tele = $("telemetry"), teleList = tele.querySelector("ol");
-  const ans = $("answer"), ansText = $("ansText"), ansSrc = $("ansSources");
+  const ans = $("answer"), ansBody = $("ansBody"), ansText = $("ansText"), ansSrc = $("ansSources");
   const citeLine = $("citeLine"), citeDot = $("citeDot"), citeSvg = $("cite");
   const below = $("askBelow"), note = $("askNote"), exList = $("askExamples");   // under the box
   const inputError = $("askError");   // what to fix in the question (422), right under the box
@@ -136,7 +136,11 @@ export function startAsk({ scene: brain, stage, ask, published, health, bot }) {
   }
   function placeCite() {
     if (citeK < 0 || !citeFrom) return;
-    const r = citeFrom.getBoundingClientRect(), sr = stage.getBoundingClientRect();
+    const r = citeFrom.getBoundingClientRect(), sr = stage.getBoundingClientRect(), body = ansBody.getBoundingClientRect();
+    // a source scrolled out of the panel's body draws no line
+    const inBody = r.bottom > body.top && r.top < body.bottom;
+    citeSvg.classList.toggle("is-on", inBody);
+    if (!inBody) return;
     const x0 = r.right - sr.left + 4, y0 = r.top - sr.top + r.height / 2;
     const [x, y] = scene.screenOf(citeK);
     citeLine.setAttribute("points", `${x0},${y0} ${x0 + (x - x0) * 0.35},${y0} ${x},${y}`);
@@ -150,7 +154,8 @@ export function startAsk({ scene: brain, stage, ask, published, health, bot }) {
   /** Opens the panel for a question; `renewed`: the idle limit started a new conversation, which it says. */
   function startPanel(question, renewed) {
     clearPanel();
-    $("ansQ").textContent = question;
+    const q = $("ansQ"); q.textContent = question; q.title = question;   // clamped to two lines; the title holds it whole
+    ansBody.scrollTop = 0;
     if (renewed) ansText.before(noteLine("ans-new", t().newConversationNotice));
     openAnswer(true);
   }
@@ -471,7 +476,8 @@ export function startAsk({ scene: brain, stage, ask, published, health, bot }) {
       // answered in the domain's first language: one line above the answer names the languages the site answers in
       if (!failure && !blocked && done?.notice === "other_language") ansText.before(noteLine("ans-language", t().otherLanguage));
       // every reply that names its trace links to it; a failure already did, under its reason
-      if (!failure && done?.trace_id) ans.append(traceNote(done.trace_id));
+      if (!failure && done?.trace_id) ansBody.append(traceNote(done.trace_id));
+      ansBody.scrollTop = 0;   // the checked answer starts at its top
     };
     // the answer is on screen first; a brain effect that throws then ends the brain, not the answer
     const holdBrain = (impulse) => {
