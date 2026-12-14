@@ -60,7 +60,7 @@ test("a citation opens its passage", async ({ page }) => {
   await expect(open).toHaveCount(1);
   await expect(open).toContainText("[2] FAQ › Experience");
   await expect(open.locator(".src-text")).toContainText("André has more than twenty years of backend experience");
-  await expect(open.locator(".src-link")).toHaveAttribute("href", "https://zorzo.dev.br/dash/sources#faq-en");
+  await expect(open.locator(".src-link")).toHaveAttribute("href", `${new URL(page.url()).origin}/dash/sources#faq-en`);   // on this origin (F05-T10)
 });
 
 test("an abstention replaces the draft", async ({ page }) => {

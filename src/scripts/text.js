@@ -11,6 +11,9 @@ const SYN = { anos: "years", ano: "years", experiencia: "experience", projeto: "
   nuvem: "cloud", fez: "built", funciona: "works", producao: "production", defesas: "defenses",
   grafo: "graph", carreira: "career", observabilidade: "observability", jogo: "game" };
 
+/** A chunk as the interface names it: its title and its heading's last part ("FAQ › Cloud"). */
+export const chunkLabel = (ch) => `${ch.title} › ${ch.heading.split(/ [›>] /).pop()}`;
+
 /** The words of a question or chunk, without stop words. */
 export const words = (x) => norm(x).split(/[^a-z0-9.+#]+/).map((w) => w.replace(/\.$/, "")).filter((w) => w.length > 1 && !STOP.has(w));
 export const term = (w) => SYN[w] || w;

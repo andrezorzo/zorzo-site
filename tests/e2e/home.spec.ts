@@ -390,3 +390,29 @@ for (const viewport of [PHONE, DESKTOP]) {
     });
   });
 }
+
+// F05-T10, AC4 (the site's half): the home page links to the dashboard in its language, beside the language switch,
+// on desktop, on a phone and with JavaScript off (zorzo-api LLD "Interface language")
+const DASHBOARD_LINKS = [
+  { path: "/", text: "dashboard", href: "/dash/?lang=en" },
+  { path: "/pt/", text: "painel", href: "/dash/?lang=pt" },
+];
+for (const { name, use } of [
+  { name: "on desktop", use: { viewport: DESKTOP } },
+  { name: "on a phone", use: { viewport: PHONE, hasTouch: true, isMobile: true } },
+  { name: "with JavaScript off", use: { viewport: DESKTOP, javaScriptEnabled: false } },
+]) {
+  test.describe(name, () => {
+    test.use(use);
+
+    test("the home page links to the dashboard in its language", async ({ page }) => {
+      for (const { path, text, href } of DASHBOARD_LINKS) {
+        await page.goto(path);
+        const link = page.locator("#stage").getByRole("link", { name: text, exact: true });
+        await expect(link).toBeVisible();
+        await expect(link).toHaveAttribute("href", href);
+        await expect(link).toBeInViewport();
+      }
+    });
+  });
+}

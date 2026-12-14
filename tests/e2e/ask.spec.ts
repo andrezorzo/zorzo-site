@@ -1,4 +1,4 @@
-import { askQuestion, examples, expect, isAsk, isAskRequest, serveStream, stream, test } from "./fixtures";
+import { askQuestion, corpus, examples, expect, isAsk, isAskRequest, serveStream, stream, test } from "./fixtures";
 
 // The question box against POST /api/v1/ask, read as a stream (zorzo-api LLD "Front against the API").
 
@@ -67,7 +67,9 @@ test("shows the passages of a search-only answer", async ({ page }) => {
     /^\[1\] FAQ/, /^\[2\] FAQ/, /^\[3\] FAQ/, /^\[4\] How this site works/, /^\[5\] Narrativa de carreira/, /^\[6\] How this site works/,
   ]);
   await expect(passages.locator("a.src-link")).toHaveCount(3);
-  await expect(passages.first().locator("a.src-link")).toHaveAttribute("href", "https://zorzo.dev.br/dash/sources#faq-en");
+  // a page of the site's own domain opens on this origin (F05-T10)
+  const origin = new URL(page.url()).origin;
+  await expect(passages.first().locator("a.src-link")).toHaveAttribute("href", `${origin}/dash/sources#faq-en`);
 });
 
 test("shows the examples when nothing matches", async ({ page }) => {
@@ -110,4 +112,33 @@ test.describe("says when the stream fails", () => {
     await expect(page.locator("#ansText")).toHaveText("The connection dropped before the end. Ask again.");
     await expect(page.locator("#q")).toBeEnabled();
   });
+});
+
+// F05-T10, AC5 (the site's half): a source whose link is a page of zorzo.dev.br opens that page on the origin that
+// serves this one, and a link to any other host stays as written (zorzo-api LLD "Published data", "Links to the
+// site's own pages")
+test("a source on the site's own domain opens on this origin", async ({ page }) => {
+  const URLS: Record<number, string> = {
+    1: "https://zorzo.dev.br/blog/x/?a=1#h",
+    2: "https://zorzo.dev.br//evil.example/x",      // a path that starts with "//" would name another host
+    3: "https://zorzo.dev.br.evil.example/x",       // another host whose name starts with the site's
+  };
+  const changed = { ...corpus, chunks: corpus.chunks.map((c: { id: number }) => (URLS[c.id] ? { ...c, source_url: URLS[c.id] } : c)) };
+  await page.route((url) => url.pathname.startsWith("/data/") && url.pathname.endsWith("/corpus.json"), (route) => route.fulfill({ json: changed }));
+  await page.goto("/");
+  await expect(page.locator("#stage")).toHaveClass(/ready/);
+  const origin = new URL(page.url()).origin;
+  await askQuestion(page, "backend AWS remote business hours events queues hybrid search citation");
+  const links = page.locator("#ansSources li").locator("a.src-link");
+  await expect(links).toHaveCount(3);   // the stream's order: chunks 1, 3, 2
+  const expected = [`${origin}/blog/x/?a=1#h`, URLS[3], URLS[2]];
+  for (const [i, url] of expected.entries()) {
+    await expect(links.nth(i)).toHaveAttribute("href", url);
+    await expect(links.nth(i)).toHaveText(url);
+  }
+  // a tool source's link to another host is unchanged
+  await serveStream(page, stream("tools"));
+  await askQuestion(page, "What projects has he built?");
+  const github = page.locator("#ansSources a.src-link[href^='https://github.com/']");
+  await expect(github.first()).toHaveAttribute("href", "https://github.com/andrezorzo/zorzo-api");
 });

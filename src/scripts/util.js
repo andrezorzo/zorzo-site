@@ -1,5 +1,7 @@
 // Small helpers shared by the scene, the interface and the data modules.
 
+import { SITE } from "../lib/site.mjs";
+
 export const $ = (id) => document.getElementById(id);
 
 /** Served from this machine (tools/serve.py): the demo data and Turnstile's test key apply only here. */
@@ -34,4 +36,20 @@ export async function fetchJson(url) {
   const r = await fetch(url);
   if (!r.ok) throw Object.assign(new Error(`${url}: ${r.status}`), { status: r.status });
   return r.json();
+}
+
+const SITE_HOST = new URL(SITE).host;
+/**
+ * The address a source's link opens (zorzo-api LLD "Published data", "Links to the site's own pages"): only web links,
+ * never a javascript: URL from the data (null otherwise, and for a link that doesn't parse); a page of the site's own
+ * domain on the origin that serves this one, so a local or preview site keeps the visitor on it; any other host as
+ * written. The path is appended to the origin, never resolved: a path that starts with "//" would name another host,
+ * so such a link stays as written.
+ */
+export function siteLink(url) {
+  if (!/^https?:\/\//i.test(url || "")) return null;
+  let u;
+  try { u = new URL(url); } catch { return null; }
+  if (u.host !== SITE_HOST || u.pathname.startsWith("//")) return url;
+  return location.origin + u.pathname + u.search + u.hash;
 }

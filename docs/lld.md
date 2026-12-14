@@ -1,6 +1,6 @@
 # LLD — zorzo.dev.br (zorzo-site)
 
-2026-12-10 · André de Castro Zorzo · Status: draft
+2026-12-14 · André de Castro Zorzo · Status: draft
 
 Scope: how the static front is built and how it renders, including the 3D brain. What the system does, the
 API contract and how the front behaves against the API live in zorzo-api: `docs/lld.md`, section "8. Client",
@@ -80,10 +80,10 @@ src/
     i18n.js          the text the scripts draw (PT, EN), in the page's language
     hub-series.js    the slugs of the series the `built` and `evaluated` hubs open (plain data, also read by the build)
     text.js          question and chunk words (search and token flight share the split)
-    util.js          $, accent-free lowercase, seeded random numbers, clamp
+    util.js          $, accent-free lowercase, seeded random numbers, clamp, siteLink (a source's link)
     scene/           the brain: layout.js (where chunks sit), shaders.js, scene.js (render, picking, impulses)
-    ui/              intro.js, hubs.js (labels and cards), ask.js (box, examples, steps, token flight, answer
-                     panel), health.js (online, degraded, offline), turnstile.js (the bot-check token),
+    ui/              intro.js, hubs.js (labels and cards: a hub's, and a chunk's with its relation to the
+                     answer), ask.js (box, examples, steps, token flight, answer panel, the reply's chunks), health.js (online, degraded, offline), turnstile.js (the bot-check token),
                      disclose.js (parts that open and close), reveal.js (sections coming in on scroll),
                      career.js (the career strip pointing to its cards)
     data/            published.js (manifest → corpus, examples; entity links), api.js (the API client)
@@ -106,6 +106,9 @@ page's `lang` once: nothing is redrawn in place, since switching loads the other
   `<a href hreflang>` to the same page in that language, so it works without JavaScript. A small inline script
   on every page (`Base.astro`) saves the language a switch leads to in `localStorage["lang"]`. The conversation id
   stays in `sessionStorage` across pages (zorzo-api ADR 0021, cost accepted).
+- **The dashboard link** (home page only, `HomePage.astro`): "dashboard" or "painel" (`hero.dashboard`), to
+  `/dash/?lang=<en|pt>`, beside the switch in the top-right corner (`.corner` holds both), static HTML, so it
+  works without JavaScript and stays in view while an answer is open (zorzo-api LLD "Interface language").
 - **The root's script** (`RootRedirect.astro`, inline in `/`'s head before any paint): `?lang=pt` → `/pt/` and
   `?lang=en` → stay, neither saved; else a saved `pt` → `/pt/`; else, with no saved choice, a browser whose first
   `navigator.languages` entry starts with `pt` → `/pt/`. The hash goes along and `location.replace` keeps Back
@@ -119,7 +122,7 @@ flowchart LR
     main -- "boots" --> ui
     main -- "creates" --> scene
     main -- "loads" --> data
-    ui -- "drives: fire, impulse, hold, setAnswering" --> scene
+    ui -- "drives: fire, impulse, hold, clearHeld, setAnswering" --> scene
     ui -- "asks: ask(question, {signal, token}), health()" --> data
 ```
 
@@ -131,6 +134,9 @@ Allowed imports only; shared helpers (`util.js`, `text.js`, `i18n.js`) are left 
   stays the same (section 4).
 - Answers reach the interface only as stream events from `ask(question, {signal, token})`, an async iterator
   in `data/api.js`.
+- **Test view:** with `?debug` (the switch of the fps line) the scene sets `window.__brain`, frozen: `held()` →
+  `{cited, retrieved}` chunk ids, and `point(id)` → `{x, y, front, glow, color}` in page coordinates (`front`:
+  a tap can pick it). Only the browser tests read it (`brain-answer.spec.ts`).
 
 **The API client.** How the page behaves against the API (health, conversation id, reactions) is in zorzo-api
 LLD "Front against the API"; how this code does it:
@@ -172,6 +178,19 @@ LLD "Front against the API"; how this code does it:
 
 **Answer panel.** What each event does is in zorzo-api's LLD, "Front against the API"; how it is drawn:
 
+- **One body under a fixed header** (F05-T10). The header (the question, "New conversation" and ×) doesn't
+  scroll; everything under it is one body (`.ans-body`, `#ansBody`): the text, the notes, the sources, the
+  contact options and the trace link. The panel is a flex column with its `max-height` on desktop and its
+  `top`/`bottom` on a phone; the body is `flex: 1 1 auto; min-height: 0; overflow-y: auto;
+  overscroll-behavior: contain`, so the panel never grows past its box (never over the question box), and the
+  sources list has no scroll of its own, so it is as tall as its items and never collapses under a long text.
+  The question in the header is clamped to two lines (`-webkit-line-clamp`, with `line-clamp`), its whole text
+  in the header's `title`. Opening the panel for a question and drawing the checked answer each put the body
+  back at its top; while the draft streams the body doesn't follow its end. A citation opens its item, then
+  scrolls it into the body's view (`block: "nearest"`), so its whole passage shows; the body moves away from the
+  mark. A source's hover line follows the scroll and isn't drawn while the item is out of the body's box.
+  `scrollbar-gutter` (Baseline 2024) isn't used: the scrollbar is thin.
+
 - The first `token` opens the panel at once (no token flight), marked "checking against sources" in a note
   under the text; each token is appended as plain text.
 - At the end of the stream the draft and its note are cleared, whatever the outcome, and the checked answer
@@ -179,7 +198,12 @@ LLD "Front against the API"; how this code does it:
   that stay; an `unsupported` claim is struck through with "removed: not supported by the sources" and no
   citations, and adds no number; the `gap` claim is a plain note on its own line.
 - Under the claims, the cited sources only, in citation order; a citation opens its source's item (the
-  whole passage, its title and link from `corpus.json`), closing any other, and fires its brain point.
+  whole passage, its title and link from `corpus.json`), closing any other, and fires its brain point. The
+  link is `siteLink(source_url)` (`util.js`): only `http` and `https` (else no link, as for a URL that doesn't
+  parse); a page of the site's own domain (the host of `SITE`, `src/lib/site.mjs`, with its port) opens on the
+  serving origin, `location.origin` + path + query + fragment, concatenated, never resolved, and a path that starts
+  with `//` stays as written; any other host as written. The link's text is the URL it opens (zorzo-api LLD
+  "Published data", "Links to the site's own pages").
 - A claim's tool sources (`tool_sources`, zorzo-api F04-T04) share the citation numbers with the chunks, by
   first use; within a claim its chunks come first, then its tool sources, since the event carries them as two
   arrays. A tool source's item is "[n] <the tool's fixed label>" ("Projects list") and, when its URL is `http`
@@ -295,9 +319,37 @@ version reaches the brain with no front build (zorzo-api ADR 0010).
   accents) and sits inside the brain near them. They light up when a question names them and in the "graph"
   step.
 - **Effects** (all kept from the prototype): dust with gyri brightness and the circuit-board back half; chunk
-  points; entity points; axons; hubs with labels and cards; idle sparks; impulse waves on click and on a
+  points; entity points; axons; hubs with labels and cards; idle sparks; impulse waves on a tap and on a
   question; drag, tilt and idle sway; tokens flying from the box to the chunks; citation lines from a passage
   to its chunk; the background glow following the brain.
+- **What stays lit after a reply** (F05-T10). `ask.js` computes the reply's chunks once, when it draws the reply:
+  `cited` (chunk → citation number, the chunks the published claims cite, in citation order; a chunk only a
+  removed claim cites is not cited) and `retrieved` (the hits with a brain point that aren't cited; every hit in
+  an abstention or a search-only reply). It calls `scene.hold({cited, retrieved})`, which replaces what stays lit:
+  a cited point at full glow (`GLOW_CITED`) tinted amber (its colour attribute set to `CITED_COLOR`, deeper than
+  `--amber` because the shader mixes a hot point toward white, so it is drawn as the citation marks' amber); a
+  retrieved point at a soft glow (`GLOW_RETRIEVED`) in its region's colour; every other chunk at rest
+  (`GLOW_REST`). A cached answer holds its cited chunks only (no retrieval); a failure holds nothing; a block, a
+  decline, the contact reply and `no_context` hold what they found. Closing the panel and "New conversation" clear it
+  at once; a new question clears it, with the reply's relations, only once the API takes the question (its stream
+  starts, or it fails with anything but a 422): a refused question (422) leaves the panel, the lit chunks and the
+  cards as they were, since the panel still shows that reply (owner's decision, 2026-12-14). The wave on a
+  reply's arrival starts from the first cited chunk, else the first retrieved. Hover brightens a point and,
+  leaving it, puts it back to its own state. The constants are in `scene.js`.
+- **The wave never holds.** `impulse(start, depth)` flashes its start and the neighbours it reaches as it passes
+  (the flash and the axon trail fade) and never changes what stays lit: a token's landing, a source's click and a
+  tap leave the reply's lit set as it was.
+- **Chunk card.** A tap on a chunk's point (`pick`, front side only) opens the card the hubs use (`#card`):
+  "<title> › <last heading>", the chunk's text cut at the last space before `CARD_EXCERPT_CHARS` (160, in
+  `hubs.js`) with "…", one line on how it relates to the reply on screen ("Cited in this answer as [n]", "Found
+  for this question, not cited in the answer", "Not part of this answer"; none with no reply or after a
+  failure), and the source's link (`siteLink`, in a new tab). `startAsk` returns `{ relation(k), onChange(fn) }`;
+  `main.js` starts the hubs after it and passes them, so the scene still imports neither. A chunk never opens on
+  hover (hundreds of points under a moving pointer would flicker cards); a hub still does. A card closes on a
+  tap on empty space (hub cards too), on a tap on another point (which replaces it), when the pointer leaves the
+  point-to-card corridor, when the reply's chunks change (chunk cards) and when the brain fails. It is placed by
+  the hub card's rules; on desktop with the answer open its left edge stays right of the panel; it draws above
+  the panel (`z-index` 7), so on a phone it may cover the panel until closed.
 - **Budget:** 3 draw calls, attributes updated on events only, three quality tiers that drop dust when the
   frame rate falls, drawing paused when the hero is off screen or the tab hidden.
 
@@ -353,7 +405,7 @@ Situation: existing.
   real API in search-only mode over the same database (`tools/record_streams.py`), byte for byte, so the hit ids
   match the fixture corpus; `error.sse` is written by hand, since the API sends `error` only on a bug, and so are
   `answer.sse`, `abstained.sse`, `declined.sse`, `contact.sse` (with its `contact_options` tool events),
-  `tools.sse` and `tool-failures.sse`, which need models, with ids from the same fixture corpus. Every event of
+  `tools.sse`, `tool-failures.sse` and `long-answer.sse` (five claims, about 400 words, for the panel's layout), which need models, with ids from the same fixture corpus. Every event of
   every stream validates against the copy of zorzo-api's `contracts/sse-v1.schema.json` next to them
   (`streams.spec.ts`, with Ajv). `language.spec.ts` covers the switch and the root's redirect, `origins.spec.ts`
   the single origin and the recorded commit.

@@ -5,8 +5,8 @@
 
 import { AskError, newConversation, questionSent } from "../data/api.js";
 import { currentLang, t } from "../i18n.js";
-import { namedIn, term, words } from "../text.js";
-import { $, clamp, REDUCED } from "../util.js";
+import { chunkLabel, namedIn, term, words } from "../text.js";
+import { $, clamp, REDUCED, siteLink } from "../util.js";
 
 const MAX_TOKENS = 7;                       // words that fly from the box
 const flightStart = (n) => n * 140;          // ms after the question, per word
@@ -19,6 +19,8 @@ const flightDur = (n) => 950 + n * 40;
  * @param health the API's health (ui/health.js): its state drives the box, and a question that finds the API
  *   unreachable reports it
  * @param bot the bot check (ui/turnstile.js): `token()` hands out a fresh, single-use token
+ * @returns { relation(k), onChange(fn) }: how chunk k relates to the reply on screen, and a listener for when the
+ *   reply's chunks change (the brain's chunk card, ui/hubs.js)
  */
 export function startAsk({ scene: brain, stage, ask, published, health, bot }) {
   let scene = brain;   // becomes null if the brain fails: from then on, the path without 3D
@@ -26,13 +28,27 @@ export function startAsk({ scene: brain, stage, ask, published, health, bot }) {
   const byId = new Map(chunks.map((c, k) => [c.id, k]));
   const docTitles = new Map(chunks.map((c) => [c.doc_key, c.title]));   // `get_document`'s line names the document
   const tele = $("telemetry"), teleList = tele.querySelector("ol");
-  const ans = $("answer"), ansText = $("ansText"), ansSrc = $("ansSources");
+  const ans = $("answer"), ansBody = $("ansBody"), ansText = $("ansText"), ansSrc = $("ansSources");
   const citeLine = $("citeLine"), citeDot = $("citeDot"), citeSvg = $("cite");
   const below = $("askBelow"), note = $("askNote"), exList = $("askExamples");   // under the box
   const inputError = $("askError");   // what to fix in the question (422), right under the box
   let current = null;            // AbortController of the question in flight
   let teleOn = false, teleAnchor = [], citeFrom = null, citeK = -1;
   const flights = [];
+  // the chunks of the reply on screen (a failure has none): `cited` chunk index → citation number, in citation
+  // order, and `retrieved`, the hits with a brain point that no published claim cites
+  let reply = null;
+  const changeFns = [];
+  function setReply(next) {
+    reply = next;
+    changeFns.forEach((fn) => { try { fn(); } catch (err) { console.error(err); } });
+  }
+  /** How chunk `k` relates to the reply on screen, or null with none (zorzo-site LLD "Brain data", "Effects"). */
+  function relation(k) {
+    if (!reply) return null;
+    if (reply.cited.has(k)) return { kind: "cited", n: reply.cited.get(k) };
+    return { kind: reply.retrieved.has(k) ? "retrieved" : "none" };
+  }
 
   /* ---- steps panel, next to the region the answer comes from */
   function teleLine(txt, cls) { const li = document.createElement("li"); li.textContent = txt; if (cls) li.className = cls; teleList.append(li); return li; }
@@ -96,7 +112,7 @@ export function startAsk({ scene: brain, stage, ask, published, health, bot }) {
       const x0 = box.left - sr.left + 18 + (box.width - 36) * (ws.length > 1 ? n / (ws.length - 1) : 0.5), y0 = box.top - sr.top;
       flights.push({ el, x0, y0, target, t0: performance.now() + flightStart(n), dur: flightDur(n), done: false,
         land() {
-          if (this.target >= 0) { scene.fire(this.target); if (this.target < scene.chunkCount) scene.impulse(this.target, 1, true); }
+          if (this.target >= 0) { scene.fire(this.target); if (this.target < scene.chunkCount) scene.impulse(this.target, 1); }
           if (--left === 0) onDone();
         } });
     });
@@ -136,7 +152,11 @@ export function startAsk({ scene: brain, stage, ask, published, health, bot }) {
   }
   function placeCite() {
     if (citeK < 0 || !citeFrom) return;
-    const r = citeFrom.getBoundingClientRect(), sr = stage.getBoundingClientRect();
+    const r = citeFrom.getBoundingClientRect(), sr = stage.getBoundingClientRect(), body = ansBody.getBoundingClientRect();
+    // a source scrolled out of the panel's body draws no line
+    const inBody = r.bottom > body.top && r.top < body.bottom;
+    citeSvg.classList.toggle("is-on", inBody);
+    if (!inBody) return;
     const x0 = r.right - sr.left + 4, y0 = r.top - sr.top + r.height / 2;
     const [x, y] = scene.screenOf(citeK);
     citeLine.setAttribute("points", `${x0},${y0} ${x0 + (x - x0) * 0.35},${y0} ${x},${y}`);
@@ -150,7 +170,8 @@ export function startAsk({ scene: brain, stage, ask, published, health, bot }) {
   /** Opens the panel for a question; `renewed`: the idle limit started a new conversation, which it says. */
   function startPanel(question, renewed) {
     clearPanel();
-    $("ansQ").textContent = question;
+    const q = $("ansQ"); q.textContent = question; q.title = question;   // clamped to two lines; the title holds it whole
+    ansBody.scrollTop = 0;
     if (renewed) ansText.before(noteLine("ans-new", t().newConversationNotice));
     openAnswer(true);
   }
@@ -213,7 +234,7 @@ export function startAsk({ scene: brain, stage, ask, published, health, bot }) {
     li.dataset.id = id; b.type = "button"; b.className = "src";
     const row = document.createElement("span"); row.className = "src-top";
     const a = document.createElement("span");
-    a.textContent = ch ? `[${n}] ${ch.title} › ${ch.heading.split(/ [›>] /).pop()}` : `[${n}] ${title}`;
+    a.textContent = `[${n}] ${ch ? chunkLabel(ch) : title}`;
     row.append(a);
     if (rel !== undefined) {
       const r = document.createElement("span"); r.className = "rel"; r.style.setProperty("--rel", rel.toFixed(2)); r.textContent = rel.toFixed(2);
@@ -226,15 +247,16 @@ export function startAsk({ scene: brain, stage, ask, published, health, bot }) {
     b.append(sn);
     b.addEventListener("mouseenter", () => hoverChunk(b, k));
     b.addEventListener("mouseleave", () => hoverChunk(null, -1));
-    b.addEventListener("click", () => { li.classList.toggle("is-open"); scene?.impulse(k, 2, true); });
+    b.addEventListener("click", () => { li.classList.toggle("is-open"); scene?.impulse(k, 2); });
     appendLink(li, ch.source_url);
     scene?.fire(k);
     return li;
   }
-  /** A source's link under its item, in a new tab; only web links: never a javascript: URL from the data. */
+  /** A source's link under its item, in a new tab: a web link only, a page of the site's own on this origin (`siteLink`). */
   function appendLink(li, url) {
-    if (!/^https?:\/\//i.test(url || "")) return;
-    const link = document.createElement("a"); link.className = "src-link"; link.href = url; link.textContent = url;
+    const href = siteLink(url);
+    if (!href) return;
+    const link = document.createElement("a"); link.className = "src-link"; link.href = href; link.textContent = href;
     link.target = "_blank"; link.rel = "noopener"; li.append(link);
   }
   /**
@@ -304,7 +326,8 @@ export function startAsk({ scene: brain, stage, ask, published, health, bot }) {
    * struck through as removed, the gap sentence as a plain note; the cited sources listed below, a citation
    * opening its passage. Chunks and tool sources share the numbers; within a claim its chunks come first,
    * then its tool sources (keys: a chunk id is a number, a passage id a string, so they never collide). Each cited
-   * source is { key, render }, `render(n)` drawing its item in the list as number n.
+   * source is { key, render }, `render(n)` drawing its item in the list as number n. Returns the cited keys in
+   * citation order.
    */
   function showClaims(claims, hits) {
     clearDraft();
@@ -335,9 +358,10 @@ export function startAsk({ scene: brain, stage, ask, published, health, bot }) {
       }
       ansText.append(span, " ");
     });
-    if (!order.length) return;
+    if (!order.length) return order;
     sourcesHeading(t().sources(order.length));
     order.forEach((key, i) => items.set(key, renders.get(key)(i + 1)));
+    return order;
   }
   function openSource(li) {
     if (!li) return;
@@ -345,7 +369,7 @@ export function startAsk({ scene: brain, stage, ask, published, health, bot }) {
     li.classList.add("is-open");
     li.scrollIntoView({ block: "nearest", behavior: REDUCED ? "auto" : "smooth" });
     const k = byId.get(Number(li.dataset.id));
-    if (k !== undefined) scene?.impulse(k, 2, true);
+    if (k !== undefined) scene?.impulse(k, 2);
   }
   /** The label of an answer served from the cache (zorzo-api LLD "6.9 Answer cache"). */
   function reusedNote() {
@@ -384,6 +408,7 @@ export function startAsk({ scene: brain, stage, ask, published, health, bot }) {
 
   /* ---- one question: the events drive the steps, the brain and the panel */
   async function run(question) {
+    // the last reply stays lit until this question is accepted: a 422 leaves the panel, the brain and the cards as they were
     reset();
     const controller = new AbortController(), { signal } = controller;
     current = controller;
@@ -401,7 +426,7 @@ export function startAsk({ scene: brain, stage, ask, published, health, bot }) {
       let first = true;
       for await (const ev of gated(question, signal)) {
         if (signal.aborted) return;
-        if (first) { first = false; health.reached(); }   // a stream: the API answers
+        if (first) { first = false; health.reached(); clearReply(); }   // a stream: the API answers, the last reply goes
         if (ev.kind === "stage" && ev.status === "end") {
           if (ev.name === "retrieve") { retrieveMs = ev.ms; continue; }   // shown with the hits
           // a block says so by its own line, once `blocked` arrives
@@ -442,6 +467,7 @@ export function startAsk({ scene: brain, stage, ask, published, health, bot }) {
       console.error(err);
     }
     for (const line of openTools.values()) endToolLine(line, "cut");   // a `start` with no end: the deadline cut it
+    if (failure?.kind !== "invalid") clearReply();   // no stream, a failure the panel shows: the last reply goes too
     if (failure?.kind === "invalid") {   // nothing to show in the panel: the question itself needs fixing
       hideTele();
       inputError.textContent = t().invalidInput; inputError.hidden = false;
@@ -452,6 +478,7 @@ export function startAsk({ scene: brain, stage, ask, published, health, bot }) {
       failure = new AskError("failed", { traceId: done.trace_id });
     }
     const cached = Boolean(done?.cached);
+    let citedKeys = [];   // the reply's cited sources in citation order: chunk ids and tool source ids
     if (cached) teleLine(t().reused);   // a stored, verified answer: no retrieval, answer or judge ran
     teleLine(t().latency((performance.now() - t0).toFixed(0)));
     teleLine(usage ? t().costOf(usage.cost_usd) : t().cost, "dim");
@@ -459,7 +486,7 @@ export function startAsk({ scene: brain, stage, ask, published, health, bot }) {
       clearDraft();   // a draft left by a stream that broke is never shown as an answer
       if (failure) showFailure(failure);
       else if (blocked) showBlocked(blocked, done?.contact);
-      else if (claims.length) { showClaims(claims, hits); if (cached) ansText.after(reusedNote()); }
+      else if (claims.length) { citedKeys = showClaims(claims, hits); if (cached) ansText.after(reusedNote()); }
       else if (done?.notice === "no_context") { clearDraft(); showWithExamples(t().noContext); }   // instead of "not in my sources"
       else if (outcome === "abstained") showAbstention(hits, signal, suggestionNote(done?.suggestion));
       else if (outcome === "declined") showDecline(suggestionNote(done?.suggestion));
@@ -471,12 +498,20 @@ export function startAsk({ scene: brain, stage, ask, published, health, bot }) {
       // answered in the domain's first language: one line above the answer names the languages the site answers in
       if (!failure && !blocked && done?.notice === "other_language") ansText.before(noteLine("ans-language", t().otherLanguage));
       // every reply that names its trace links to it; a failure already did, under its reason
-      if (!failure && done?.trace_id) ans.append(traceNote(done.trace_id));
+      if (!failure && done?.trace_id) ansBody.append(traceNote(done.trace_id));
+      ansBody.scrollTop = 0;   // the checked answer starts at its top
     };
-    // the answer is on screen first; a brain effect that throws then ends the brain, not the answer
+    // the answer is on screen first, then its chunks: the cited ones (a tool source has no point) and the hits no
+    // published claim cites; a failure has none. The brain holds them lit; a brain effect that throws ends the
+    // brain, not the answer
     const holdBrain = (impulse) => {
-      if (!scene || !ks.length) return;
-      try { scene.hold(ks); if (impulse) scene.impulse(ks[0], 2, true); } catch (err) { console.error(err); scene.fail(); }
+      if (failure) return;
+      const cited = new Map();
+      citedKeys.forEach((key, i) => { const k = byId.get(key); if (k !== undefined) cited.set(k, i + 1); });
+      const c = [...cited.keys()], r = ks.filter((k) => !cited.has(k));
+      setReply({ cited, retrieved: new Set(r) });
+      if (!scene || (!c.length && !r.length)) return;
+      try { scene.hold({ cited: c, retrieved: r }); if (impulse) scene.impulse(c[0] ?? r[0], 2); } catch (err) { console.error(err); scene.fail(); }
     };
     if (drafting) { render(); holdBrain(false); return; }   // the panel is open: the answer replaces the draft
     // the answer opens once the tokens land, so the brain lights up first
@@ -492,13 +527,15 @@ export function startAsk({ scene: brain, stage, ask, published, health, bot }) {
   $("ask").addEventListener("submit", (e) => { e.preventDefault(); const q = $("q").value.trim(); if (q) run(q); });
   $("q").addEventListener("input", () => { inputError.hidden = true; });
   // the question in flight stops, and its effects with it
-  function reset() { current?.abort(); current = null; clearFlights(); hoverChunk(null, -1); scene?.clearHeld(); inputError.hidden = true; }
+  function reset() { current?.abort(); current = null; clearFlights(); hoverChunk(null, -1); inputError.hidden = true; }
+  // the reply's chunks go with its panel (a new question, the panel closed); closing the steps panel keeps them
+  function clearReply() { scene?.clearHeld(); if (reply) setReply(null); }
   function hideTele() { teleOn = false; tele.hidden = true; }
   function stop() { reset(); hideTele(); }
   $("teleClose").addEventListener("click", stop);
   /** Stops the question and closes the panel; `renew`: a new conversation, a new id for the next question and the panel cleared. */
   function closePanel({ renew = false } = {}) {
-    stop();
+    stop(); clearReply();
     if (renew) { newConversation(); clearPanel(); }
     openAnswer(false);
   }
@@ -543,4 +580,5 @@ export function startAsk({ scene: brain, stage, ask, published, health, bot }) {
     scene.onFrame((now) => { stepFlights(now); placeTele(); placeCite(); });
     scene.onFail(() => { scene = null; clearFlights(); hoverChunk(null, -1); tele.style.transform = ""; });
   }
+  return { relation, onChange: (fn) => changeFns.push(fn) };
 }

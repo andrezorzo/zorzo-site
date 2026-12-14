@@ -41,15 +41,20 @@ const hubSeries = Object.values(HUB_SERIES).flatMap((slug) => allSeries.filter((
     <div class="card" id="card" role="tooltip" hidden></div>
     <section class="answer" id="answer" hidden aria-live="polite">
       <header><p class="ans-q" id="ansQ"></p><span class="ans-actions"><button type="button" class="ans-restart" id="ansNew">{t.hero.newConversation}</button><button type="button" id="ansClose" title={t.hero.close}>×</button></span></header>
-      <p class="ans-text" id="ansText"></p>
-      <ol class="ans-sources" id="ansSources"></ol>
+      <div class="ans-body" id="ansBody">
+        <p class="ans-text" id="ansText"></p>
+        <ol class="ans-sources" id="ansSources"></ol>
+      </div>
     </section>
     <svg class="cite-lines" id="cite" aria-hidden="true"><polyline id="citeLine" points=""/><circle id="citeDot" r="4"/></svg>
     <aside class="telemetry" id="telemetry" hidden aria-live="polite">
       <header><span id="teleTitle">{t.hero.telemetry}</span><button type="button" id="teleClose" title={t.hero.close}>×</button></header>
       <ol></ol>
     </aside>
-    <LangSwitch locale={locale} path="/" />
+    <div class="corner">
+      <a class="dash-link" href={`/dash/?lang=${locale}`}>{t.hero.dashboard}</a>
+      <LangSwitch locale={locale} path="/" />
+    </div>
     <section class="intro" id="intro">
       <p class="term"><span class="term-path">~/andre $</span> <span id="typed" data-text={t.hero.typed}></span><span class="cursor" aria-hidden="true">_</span></p>
       <h1 class="name">{AUTHOR}</h1>
