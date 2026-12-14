@@ -400,6 +400,10 @@ describe("corpus posts", () => {
       assert.ok(textOf(byId(one, "series-nav")).includes(next) && !textOf(byId(one, "series-nav")).includes(previous));
       assert.ok(textOf(byId(two, "series-nav")).includes(previous) && !textOf(byId(two, "series-nav")).includes(next));
       assert.equal(byId(page(out, at(locale, NOTES)), "series-nav"), null);
+      // F05-T11: the only part of a series has its series line but no empty links box after the prose
+      const only = page(out, at(locale, "/blog/built-one/"));
+      assert.match(only, /<p class="series">/);
+      assert.equal(byId(only, "series-nav"), null);
     }
   });
 

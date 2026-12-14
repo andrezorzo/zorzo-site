@@ -578,7 +578,7 @@ body:has(.post-hero)::before {
 @media (min-width: 64rem) { .post-body { margin-top: 4rem; } }
 .post-grid > * { min-width: 0; }
 .post-toc {
-  position: sticky; top: 2rem; max-height: calc(100svh - 4rem); overflow-y: auto; overscroll-behavior: contain;
+  position: sticky; top: 2rem; max-height: calc(100svh - 4rem); overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain;
   padding: 1.25rem 1.125rem; border-radius: 12px;
 }
 .toc-label { margin: 0; font-weight: 500; font-size: .78rem; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }

@@ -9,7 +9,7 @@ interface Props { series: any; locale: Locale }
 const { series, locale } = Astro.props;
 const t = strings[locale].blog;
 ---
-<nav class="series-nav" id={SERIES_NAV_ID} aria-label={series.name[locale]}>
+{(series.prev || series.next) && <nav class="series-nav" id={SERIES_NAV_ID} aria-label={series.name[locale]}>
   {series.prev && <a rel="prev" href={localePath(locale, `/blog/${series.prev.slug}/`)}><span>{t.previous}</span> {series.prev.posts[locale].data.title}</a>}
   {series.next && <a rel="next" href={localePath(locale, `/blog/${series.next.slug}/`)}><span>{t.next}</span> {series.next.posts[locale].data.title}</a>}
-</nav>
+</nav>}
