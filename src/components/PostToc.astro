@@ -1,0 +1,26 @@
+---
+// A post's contents (F05-T11; docs/lld.md, "Blog", "Contents"): its h2s as numbered links to their ids, drawn twice
+// from one list, the wide column (`nav.post-toc`, sticky beside the article) and the closed `details.post-toc-compact`
+// above the prose below 64rem; the stylesheet shows one. Nothing under two entries.
+import { strings } from "../i18n/index.mjs";
+import type { Locale } from "../i18n/locale";
+
+interface Props {
+  toc: { id: string; text: string }[];
+  locale: Locale;
+  /** which rendering: the wide column or the compact one */
+  compact?: boolean;
+}
+const MIN_ENTRIES = 2;
+const { toc, locale, compact = false } = Astro.props;
+const label = strings[locale].blog.contents;
+---
+{toc.length >= MIN_ENTRIES && (compact
+  ? <details class="post-toc-compact">
+      <summary>{label}</summary>
+      <ol role="list" class="toc-list">{toc.map(({ id, text }) => <li><a href={`#${id}`}>{text}</a></li>)}</ol>
+    </details>
+  : <nav class="post-toc" aria-label={label}>
+      <p class="toc-label" aria-hidden="true">{label}</p>
+      <ol role="list" class="toc-list">{toc.map(({ id, text }) => <li><a href={`#${id}`}>{text}</a></li>)}</ol>
+    </nav>)}

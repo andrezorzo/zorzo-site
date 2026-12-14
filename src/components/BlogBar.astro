@@ -1,5 +1,5 @@
 ---
-// The blog's top bar: the way back (home, the blog index) and the language switch.
+// The blog's top bar, a band across the window (F05-T11): the way back (home, the blog index) and the language switch.
 import LangSwitch from "./LangSwitch.astro";
 import { localePath } from "../i18n/index.mjs";
 import type { Locale } from "../i18n/locale";
@@ -8,6 +8,6 @@ interface Props { locale: Locale; path: string }
 const { locale, path } = Astro.props;
 ---
 <header class="blog-bar">
-  <p class="blog-path"><a href={localePath(locale, "/")}>~/andre</a>/<a href={localePath(locale, "/blog/")}>blog</a></p>
+  <p class="blog-path"><a class="blog-home" href={localePath(locale, "/")}>~/andre</a> <a class="blog-pill" href={localePath(locale, "/blog/")}>/ blog</a></p>
   <LangSwitch locale={locale} path={path} />
 </header>

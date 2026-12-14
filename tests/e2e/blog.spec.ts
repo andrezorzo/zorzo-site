@@ -122,8 +122,9 @@ test("each post page holds one language and its switch opens the other", async (
 test.describe("on a 360 px screen", () => {
   test.use({ viewport: { width: 360, height: 740 } });
 
+  // F05-T11, AC2: the corpus post pages too, with their contents, code, callout and figure
   test("the post and the index have no sideways scroll at 360 px", async ({ page }) => {
-    for (const urlPath of ["/blog/", `/blog/${FIRST}/`, "/pt/blog/", `/pt/blog/${FIRST}/`]) {
+    for (const urlPath of ["/blog/", `/blog/${FIRST}/`, "/pt/blog/", `/pt/blog/${FIRST}/`, "/blog/notes-on-the-site/", "/pt/blog/notes-on-the-site/"]) {
       await page.goto(urlPath);
       const [scrollWidth, clientWidth] = await page.evaluate(() =>
         [document.documentElement.scrollWidth, document.documentElement.clientWidth]);

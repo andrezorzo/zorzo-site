@@ -84,7 +84,7 @@ const tables = STAGES.map((stage) => {
 }).filter(({ body }) => body.length);
 ---
 <section class="post-results">
-  <h2>{t.results}</h2>
+  <h2 id="results">{t.results}</h2>
   <p class="provenance">{provenance}</p>
   {tables.map(({ stage, head, body }) => (
     <Fragment>

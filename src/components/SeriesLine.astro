@@ -1,0 +1,15 @@
+---
+// A corpus post's series line (zorzo-api F04-T09): its name, linking to its page, and its place, in the page's language.
+import { localePath, strings } from "../i18n/index.mjs";
+import type { Locale } from "../i18n/locale";
+
+interface Props { series: any; locale: Locale }
+const { series, locale } = Astro.props;
+const t = strings[locale].blog;
+// only {series} is a link, to the series page: the key's text and order stay as written. A key without exactly one
+// {series} shows as plain text, the name in each place, with no link
+const line = t.series.replace("{n}", String(series.part)).replace("{m}", String(series.of));
+const parts = line.split("{series}");
+const [before, after] = parts.length === 2 ? parts : [line.replaceAll("{series}", series.name[locale]), null];
+---
+<p class="series">{before}{after !== null && <a href={localePath(locale, `/blog/series/${series.slug}/`)}>{series.name[locale]}</a>}{after}</p>
