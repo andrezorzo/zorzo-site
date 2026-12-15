@@ -1,4 +1,8 @@
-# The figure of the corpus post dashboard-overview-status (zorzo-api F04-T12, recaptured in F02-T38).
+# The figure of the corpus post dashboard-overview-status (zorzo-api F04-T12, recaptured in F02-T38), and its
+# subtitle (F05-T12). The existing captures are retaken per language in F05-T12's capture run.
+subtitle:
+  en: "The overview's right column: whether the agent can answer right now, with which models, and what it is spending."
+  pt: "A coluna da direita da visão geral: se o agente consegue responder agora, com quais modelos, e quanto está gastando."
 figures:
   - image: ./overview-status.png
     section: {en: "Today's budget", pt: "Orçamento de hoje"}
@@ -8,3 +12,5 @@ figures:
     caption:
       en: "Status, active chain and today's budget. Example data from a local test database, not the live site."
       pt: "Status, cadeia ativa e orçamento de hoje. Dados de exemplo de um banco de teste local, não do site no ar."
+  # capture slot (F05-T12 plan, survey 10): daily-spending, "Daily spending" / "Gasto diário", the fourteen columns
+  # against the cap's line, per language, added with the capture run

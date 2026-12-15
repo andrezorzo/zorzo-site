@@ -1,0 +1,7 @@
+# The subtitle of the corpus post dashboard-defenses (F05-T12); its cover is imported by tools/import_cover.mjs.
+# capture slots (F05-T12 plan, survey 12), per language, added with the capture run (they become this file's
+# `figures:`): blocks-per-layer, "Blocks per layer" / "Bloqueios por camada", the layers' table with its two counts;
+# attack-examples, "Attack examples" / "Exemplos de ataque", the cases grouped by layer with their marks.
+subtitle:
+  en: "The defenses page: what the agent's defense layers blocked on the live site, and how it did on the attacks of its tests."
+  pt: "A página de defesas: o que as camadas de defesa do agente bloquearam no site no ar, e como ele foi nos ataques dos testes."

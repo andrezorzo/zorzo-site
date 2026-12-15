@@ -1,4 +1,8 @@
-# The figure of the corpus post dashboard-overview-activity (zorzo-api F04-T12, recaptured in F02-T38).
+# The figure of the corpus post dashboard-overview-activity (zorzo-api F04-T12, recaptured in F02-T38), and its
+# subtitle (F05-T12). The existing captures are retaken per language in F05-T12's capture run.
+subtitle:
+  en: "The overview's activity figures: how much the agent is asked, how fast it answers and how often it succeeds."
+  pt: "Os números de atividade da visão geral: quanto o agente recebe de perguntas, com que rapidez responde e com que frequência acerta."
 figures:
   - image: ./overview-activity.png
     section: {en: "Questions per day × outcome", pt: "Perguntas por dia × resultado"}
@@ -8,3 +12,5 @@ figures:
     caption:
       en: "The headline figures and the questions per day. Example data from a local test database, not the live site."
       pt: "Os números de destaque e as perguntas por dia. Dados de exemplo de um banco de teste local, não do site no ar."
+  # capture slot (F05-T12 plan, survey 9): time-per-step, "Time per step × day" / "Tempo por passo × dia", the 3D
+  # chart in full colour, per language (zorzo-api tools/browser-check/figures.mjs --lang), added with the capture run

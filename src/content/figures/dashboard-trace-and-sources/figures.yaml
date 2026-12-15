@@ -1,4 +1,8 @@
-# The figures of the corpus post dashboard-trace-and-sources (zorzo-api F04-T12, recaptured in F02-T38).
+# The figures of the corpus post dashboard-trace-and-sources (zorzo-api F04-T12, recaptured in F02-T38), and its
+# subtitle (F05-T12). The existing captures are retaken per language in F05-T12's capture run.
+subtitle:
+  en: "Every question leaves a trace, the record of how its answer was made, and this is how to read one."
+  pt: "Toda pergunta deixa um trace, o registro de como a resposta foi feita, e é assim que se lê um."
 figures:
   - image: ./trace-header-claims.png
     section: {en: "Claims", pt: "Claims"}
@@ -16,3 +20,5 @@ figures:
     caption:
       en: "A trace's timeline. Example data from a local test database, not the live site."
       pt: "A linha do tempo de um trace. Dados de exemplo de um banco de teste local, não do site no ar."
+  # capture slot (F05-T12 plan, survey 11): sources-found, "Sources found" / "Fontes encontradas", the numbered
+  # sources with their two scores, per language, added with the capture run

@@ -1,0 +1,7 @@
+# The subtitle of the corpus post evals-reading-the-evals-page (F05-T12); its cover is imported by tools/import_cover.mjs.
+# capture slots (F05-T12 plan, survey 18), per language, added with the capture run (they become this file's
+# `figures:`): current-run, "The current run" / "A rodada atual", the run's header and its metrics by layer and
+# language; trend, "The trend" / "A tendência", the trend chart with its two lines and target.
+subtitle:
+  en: "How to read the evals page: the current run, its metrics, the live results, the trend and the failures."
+  pt: "Como ler a página de evals: a rodada atual, as métricas, os resultados ao vivo, a tendência e as falhas."
