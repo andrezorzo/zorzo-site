@@ -43,11 +43,11 @@ export function widthsFor(widths, width) {
 }
 
 const ANIMATION = /^(animate|animateMotion|animateTransform|set)$/;
-const OWN_FRAGMENT = /^#([A-Za-z_][\w.-]*)$/;
+const OWN_FRAGMENT = /^#(\w[\w.-]*)$/;   // an id may start with a digit: a round's prefix is its date
 const URL_REF = /url\(\s*(['"]?)(.*?)\1\s*\)/g;
 const CLOCK = /^(\d+(?:\.\d+)?)(ms|s|min|h)?$/;
 const CLOCK_UNITS = { ms: 0.001, s: 1, min: 60, h: 3600 };
-const SYNCBASE = /^([A-Za-z_][\w-]*)\.(begin|end)(?:\s*([+-])\s*(\S+))?$/;
+const SYNCBASE = /^(\w[\w-]*)\.(begin|end)(?:\s*([+-])\s*(\S+))?$/;
 
 /** The start tags of an SVG text: [{ name, attrs: Map }], comments and CDATA dropped. */
 function startTags(text) {
