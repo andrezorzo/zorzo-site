@@ -403,7 +403,8 @@ Situation: existing.
   real round never breaks them. `tools/build-test.mjs` makes that build: it copies the checkout's domain folder and
   the figures (`src/content/figures`, or `SITE_FIGURES`) into a temporary folder in `.test-tmp/`, adds the fixture
   post `notes-on-the-site` (both languages) and its figures folder, builds from the copy with the checkout's own
-  commit (`ZORZO_API_COMMIT`, which `apiCommit` records as given) and removes the copy; it stops, naming the file,
+  commit (`ZORZO_API_COMMIT`, which `apiCommit` records as given only for a checkout inside `.test-tmp/test-build-*`, so
+  a value set anywhere else never replaces the git reading) and removes the copy; it stops, naming the file,
   when the checkout or the figures already hold that name, so a real post is never replaced (F05-T11, owner
   2026-12-14). The checkout is never written; CI also runs `npm run build` on the real rounds and zorzo-api `main` (`npm run fetch-api`), so the real site
   must build.

@@ -20,6 +20,7 @@ const FIXTURE_FIGURES = path.join(ROOT, "tests", "fixtures", "figures");
 const FIGURES = path.resolve(ROOT, process.env.SITE_FIGURES || path.join("src", "content", "figures"));
 const TEMP_PARENT = path.join(ROOT, ".test-tmp");
 
+delete process.env.ZORZO_API_COMMIT;   // a value from outside never stands for the checkout's commit
 const commit = apiCommit();   // read from the checkout itself, before anything is copied
 const source = domainDir();
 mkdirSync(TEMP_PARENT, { recursive: true });

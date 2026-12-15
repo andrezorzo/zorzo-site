@@ -9,22 +9,23 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { after, test } from "node:test";
-import { cleanUp, DOMAIN, fixtureApi, fixtureFigures, fixtureRounds, page, ROOT, tempDir } from "./helpers.mjs";
+import { astro, cleanUp, DOMAIN, fixtureApi, fixtureFigures, fixtureRounds, page, ROOT, tempDir } from "./helpers.mjs";
 
 const BUILD_TIMEOUT_MS = 180_000;
 const NOTES = "/blog/notes-on-the-site/";
+const FAKE_COMMIT = "f".repeat(40);
 
 after(() => cleanUp());
 
 /** Runs tools/build-test.mjs on this zorzo-api checkout into a new output folder: { status, output, out }. */
-function buildTest(api) {
+function buildTest(api, env = {}) {
   const out = tempDir("dist", { inRepo: true });
   const result = spawnSync(process.execPath, [path.join(ROOT, "tools", "build-test.mjs"), "--outDir", out], {
     cwd: ROOT,
     encoding: "utf8",
     timeout: BUILD_TIMEOUT_MS,
     // no real figures: they name the real corpus's posts, which the fixture checkout lacks
-    env: { ...process.env, ZORZO_API_DIR: api, SITE_ROUNDS: fixtureRounds(), SITE_FIGURES: fixtureFigures({ empty: true }), ASTRO_CACHE_DIR: tempDir("cache", { inRepo: true }), NO_COLOR: "1" },
+    env: { ...process.env, ZORZO_API_DIR: api, SITE_ROUNDS: fixtureRounds(), SITE_FIGURES: fixtureFigures({ empty: true }), ASTRO_CACHE_DIR: tempDir("cache", { inRepo: true }), NO_COLOR: "1", ...env },
   });
   return { status: result.status, output: `${result.stdout}\n${result.stderr}`, out };
 }
@@ -52,4 +53,22 @@ test("the test build refuses a checkout that already has a post of the fixture's
   const { status, output } = buildTest(api.dir);
   assert.notEqual(status, 0);
   assert.match(output, /notes-on-the-site-en\.md/);
+});
+
+// ZORZO_API_COMMIT is the test build's own channel: a value set outside it never stands for the checkout's commit
+test("a commit set in the environment never replaces the checkout's", () => {
+  const api = fixtureApi({ posts: [] });
+  const tested = buildTest(api.dir, { ZORZO_API_COMMIT: FAKE_COMMIT });
+  assert.equal(tested.status, 0, tested.output);
+  assert.match(page(tested.out, NOTES), new RegExp(`<meta name="zorzo-api-commit" content="${api.commit}">`));
+  const previous = process.env.ZORZO_API_COMMIT;
+  process.env.ZORZO_API_COMMIT = FAKE_COMMIT;
+  try {
+    const built = astro("build", { rounds: fixtureRounds(), api: api.dir });
+    assert.equal(built.status, 0, built.output);
+    assert.match(page(built.out, "/"), new RegExp(`<meta name="zorzo-api-commit" content="${api.commit}">`));
+  } finally {
+    if (previous === undefined) delete process.env.ZORZO_API_COMMIT;
+    else process.env.ZORZO_API_COMMIT = previous;
+  }
 });
