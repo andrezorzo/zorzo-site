@@ -601,7 +601,8 @@ body:has(.post-hero)::before {
 @media (min-width: 64rem) { .post-hero { padding-top: 4rem; padding-bottom: 3.5rem; } }
 .post-hero-text { position: relative; }
 /* the cover (F05-T12): below 64rem a 16:9 block at the top of the hero, the text below it on the band; from 64rem
-   a layer behind the text, filling the band, under a scrim from the left that keeps every text pair at 4.5:1 */
+   a layer behind the text, filling the band, under a scrim from the left that keeps every text pair at 4.5:1, the
+   text at the gutter over the art's dark left side */
 .post-cover { margin: -2.5rem calc(-1 * var(--gutter)) 1.75rem; aspect-ratio: 16 / 9; overflow: hidden; background: var(--ink-0); }
 .post-cover img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: right center; }
 .post-subtitle { max-width: 34rem; margin: 1rem 0 0; font-size: 1.0625rem; line-height: 1.6; color: var(--text); }
@@ -610,9 +611,11 @@ body:has(.post-hero)::before {
   .post-cover { position: absolute; inset: 0; margin: 0; aspect-ratio: auto; }
   .post-cover::after {
     content: ""; position: absolute; inset: 0;
-    background: linear-gradient(90deg, rgb(15 22 38 / .92) 0, rgb(15 22 38 / .85) 40%, rgb(15 22 38 / .6) 62%, transparent 82%);
+    background: linear-gradient(90deg, rgb(15 22 38 / .92) 0, rgb(15 22 38 / .8) 35%, rgb(15 22 38 / .55) 48%, transparent 65%);
   }
-  .post-hero-text > div { max-width: 36rem; }
+  /* the text starts at the page's gutter, with the bar's logo, over the art's empty dark third (owner, 2026-12-15),
+     not at the article's column */
+  .post-hero-text.post-grid > div { grid-column: 1 / -1; max-width: 36rem; }
 }
 .post-kind {
   display: inline-block; margin: 0; padding: .2rem .8rem; font-weight: 500; font-size: .72rem; line-height: 1.5;

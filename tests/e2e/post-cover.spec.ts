@@ -5,8 +5,8 @@ import path from "node:path";
 import { parse } from "yaml";
 
 // F05-T12, AC1: every post opens with its cover, its own or the blog's default art, as an image in the hero, and the
-// kind pill, the date line, the title and the subtitle as text in the page's language over it (from 64rem) or below
-// it (on a phone). Every post the two indexes link is checked, so a new post is covered with no test change; what
+// kind pill, the date line, the title and the subtitle as text in the page's language over it (from 64rem, at the
+// page's gutter, over the art's dark left side) or below it (on a phone). Every post the two indexes link is checked, so a new post is covered with no test change; what
 // each should show comes from its figures file, read here as the build reads it (docs/lld.md, "Blog", "Figures").
 
 const ROOT = path.join(__dirname, "..", "..");
@@ -25,6 +25,7 @@ const NO_FIGURES_ROUND = "/blog/2026-12-18-second-round/";
 const BASE_TIMEOUT_MS = 30_000;
 const PER_POST_TIMEOUT_MS = 3_000;
 const EDGE_TOLERANCE_PX = 1;
+const TEXT_MAX_PX = 36 * 16;   // the hero's text box from 64rem, 36rem
 
 const langOf = (urlPath: string) => (urlPath.startsWith("/pt/") ? "pt" : "en");
 const slugOf = (urlPath: string) => urlPath.replace(/^\/pt/, "").split("/")[2];
@@ -62,6 +63,10 @@ async function expectCover(page: Page, urlPath: string, wide: boolean) {
   // over the art from 64rem; below it, a 16:9 block, on a phone
   const [artBox, textBox, title] = await Promise.all([art.boundingBox(), hero.locator(".post-hero-text").boundingBox(), hero.locator("h1").boundingBox()]);
   if (wide) {
+    // at the page's gutter, aligned with the bar's logo, over the art's dark left side (owner, 2026-12-15)
+    const [logo, text] = await Promise.all([page.locator(".blog-bar .blog-home").boundingBox(), hero.locator(".post-hero-text > div").boundingBox()]);
+    expect(Math.abs(text!.x - logo!.x), `${urlPath}: the text starts at the gutter, with the logo`).toBeLessThanOrEqual(EDGE_TOLERANCE_PX);
+    expect(text!.width, `${urlPath}: the text box is at most 36rem`).toBeLessThanOrEqual(TEXT_MAX_PX + EDGE_TOLERANCE_PX);
     expect(textBox!.y, `${urlPath}: the text sits on the art`).toBeGreaterThanOrEqual(artBox!.y - EDGE_TOLERANCE_PX);
     expect(textBox!.y + textBox!.height, `${urlPath}: the text sits on the art`).toBeLessThanOrEqual(artBox!.y + artBox!.height + EDGE_TOLERANCE_PX);
   } else {

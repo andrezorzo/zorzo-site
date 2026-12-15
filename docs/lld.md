@@ -580,9 +580,10 @@ this code, are in zorzo-api `docs/lld.md`, "Published data", "Corpus posts on th
   `blog.cover.defaultAlt`), as an `<img>` through `astro:assets`: a raster at `COVER_WIDTHS` (those over the source
   dropped), `sizes` `COVER_SIZES`, quality `COVER_QUALITY`, WebP, `priority` (`loading="eager"`,
   `fetchpriority="high"`); an SVG passed through as one file. From 64rem it is a layer behind the hero's text,
-  `object-fit: cover`, `object-position: right center`, under a scrim from the left (`--band` at 0.92, 0.85 at
-  40 %, 0.6 at 62 %, transparent at 82 %), the band at least `clamp(24rem, 30vw, 34rem)` tall and its text box at
-  most 36rem wide; below 64rem a full-width 16:9 block at the top of the hero, the text below it. After the title,
+  `object-fit: cover`, `object-position: right center`, under a scrim from the left (`--band` at 0.92, 0.8 at
+  35 %, 0.55 at 48 %, transparent at 65 %), the band at least `clamp(24rem, 30vw, 34rem)` tall and its text box at
+  most 36rem wide, starting at the page's gutter, with the bar's logo, over the art's empty dark left side, not at
+  the article's column (owner, 2026-12-15); below 64rem a full-width 16:9 block at the top of the hero, the text below it. After the title,
   `p.post-subtitle` holds the subtitle in the page's language when the post has one. The image holds no text: the
   pill, the title and the subtitle are the page's. The index and the series pages show no cover.
 
@@ -713,7 +714,7 @@ this code, are in zorzo-api `docs/lld.md`, "Published data", "Corpus posts on th
   `--glass-hi`; sizes in `rem`. The bar (`.blog-bar`, every blog page) and the hero (`.post-hero`) are bands
   across the window (negative margins on `.content`'s `--gutter`); from 64rem `.post-grid` holds the contents
   column (up to 16.375rem) and the article column (up to 44rem, the reading measure: 1rem text, line height
-  1.65), and the hero's text sits on the same grid; below 64rem, one column, still at most 44rem wide, so between
+  1.65), and the hero's text sits at the gutter over its cover (F05-T12; section 7, "Output"); below 64rem, one column, still at most 44rem wide, so between
   a phone and 64rem the prose keeps the measure instead of the gutter's whole width (owner, 2026-12-14; F05-T11's
   plan had the gutter's width). The article ends with 10rem of room, so a link to the last section can bring its
   heading to the top. In the article: `h2` with its `## `

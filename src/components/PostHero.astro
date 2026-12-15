@@ -2,8 +2,9 @@
 // A post's header in the hero band (F05-T11; docs/lld.md, "Blog"): the cover art (F05-T12; the post's own cover, or
 // the blog's default art while it has none), then the kind pill, the date line, the title, the subtitle when the
 // post has one, the default slot (a corpus post's series line) and the author's photo, name and role (F05-T15). The
-// band spans the window; its text sits in an inner box on the post grid, so it starts where the article does. From
-// 64rem the art is a layer behind the text, under a scrim; below, a 16:9 block above it.
+// band spans the window; its text sits in an inner box on the post grid. From 64rem the art is a layer behind the
+// text, under a scrim, and the text starts at the page's gutter, over the art's dark left side; below, the art is a
+// 16:9 block above the text, which starts where the article does.
 import { Image } from "astro:assets";
 import PostAuthor from "./PostAuthor.astro";
 import defaultCover from "../assets/cover-default.svg";
