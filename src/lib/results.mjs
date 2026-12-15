@@ -4,6 +4,8 @@
 // Numbers are rounded to three decimals with the language's decimal mark; a value that misses a different target
 // gets more digits, up to six, until the two don't print the same.
 
+import { byText } from "./sort.mjs";
+
 // the stages and failure kinds `rag_core.evals.stage` defines (zorzo-api); a build test holds them to the fixtures
 export const STAGES = ["route", "answer", "judge"];
 export const FAILURE_KINDS = ["rate_limited", "timeout", "empty", "schema_miss", "other"];
@@ -13,8 +15,6 @@ const HASH_SHOWN = 12;
 const DASH = "—";
 const LATENCY_LABEL = "p50 / p95 ms";
 
-/** Two texts in code-unit order, as a sort comparator (the rounds' folders, the results' candidates). */
-export const byText = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 
 /**
  * x rounded to d decimals, an exact tie to the even digit, as Python's format does: it kept the pages the deleted

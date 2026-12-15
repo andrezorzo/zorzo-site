@@ -3,8 +3,8 @@
 // figures. The content sync has already refused anything that breaks a rule.
 
 import { getCollection, getEntry } from "astro:content";
-import { byText } from "./results.mjs";
 import { slugOf } from "./slug.mjs";
+import { byText } from "./sort.mjs";
 
 const folderOf = (id) => id.split("/")[0];
 

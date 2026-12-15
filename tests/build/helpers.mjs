@@ -184,6 +184,8 @@ export function resultsOf(html) {
 
 /** The `dd` texts of a fragment. */
 export const dds = (html) => [...html.matchAll(/<dd>([\s\S]*?)<\/dd>/g)].map(([, d]) => textOf(d));
+/** The `dt` texts of a fragment. */
+export const dts = (html) => [...html.matchAll(/<dt>([\s\S]*?)<\/dt>/g)].map(([, d]) => textOf(d));
 
 /** Replaces `old` with `now` in a file, which must hold `old`. */
 export function edit(file, old, now) {

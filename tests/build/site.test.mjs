@@ -10,7 +10,7 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { after, before, describe, test } from "node:test";
 import { FAILURE_KINDS, STAGES } from "../../src/lib/results.mjs";
-import { astro, byId, cells, cleanUp, commitApi, dds, DOMAIN, edit, editResults, FIRST, fixtureApi, fixtureFigures, fixtureRounds, links, page, resultsOf, ROOT, SECOND, startTags, textOf } from "./helpers.mjs";
+import { astro, byId, cells, cleanUp, commitApi, dds, DOMAIN, dts, edit, editResults, FIRST, fixtureApi, fixtureFigures, fixtureRounds, links, page, resultsOf, ROOT, SECOND, startTags, textOf } from "./helpers.mjs";
 
 const SITE = "https://zorzo.dev.br";
 const en = JSON.parse(readFileSync(path.join(ROOT, "src", "i18n", "en.json"), "utf8"));
@@ -222,7 +222,7 @@ describe("the fixture site", () => {
     for (const [locale, label] of [["en", "Run date (UTC)"], ["pt", "Data da execução (UTC)"]]) {   // the wording F02-T32 recorded, apart from the strings it checks
       for (const round of [FIRST, SECOND]) {
         const html = page(out, at(locale, `/blog/${round}/`));
-        assert.ok([...html.matchAll(/<dt>([\s\S]*?)<\/dt>/g)].some(([, dt]) => textOf(dt) === label), `${locale} ${round}`);
+        assert.ok(dts(html).includes(label), `${locale} ${round}`);
       }
     }
   });
