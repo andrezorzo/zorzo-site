@@ -587,7 +587,7 @@ this code, are in zorzo-api `docs/lld.md`, "Published data", "Corpus posts on th
   `p.post-subtitle` holds the subtitle in the page's language when the post has one. The image holds no text: the
   pill, the title and the subtitle are the page's. The index and the series pages show no cover.
 
-  **Social preview:** a post with its own raster cover has `og:image` (`OG_IMAGE`: the cover cut to 1200 × 630 by
+  **Social preview:** a post with its own cover has `og:image` (`OG_IMAGE`: the cover cut to 1200 × 630 by
   `getImage`, `fit: "cover"`, JPEG at quality 80, at most `OG_IMAGE_MAX_BYTES`), absolute on the site's origin,
   with `og:image:width`, `og:image:height`, `og:image:type` and `og:image:alt` (the cover's alt text in the page's
   language), through `Base.astro`'s `ogImage`. A page without its own cover has no `og:image`.
@@ -631,9 +631,10 @@ this code, are in zorzo-api `docs/lld.md`, "Published data", "Corpus posts on th
   the images beside the file. One file holds everything zorzo-site adds to a post, all keys optional but at least
   one present:
   - `subtitle` (`{en, pt}`): one sentence per language, at most `SUBTITLE_MAX_CHARS` characters; not corpus text.
-  - `cover`: `image` (PNG, JPEG, WebP or SVG beside the file; `tools/import_cover.mjs` writes `cover.webp`) and
-    `alt` (`{en, pt}`). A raster cover is at least `COVER_MIN_WIDTH` × `COVER_MIN_HEIGHT` and 16:9 within
-    `COVER_RATIO_TOLERANCE`.
+  - `cover`: `image` (PNG, JPEG or WebP beside the file; `tools/import_cover.mjs` writes `cover.webp`) and
+    `alt` (`{en, pt}`). A cover is at least `COVER_MIN_WIDTH` × `COVER_MIN_HEIGHT` and 16:9 within
+    `COVER_RATIO_TOLERANCE`. An SVG cover is refused, naming the file: the cover is the page's og:image, which
+    `getImage` makes from a raster (the covers are generated art, owner, F05-T12).
   - `figures`: a list, in page order, of `image` (one file for both languages, or `{en, pt}`, one per language:
     PNG, JPEG, WebP, AVIF or SVG), `section`, `alt` and `caption` (each `{en, pt}`, non-empty; the caption is
     required since F05-T12).
@@ -642,12 +643,14 @@ this code, are in zorzo-api `docs/lld.md`, "Published data", "Corpus posts on th
   or missing in a language, an image is missing, not of its name's type or of another type, a per-language image
   lacks a language, a section is no top-level heading of the post in a language (a round's: of its
   `post-<lang>.md`), a corpus figures folder names no corpus post, or the file has none of the three keys. An SVG
-  (cover or figure) is refused for a `<script>`, `<foreignObject>` or `<style>`, an `on…` attribute, or an `href`
+  figure is refused for a `<script>`, `<foreignObject>` or `<style>`, an `on…` attribute, or an `href`
   or `url(` that isn't a fragment of its own ids (`svgFindings`, `src/lib/figures.mjs`, a tag-and-attribute scan);
-  a cover SVG over `COVER_SVG_MAX_BYTES`; a figure SVG, inlined in the page, also for an id without the prefix
+  inlined in the page, it is also refused for an id without the prefix
   `<folder>-<name>-` (`<name>` the file's name without `-en` / `-pt`), no `viewBox` or one wider than
   `DIAGRAM_MAX_WIDTH`, a `font-size` under `DIAGRAM_MIN_FONT`, an animation that doesn't begin `indefinite` or at
-  its own ids' `.begin` / `.end`, repeats forever or ends after `MOTION_MAX_SECONDS`, or a file over
+  its own ids' `.begin` / `.end`, has a `repeatDur` or an `end` (the active duration counted is `dur` ×
+  `repeatCount`), a `repeatCount` that is `indefinite` or no finite positive number, ends after
+  `MOTION_MAX_SECONDS`, or a file over
   `FIGURE_SVG_MAX_BYTES`. A post or round with no figures file builds: no cover of its own, no subtitle, no figure.
   The corpus file holds no image (the ingest refuses one, zorzo-api LLD "6.1 Corpus version").
 

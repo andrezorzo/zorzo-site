@@ -363,14 +363,16 @@ const sameFormat = (format: string) => (format === "jpeg" ? "jpg" : format);
 /**
  * One image as written in a figures file (`written`, relative to it), checked before the schema: a file of an
  * allowed type beside the file, its bytes of that type; an SVG under the SVG rules (svgFindings) with the id prefix
- * `<folder>-<name>-` (`<name>` the file's name without `-en` / `-pt`); a raster cover at least COVER_MIN_WIDTH ×
- * COVER_MIN_HEIGHT and 16:9 within COVER_RATIO_TOLERANCE. `what` names it in an error ("figure 2's image").
+ * `<folder>-<name>-` (`<name>` the file's name without `-en` / `-pt`); a cover a PNG, JPEG or WebP (never an SVG: a
+ * cover is the page's og:image, which the build makes from a raster), at least COVER_MIN_WIDTH × COVER_MIN_HEIGHT and
+ * 16:9 within COVER_RATIO_TOLERANCE. `what` names it in an error ("figure 2's image").
  */
 async function checkImage(file: string, filePath: string, written: unknown, what: string, { cover = false } = {}) {
   const name = String(written);
-  const allowed = cover ? /\.(png|jpe?g|webp|svg)$/i : /\.(png|jpe?g|webp|avif|svg)$/i;
   const where = path.resolve(path.dirname(filePath), name);
-  const kinds = cover ? "PNG, JPEG, WebP or SVG" : "PNG, JPEG, WebP, AVIF or SVG";
+  if (cover && SVG.test(name)) throw new Error(`${file}: ${what} ${name} is an SVG; a cover is a PNG, JPEG or WebP`);
+  const allowed = cover ? COVER_RASTER : /\.(png|jpe?g|webp|avif|svg)$/i;
+  const kinds = cover ? "PNG, JPEG or WebP" : "PNG, JPEG, WebP, AVIF or SVG";
   if (typeof written !== "string" || name.includes("://") || !allowed.test(name) || !existsSync(where)) {
     throw new Error(`${file}: ${what} ${name} is no ${kinds} file beside it`);
   }
@@ -385,10 +387,9 @@ async function checkImage(file: string, filePath: string, written: unknown, what
   if (sameFormat(meta.format) !== FORMAT_OF[ext]) throw new Error(`${file}: ${what} ${name} is a ${meta.format} file, not of its name's type`);
   if (SVG.test(name)) {
     const folder = path.basename(path.dirname(filePath)), stem = path.basename(name, path.extname(name)).replace(/-(en|pt)$/, "");
-    const findings = svgFindings(bytes.toString("utf8"), `${file}: ${what} ${name}`, { prefix: `${folder}-${stem}-`, cover });
+    const findings = svgFindings(bytes.toString("utf8"), `${file}: ${what} ${name}`, { prefix: `${folder}-${stem}-` });
     if (findings.length) throw new Error(findings.join("\n"));
   } else if (cover) {
-    if (!COVER_RASTER.test(name)) throw new Error(`${file}: ${what} ${name} is no PNG, JPEG or WebP`);
     if (meta.width < COVER_MIN_WIDTH || meta.height < COVER_MIN_HEIGHT) {
       throw new Error(`${file}: ${what} ${name} is ${meta.width} × ${meta.height}, under ${COVER_MIN_WIDTH} × ${COVER_MIN_HEIGHT}`);
     }
@@ -463,7 +464,7 @@ const figuresSchema = ({ image }: { image: () => z.ZodTypeAny }) => {
   const one = () => z.union([svgPath, image()]);
   return z.strictObject({
     subtitle: perLang.optional(),
-    // a cover, SVG or raster, is an <img> (astro:assets passes an SVG through), never inlined
+    // a cover is a raster (checkImage refuses an SVG one) and an <img>, never inlined
     cover: z.strictObject({ image: image(), alt: perLang }).optional(),
     figures: z.array(z.strictObject({
       image: z.union([one(), z.strictObject({ en: one(), pt: one() })]),

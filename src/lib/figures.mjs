@@ -122,7 +122,8 @@ export function svgFindings(text, file, { prefix = "", cover = false } = {}) {
 
 /**
  * The timing rules of a figure's animations: each begins `indefinite` (a script starts it) or at its own ids'
- * `.begin` / `.end`, with an offset or not, and none ends after MOTION_MAX_SECONDS from the start.
+ * `.begin` / `.end`, with an offset or not, has no `repeatDur` or `end`, repeats a positive number of times, and none
+ * ends after MOTION_MAX_SECONDS from the start.
  */
 function motionFindings(tags, ids) {
   const findings = [];
@@ -145,12 +146,20 @@ function motionFindings(tags, ids) {
       const t = timing(base, seen);
       start = (m[2] === "begin" ? t.begin : t.end) + offset;
     }
-    const repeat = a.attrs.get("repeatCount") ?? "1";
-    if (repeat === "indefinite" || a.attrs.get("repeatDur") === "indefinite") throw new Error("an animation that repeats forever");
+    // the active duration is dur × repeatCount: repeatDur and end, which would change it, are refused
+    for (const key of ["repeatDur", "end"]) {
+      if (a.attrs.has(key)) throw new Error(`an animation with ${key}="${a.attrs.get(key)}", which the duration check doesn't count`);
+    }
+    const repeatText = (a.attrs.get("repeatCount") ?? "1").trim();
+    if (repeatText === "indefinite") throw new Error("an animation that repeats forever");
+    const repeat = Number(repeatText);
+    if (repeatText === "" || !Number.isFinite(repeat) || repeat <= 0) {
+      throw new Error(`a repeatCount that is no positive number (repeatCount="${repeatText}")`);
+    }
     const durText = a.attrs.get("dur");
     const dur = durText === undefined ? 0 : seconds(durText);
     if (Number.isNaN(dur)) throw new Error(`an animation duration that is no clock value (dur="${durText}")`);
-    const result = { begin: start, end: start + dur * Number(repeat) };
+    const result = { begin: start, end: start + dur * repeat };
     times.set(a, result);
     return result;
   };

@@ -391,14 +391,15 @@ describe("a post's figures", () => {
     ["an SVG figure over FIGURE_SVG_MAX_BYTES", (f) => edit(svg(f, DIAGRAM), "</svg>", `<!-- ${"x".repeat(41_000)} --></svg>`), "figure 2"],
     ["an animation that starts on its own", (f) => edit(svg(f, MOVING), 'begin="indefinite"', 'begin="0s"'), "figure 3"],
     ["an animation that starts with another file's id", (f) => edit(svg(f, MOVING), 'begin="indefinite"', 'begin="elsewhere.end+1s"'), "figure 3"],
+    ["an animation with a repeatDur", (f) => edit(svg(f, MOVING), 'begin="indefinite"', 'begin="indefinite" repeatDur="60s"'), ["figure 3", 'with repeatDur="60s"']],
+    ["an animation with an end", (f) => edit(svg(f, MOVING), 'begin="indefinite"', 'begin="indefinite" end="60s"'), ["figure 3", 'with end="60s"']],
+    ["an animation whose repeatCount is no number", (f) => edit(svg(f, MOVING), 'begin="indefinite"', 'begin="indefinite" repeatCount="abc"'), ["figure 3", 'repeatCount="abc"']],
     ["an animation that ends after MOTION_MAX_SECONDS", (f) => writeFileSync(svg(f, MOVING), readFileSync(svg(f, MOVING), "utf8").replaceAll('dur="4.2s"', 'dur="5.5s"')), "figure 3"],
     ["a cover with an empty alt text", (f) => edit(figuresFile(f), 'en: "A test cover of ribbons of light"', 'en: ""'), "cover"],
     ["a cover whose image is missing", (f) => rmSync(path.join(dir(f), "cover.webp")), "cover"],
     ["a raster cover under 1344 × 756", coverOf(1280, 720), "1344 × 756"],
     ["a raster cover off 16:9", coverOf(1344, 800), "16:9"],
-    ["an SVG cover with a script", svgCover("<script>alert(1)</script>"), "cover"],
-    ["an SVG cover with an outside reference", svgCover('<image href="https://evil.example/a.png"/>'), "cover"],
-    ["an SVG cover over COVER_SVG_MAX_BYTES", svgCover(`<!-- ${"x".repeat(82_000)} -->`), "cover"],
+    ["an SVG cover, even a clean one (a cover is the og:image's raster source)", svgCover(""), ["cover", "cover.svg is an SVG"]],
     ["an empty subtitle in one language", (f) => edit(figuresFile(f), 'pt: "Um post de teste com cada construção do corpo, para os testes de navegador."', 'pt: ""'), "subtitle"],
     ["a subtitle over SUBTITLE_MAX_CHARS", (f) => edit(figuresFile(f), 'en: "A fixture post with every body construct, for the browser tests."', `en: "${"word ".repeat(33)}"`), "subtitle"],
     ["a figures file with no subtitle, cover or figures", (f) => writeFileSync(figuresFile(f), "notes: nothing here\n"), "subtitle, a cover or figures"],
@@ -414,7 +415,7 @@ describe("a post's figures", () => {
       await change(figures);
       const result = astro("sync", { rounds: fixtureRounds(), api: changed.dir, figures });
       assert.notEqual(result.status, 0, `expected a refusal:\n${result.output}`);
-      for (const text of [name, figure]) assert.ok(result.output.includes(text), `the error names ${text}:\n${result.output}`);
+      for (const text of [name, figure].flat()) assert.ok(result.output.includes(text), `the error names ${text}:\n${result.output}`);
     });
   }
 
