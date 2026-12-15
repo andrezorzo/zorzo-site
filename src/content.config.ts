@@ -414,26 +414,33 @@ function checkFiguresFile(fileOf: (filePath: string) => string) {
     if (!raw || typeof raw !== "object" || !["subtitle", "cover", "figures"].some((key) => raw[key] !== undefined)) {
       throw new Error(`${file}: a figures file holds a subtitle, a cover or figures`);
     }
-    if (raw.subtitle !== undefined) checkPerLang(file, raw.subtitle, "the subtitle", SUBTITLE_MAX_CHARS);
+    // the checks, in the file's order, run side by side; the first that fails in that order is the one reported
+    const checks: (() => unknown)[] = [];
+    const refuse = (message: string) => () => { throw new Error(message); };
+    if (raw.subtitle !== undefined) checks.push(() => checkPerLang(file, raw.subtitle, "the subtitle", SUBTITLE_MAX_CHARS));
     if (raw.cover !== undefined) {
-      checkPerLang(file, raw.cover?.alt, "the cover's alt text");
-      await checkImage(file, filePath, raw.cover?.image, "the cover's image", { cover: true });
+      checks.push(() => checkPerLang(file, raw.cover?.alt, "the cover's alt text"));
+      checks.push(() => checkImage(file, filePath, raw.cover?.image, "the cover's image", { cover: true }));
     }
     if (raw.figures !== undefined) {
-      if (!Array.isArray(raw.figures) || !raw.figures.length) throw new Error(`${file}: figures is a list of at least one figure`);
-      for (const [i, figure] of raw.figures.entries()) {
+      if (!Array.isArray(raw.figures) || !raw.figures.length) checks.push(refuse(`${file}: figures is a list of at least one figure`));
+      else for (const [i, figure] of raw.figures.entries()) {
         const what = `figure ${i + 1}`;
-        checkPerLang(file, figure?.alt, `${what}'s alt text`);
-        checkPerLang(file, figure?.caption, `${what}'s caption`);
+        checks.push(() => checkPerLang(file, figure?.alt, `${what}'s alt text`));
+        checks.push(() => checkPerLang(file, figure?.caption, `${what}'s caption`));
         const image = figure?.image;
         if (image && typeof image === "object") {
           for (const lang of LANGS) {
-            if (image[lang] === undefined) throw new Error(`${file}: ${what}'s image has no ${lang} file; a per-language image names both`);
-            await checkImage(file, filePath, image[lang], `${what}'s ${lang} image`);
+            checks.push(image[lang] === undefined
+              ? refuse(`${file}: ${what}'s image has no ${lang} file; a per-language image names both`)
+              : () => checkImage(file, filePath, image[lang], `${what}'s ${lang} image`));
           }
-        } else await checkImage(file, filePath, image, `${what}'s image`);
+        } else checks.push(() => checkImage(file, filePath, image, `${what}'s image`));
       }
     }
+    const results = await Promise.allSettled(checks.map(async (check) => check()));
+    const failed = results.find((r): r is PromiseRejectedResult => r.status === "rejected");
+    if (failed) throw failed.reason;
   };
 }
 

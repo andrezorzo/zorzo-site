@@ -24,16 +24,18 @@ import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import rough from "roughjs";
+import { DIAGRAM_MAX_WIDTH, DIAGRAM_MIN_FONT, escapeAttr } from "../src/lib/figures.mjs";
+import { postDir } from "./post_dir.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 export const SPEC_ROOTS = [
-  { specs: path.join(ROOT, "tools", "figures"), out: (base) => (existsSync(path.join(ROOT, "src", "content", "rounds", base)) ? path.join(ROOT, "src", "content", "rounds", base) : path.join(ROOT, "src", "content", "figures", base)) },
+  { specs: path.join(ROOT, "tools", "figures"), out: (base) => postDir(base, ROOT) },
   { specs: path.join(ROOT, "tests", "fixtures", "figure-specs"), out: (base) => path.join(ROOT, "tests", "fixtures", "figures", base) },
 ];
 export const LANGS = ["en", "pt"];
 
-export const WIDTH = 400;           // DIAGRAM_MAX_WIDTH (src/lib/figures.mjs)
-const FONT = 14;                     // DIAGRAM_MIN_FONT: every label at the smallest size the build accepts
+export const WIDTH = DIAGRAM_MAX_WIDTH;
+const FONT = DIAGRAM_MIN_FONT;       // every label at the smallest size the build accepts
 const ADVANCE = 0.6 * FONT;          // JetBrains Mono's fixed advance
 const LINE = 18;                     // line height of a label
 const BASELINE = 13;                 // the first baseline below a line's top
@@ -53,7 +55,6 @@ function hash(text) {
   return (h & 0x7fffffff) || 1;
 }
 
-const escape = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const num = (n) => String(Math.round(n * 10) / 10);
 
 /** A label's lines within `chars` characters each, split at spaces (and at "\n"); refuses a word that can't fit. */
@@ -91,7 +92,7 @@ export function drawFigure(spec, { base, name, lang }) {
   out.push(`<rect class="dg-panel" width="${WIDTH}" height="${height}" rx="12" fill="url(#${id("bg")})"/>`);
 
   const text = (x, y, lines, cls, anchor = "middle") => lines.map((line, i) =>
-    `<text class="${cls}" x="${num(x)}" y="${num(y + i * LINE)}" font-size="${FONT}" text-anchor="${anchor}">${escape(line)}</text>`).join("");
+    `<text class="${cls}" x="${num(x)}" y="${num(y + i * LINE)}" font-size="${FONT}" text-anchor="${anchor}">${escapeAttr(line)}</text>`).join("");
 
   for (const g of spec.groups ?? []) {
     const d = pathOf(gen.rectangle(g.x, g.y, g.w, g.h, { ...ROUGH, seed: seed(), roughness: 0.6 }));

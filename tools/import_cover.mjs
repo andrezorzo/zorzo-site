@@ -13,7 +13,8 @@ import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import sharp from "sharp";
-import { COVER_MIN_HEIGHT, COVER_MIN_WIDTH } from "../src/lib/figures.mjs";
+import { COVER_MIN_HEIGHT, COVER_MIN_WIDTH, COVER_RATIO_H, COVER_RATIO_W } from "../src/lib/figures.mjs";
+import { postDir } from "./post_dir.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const INBOX = path.join(ROOT, "covers-inbox");
@@ -23,18 +24,11 @@ export const MAX_BYTES = 600 * 1024;
 export const START_QUALITY = 90;
 export const QUALITY_STEP = 5;
 const MIN_QUALITY = 50;
-const RATIO_W = 16, RATIO_H = 9;
-
-/** The post folder a cover of `base` goes to. */
-export function coverDir(base, root = ROOT) {
-  const round = path.join(root, "src", "content", "rounds", base);
-  return existsSync(round) ? round : path.join(root, "src", "content", "figures", base);
-}
 
 /** The 16:9 crop around the centre of a width × height image: { left, top, width, height }. */
 export function centreCrop(width, height) {
-  const w = Math.min(width, Math.floor((height * RATIO_W) / RATIO_H));
-  const cropW = w - (w % RATIO_W), cropH = (cropW / RATIO_W) * RATIO_H;
+  const w = Math.min(width, Math.floor((height * COVER_RATIO_W) / COVER_RATIO_H));
+  const cropW = w - (w % COVER_RATIO_W), cropH = (cropW / COVER_RATIO_W) * COVER_RATIO_H;
   return { left: Math.floor((width - cropW) / 2), top: Math.floor((height - cropH) / 2), width: cropW, height: cropH };
 }
 
@@ -46,7 +40,7 @@ export async function coverOf(file) {
   if (crop.width < COVER_MIN_WIDTH || crop.height < COVER_MIN_HEIGHT) {
     throw new Error(`${file}: its 16:9 crop is ${crop.width} × ${crop.height}, under ${COVER_MIN_WIDTH} × ${COVER_MIN_HEIGHT}`);
   }
-  const width = Math.min(crop.width, MAX_WIDTH), height = (width / RATIO_W) * RATIO_H;
+  const width = Math.min(crop.width, MAX_WIDTH), height = (width / COVER_RATIO_W) * COVER_RATIO_H;
   for (let quality = START_QUALITY; quality >= MIN_QUALITY; quality -= QUALITY_STEP) {
     const buffer = await sharp(oriented).extract(crop).resize(width, height).webp({ quality }).toBuffer();
     if (buffer.length <= MAX_BYTES) return { buffer, width, height, quality };
@@ -62,7 +56,7 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   for (const file of files) {
     const match = SOURCE.exec(path.basename(file));
     if (!match) throw new Error(`${file}: a cover is named <base>.<png|jpg|jpeg|webp>`);
-    const dir = coverDir(match[1]);
+    const dir = postDir(match[1]);
     const { buffer, width, height, quality } = await coverOf(file);
     mkdirSync(dir, { recursive: true });
     writeFileSync(path.join(dir, "cover.webp"), buffer);

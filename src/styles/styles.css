@@ -599,7 +599,8 @@ body:has(.post-hero)::before {
 
 .post-hero { position: relative; padding: 2.5rem var(--gutter) 2rem; }
 @media (min-width: 64rem) { .post-hero { padding-top: 4rem; padding-bottom: 3.5rem; } }
-.post-hero-text { position: relative; }
+/* the hero's text at the article's measure, from the gutter; from 64rem narrower, over the art (below) */
+.post-hero-text { position: relative; max-width: var(--article-w); }
 /* the cover (F05-T12): below 64rem a 16:9 block at the top of the hero, the text below it on the band; from 64rem
    a layer behind the text, filling the band, under a scrim from the left that keeps every text pair at 4.5:1, the
    text at the gutter over the art's dark left side */
@@ -615,7 +616,7 @@ body:has(.post-hero)::before {
   }
   /* the text starts at the page's gutter, with the bar's logo, over the art's empty dark third (owner, 2026-12-15),
      not at the article's column */
-  .post-hero-text.post-grid > div { grid-column: 1 / -1; max-width: 36rem; }
+  .post-hero-text { max-width: 36rem; }
 }
 .post-kind {
   display: inline-block; margin: 0; padding: .2rem .8rem; font-weight: 500; font-size: .72rem; line-height: 1.5;

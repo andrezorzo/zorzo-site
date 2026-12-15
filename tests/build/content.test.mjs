@@ -288,7 +288,11 @@ describe("a corpus post", () => {
   });
 
   test("refuses a corpus post whose twin isn't a post", () => {
-    refusesPosts(({ corpus }) => edit(corpus("notes-on-the-site-pt.md"), "kind: post", "kind: site_doc"), "notes-on-the-site-en.md");
+    // its figures folder goes too, or the figures check (a folder without its post) could be the one to report
+    refusesPosts(({ corpus, figures }) => {
+      rmSync(path.join(figures, "notes-on-the-site"), { recursive: true });
+      edit(corpus("notes-on-the-site-pt.md"), "kind: post", "kind: site_doc");
+    }, "notes-on-the-site-en.md");
   });
 
   test("refuses a corpus post named like a round", () => {

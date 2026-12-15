@@ -11,50 +11,55 @@ import { COVER_MAX_BYTES, COVER_SVG_MAX_BYTES, FIGURE_MAX_BYTES, MOTION_MAX_SECO
 const NOTES = "/blog/notes-on-the-site/";
 const MOVING = 'figure[data-motion]';
 const REPLAY = { en: "Play again", pt: "Reproduzir de novo" };
-const SETTLE_MS = 1_500;
+// how long a still check watches for motion: the dot moves several units a frame while it plays
+const SETTLE_MS = 300;
 const END_MARGIN_MS = 1_000;
 // Chromium starts a lazy image up to this far below the window (its widest load-in distance, for a connection of
 // unknown type), so only a figure farther down is surely not requested before the scroll
 const LAZY_MARGIN_PX = 3_000;
 const BASE_TIMEOUT_MS = 30_000;
 const PER_POST_TIMEOUT_MS = 3_000;
+const WIDE = { width: 1440, height: 900 };
 
-/** The moving figure's dot: where it is drawn, and its opacity. */
-const dot = (figure: Locator) => figure.locator(".dg-dot").evaluate((el) => {
-  const box = el.getBoundingClientRect();
-  return { x: Math.round(box.x), y: Math.round(box.y), opacity: getComputedStyle(el).opacity };
-});
+/** The opacity of the moving figure's dot. */
+const dotOpacity = (figure: Locator) => figure.locator(".dg-dot").evaluate((el) => getComputedStyle(el).opacity);
 /** The opacity of each box of the moving figure. */
 const boxes = (figure: Locator) => figure.locator(".dg-node").evaluateAll((els) => els.map((el) => getComputedStyle(el).opacity));
+/** Whether the moving figure is at rest: the dot gone, the whole diagram lit. */
+const atRest = async (figure: Locator) => (await dotOpacity(figure)) === "0" && (await boxes(figure)).every((o) => o === "1");
 /** The dot's position relative to the figure, so a scroll doesn't count as motion. */
 const dotInFigure = (figure: Locator) => figure.evaluate((el) => {
   const svg = el.querySelector("svg")!.getBoundingClientRect(), d = el.querySelector(".dg-dot")!.getBoundingClientRect();
   return `${Math.round(d.x - svg.x)},${Math.round(d.y - svg.y)}`;
 });
 
-async function expectStill(page: Page, figure: Locator) {
-  await figure.scrollIntoViewIfNeeded();
+/** The dot stays where it is for SETTLE_MS. */
+async function expectNoMotion(page: Page, figure: Locator, message: string) {
   const before = await dotInFigure(figure);
   await page.waitForTimeout(SETTLE_MS);
-  expect(await dotInFigure(figure), "nothing moves").toBe(before);
-  expect((await dot(figure)).opacity, "the dot isn't shown at rest").toBe("0");
+  expect(await dotInFigure(figure), message).toBe(before);
+}
+
+async function expectStill(page: Page, figure: Locator) {
+  await figure.scrollIntoViewIfNeeded();
+  await expectNoMotion(page, figure, "nothing moves");
+  expect(await dotOpacity(figure), "the dot isn't shown at rest").toBe("0");
   expect(new Set(await boxes(figure)), "the whole diagram lit").toEqual(new Set(["1"]));
   await expect(figure.locator(".figure-replay")).toBeHidden();
 }
 
 test.describe("the path of a question", () => {
-  test.use({ viewport: { width: 1440, height: 900 } });
+  test.use({ viewport: WIDE });
 
-  test("the path of a question plays once in view, and stays still under reduced motion or without JavaScript", async ({ page, browser }) => {
-    test.setTimeout(BASE_TIMEOUT_MS + 4 * MOTION_MAX_SECONDS * 1000);
-    for (const lang of ["en", "pt"] as const) {
+  for (const lang of ["en", "pt"] as const) {
+    test(`the path of a question plays once in view and again on the button (${lang})`, async ({ page }) => {
       await page.emulateMedia({ reducedMotion: "no-preference" });
       await page.goto(lang === "pt" ? `/pt${NOTES}` : NOTES);
       const figure = page.locator(MOVING);
       await expect(figure).toHaveCount(1);
       // still before it is in view
       const rest = await dotInFigure(figure);
-      expect((await dot(figure)).opacity).toBe("0");
+      expect(await dotOpacity(figure)).toBe("0");
       await figure.scrollIntoViewIfNeeded();
       const started = Date.now();
       await expect.poll(() => dotInFigure(figure), { message: "the dot travels once in view" }).not.toBe(rest);
@@ -62,32 +67,33 @@ test.describe("the path of a question", () => {
       const replay = figure.getByRole("button", { name: REPLAY[lang] });
       await expect(replay).toBeVisible();
       // it ends within MOTION_MAX_SECONDS on its rest state: the whole diagram lit, the dot gone
-      await page.waitForTimeout(Math.max(0, MOTION_MAX_SECONDS * 1000 + END_MARGIN_MS - (Date.now() - started)));
-      const end = await dotInFigure(figure);
-      expect((await dot(figure)).opacity).toBe("0");
-      expect(new Set(await boxes(figure))).toEqual(new Set(["1"]));
-      await page.waitForTimeout(SETTLE_MS);
-      expect(await dotInFigure(figure), "it played once and stopped").toBe(end);
+      const left = MOTION_MAX_SECONDS * 1000 + END_MARGIN_MS - (Date.now() - started);
+      await expect.poll(() => atRest(figure), { message: "it ends lit, the dot gone", timeout: Math.max(1, left) }).toBe(true);
+      await expectNoMotion(page, figure, "it played once and stopped");
       // scrolled away and back, it doesn't start again by itself
+      const end = await dotInFigure(figure);
       await page.evaluate(() => window.scrollTo(0, 0));
       await figure.scrollIntoViewIfNeeded();
       await page.waitForTimeout(SETTLE_MS);
       expect(await dotInFigure(figure), "once only").toBe(end);
+      expect(await atRest(figure), "once only").toBe(true);
       // the button plays it again
       await replay.click();
-      await expect.poll(async () => (await dot(figure)).opacity, { message: "the button plays it again" }).toBe("1");
-    }
+      await expect.poll(() => dotOpacity(figure), { message: "the button plays it again" }).toBe("1");
+    });
+  }
 
-    // with reduced motion: still, the button hidden
+  test("the path of a question stays still under reduced motion", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.goto(NOTES);
     await expectStill(page, page.locator(MOVING));
+  });
 
-    // without JavaScript: the same still
-    const context = await browser.newContext({ javaScriptEnabled: false, viewport: { width: 1440, height: 900 }, baseURL: test.info().project.use.baseURL });
-    const still = await context.newPage();
-    await still.goto(NOTES);
-    await expectStill(still, still.locator(MOVING));
+  test("the path of a question stays still without JavaScript", async ({ browser }) => {
+    const context = await browser.newContext({ javaScriptEnabled: false, viewport: WIDE, baseURL: test.info().project.use.baseURL });
+    const page = await context.newPage();
+    await page.goto(NOTES);
+    await expectStill(page, page.locator(MOVING));
     await context.close();
   });
 });
@@ -149,7 +155,7 @@ for (const [width, height, scale] of [[1440, 900, 1], [390, 844, 2]]) {
 }
 
 test.describe("loading", () => {
-  test.use({ viewport: { width: 1440, height: 900 } });
+  test.use({ viewport: WIDE });
 
   test("figures below the fold load lazily", async ({ page }) => {
     const posts = await indexedPostPaths(page);

@@ -24,13 +24,12 @@ const t = strings[locale].blog;
 const path = `/blog/${post.slug}/`;
 const date = entry.data.updated;
 const { html, toc } = withHeadingIds(renderedHtml(entry), entry.rendered.metadata.headings, `${entry.id}.md`);
-const { subtitle, cover, figures } = await figuresOf(post.slug);
-const ownCover = cover && { image: cover.image, alt: cover.alt[locale] };
-const ogImage = await ogImageOf(ownCover, ownCover?.alt);
+const { subtitle, cover, figures } = await figuresOf(post.slug, locale);
+const ogImage = await ogImageOf(cover);
 ---
 <BlogShell locale={locale} path={path} title={entry.data.title} description={entry.data.title} ogType="article" ogImage={ogImage} footer={false}>
   <article class="post">
-    <PostHero kind={t.posts} date={{ datetime: date, text: t.updated.replace("{date}", date) }} title={entry.data.title} locale={locale} cover={ownCover} subtitle={subtitle?.[locale]}>
+    <PostHero kind={t.posts} date={{ datetime: date, text: t.updated.replace("{date}", date) }} title={entry.data.title} locale={locale} cover={cover} subtitle={subtitle}>
       {post.series && <SeriesLine series={post.series} locale={locale} />}
     </PostHero>
     <PostBody toc={toc} locale={locale}>

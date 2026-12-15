@@ -2,20 +2,24 @@
 // One figure of a post (F05-T12; docs/lld.md, "Blog", "Figures") in its card, with its caption below: a raster through
 // astro:assets <Image> (WebP at the widths it can serve, lazy), an SVG inlined (its labels real text in the site's
 // font, coloured by the stylesheet's .dg-* classes, named once by its alt text). A moving SVG gets the replay button,
-// hidden until the motion script (FigureMotion.astro) shows it.
+// hidden until the motion script (FigureMotion.astro) shows it. PostProse.astro reads the SVG and passes it in.
 import { Image } from "astro:assets";
-import { readFileSync } from "node:fs";
 import { strings } from "../i18n/index.mjs";
 import type { Locale } from "../i18n/locale";
 import { imageFor } from "../lib/blog.mjs";
-import { FIGURE_QUALITY, FIGURE_SIZES, FIGURE_WIDTHS, inlineSvg, moves, widthsFor } from "../lib/figures.mjs";
+import { FIGURE_QUALITY, FIGURE_SIZES, FIGURE_WIDTHS, inlineSvg, widthsFor } from "../lib/figures.mjs";
 
-interface Props { figure: any; locale: Locale }
-const { figure, locale } = Astro.props;
+interface Props {
+  figure: any;
+  locale: Locale;
+  /** the SVG file's text, or null for a raster */
+  svg: string | null;
+  /** whether the SVG holds an animation */
+  moving: boolean;
+}
+const { figure, locale, svg, moving } = Astro.props;
 const image = imageFor(figure.image, locale);
 const alt = figure.alt[locale];
-const svg = typeof image === "string" ? readFileSync(image, "utf8") : null;
-const moving = svg !== null && moves(svg);
 ---
 <figure data-motion={moving ? "" : undefined}>
   {svg !== null

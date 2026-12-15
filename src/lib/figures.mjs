@@ -23,7 +23,9 @@ export const MOTION_MAX_SECONDS = 5;
 /** A raster cover's smallest size, and how far from 16:9 it may be. */
 export const COVER_MIN_WIDTH = 1344;
 export const COVER_MIN_HEIGHT = 756;
-export const COVER_RATIO = 16 / 9;
+export const COVER_RATIO_W = 16;
+export const COVER_RATIO_H = 9;
+export const COVER_RATIO = COVER_RATIO_W / COVER_RATIO_H;
 export const COVER_RATIO_TOLERANCE = 0.01;
 
 /** The widths the build writes for a raster cover and a raster figure (those over the source dropped). */
@@ -166,7 +168,8 @@ function motionFindings(tags, ids) {
 /** Whether an SVG text holds an animation, and so needs the motion script and its replay button. */
 export const moves = (text) => startTags(text).some((t) => ANIMATION.test(t.name));
 
-const escapeAttr = (s) => String(s).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+/** A text escaped for an XML attribute or text node. */
+export const escapeAttr = (s) => String(s).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
 /**
  * The SVG of `text` ready to inline: any XML declaration, doctype and comment dropped, the root given `role="img"`

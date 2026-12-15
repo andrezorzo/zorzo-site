@@ -10,7 +10,7 @@ import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, test } from "node:test";
 import { parse } from "yaml";
-import { ROOT } from "./helpers.mjs";
+import { postDir } from "../../tools/post_dir.mjs";
 
 const ROUND = "2026-12-07-free-models-round-1";
 const HAD_FIGURES = ["dashboard-overview-activity", "dashboard-overview-status", "dashboard-trace-and-sources"];
@@ -24,7 +24,7 @@ const CORPUS_POSTS = [
 const POSTS = [...CORPUS_POSTS, ROUND];
 const LANGS = ["en", "pt"];
 
-const folderOf = (base) => (base === ROUND ? path.join(ROOT, "src", "content", "rounds", base) : path.join(ROOT, "src", "content", "figures", base));
+const folderOf = (base) => postDir(base);
 /** A post's figures file, read as YAML, or null when it has none. */
 function figuresOf(base) {
   const file = path.join(folderOf(base), "figures.yaml");

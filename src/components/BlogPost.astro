@@ -22,13 +22,12 @@ const t = strings[locale].blog;
 const post = round.posts[locale];
 const path = `/blog/${round.name}/`;
 const { html, toc } = withHeadingIds(renderedHtml(post), post.rendered.metadata.headings, `${post.id}.md`);
-const { subtitle, cover, figures } = await figuresOf(round.name);
-const ownCover = cover && { image: cover.image, alt: cover.alt[locale] };
-const ogImage = await ogImageOf(ownCover, ownCover?.alt);
+const { subtitle, cover, figures } = await figuresOf(round.name, locale);
+const ogImage = await ogImageOf(cover);
 ---
 <BlogShell locale={locale} path={path} title={post.data.title} description={post.data.title} ogType="article" ogImage={ogImage} footer={false}>
   <article class="post">
-    <PostHero kind={t.rounds} date={{ datetime: round.date, text: round.date }} title={post.data.title} locale={locale} cover={ownCover} subtitle={subtitle?.[locale]} />
+    <PostHero kind={t.rounds} date={{ datetime: round.date, text: round.date }} title={post.data.title} locale={locale} cover={cover} subtitle={subtitle} />
     <PostBody toc={[...toc, { id: RESULTS_ID, text: t.results }]} locale={locale}>
       <PostProse html={html} sections={post.data.sections} figures={figures} locale={locale} file={`${post.id}.md`} />
       <Results results={round.results} locale={locale} />

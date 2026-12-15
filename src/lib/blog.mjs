@@ -92,19 +92,27 @@ export async function seriesPaths(locale) {
   return (await seriesList()).map((series) => ({ params: { series: series.slug }, props: { series, locale } }));
 }
 
+let figuresFiles;   // folder → figures file data, from both collections; built once per build, on each call in dev
+
+/** Every figures file's data, by its folder (a round's or a corpus post's): read once, not per page. */
+async function figuresByFolder() {
+  if (figuresFiles && !import.meta.env.DEV) return figuresFiles;
+  // whole collections, not getEntry, which warns at build for every post without a file in one of the two
+  const entries = (await Promise.all([getCollection("roundFigures"), getCollection("figures")])).flat();
+  figuresFiles = new Map(entries.map((entry) => [folderOf(entry.id), entry.data]));
+  return figuresFiles;
+}
+
 /**
- * What zorzo-site adds to a post (F05-T12), from its figures file, a corpus post's or, when `slug` is a round, the
- * round's: { subtitle?, cover?, figures }, `figures` in page order ([] without a file), each { image, section, alt,
- * caption } with `image` one for both languages or { en, pt } (imageFor). An SVG's image is its file's absolute path,
- * a raster's its ImageMetadata (astro:assets).
+ * What zorzo-site adds to a post (F05-T12) in the page's language, from its figures file, a corpus post's or, when
+ * `slug` is a round, the round's: { subtitle?, cover?, figures }, `subtitle` the locale's text, `cover` { image, alt }
+ * with the locale's alt, `figures` in page order ([] without a file), each { image, section, alt, caption } with
+ * `image` one for both languages or { en, pt } (imageFor). An SVG's image is its file's absolute path, a raster's its
+ * ImageMetadata (astro:assets).
  */
-export async function figuresOf(slug) {
-  const id = `${slug}/figures.yaml`;
-  // filtered collections, not getEntry, which warns at build for every post without a file in one of the two
-  const own = (e) => e.id === id;
-  const [entry] = [...(await getCollection("roundFigures", own)), ...(await getCollection("figures", own))];
-  const { subtitle, cover, figures = [] } = entry?.data ?? {};
-  return { subtitle, cover, figures };
+export async function figuresOf(slug, locale) {
+  const { subtitle, cover, figures = [] } = (await figuresByFolder()).get(slug) ?? {};
+  return { subtitle: subtitle?.[locale], cover: cover && { image: cover.image, alt: cover.alt[locale] }, figures };
 }
 
 /** An image of a figures file in a language: the file itself, or its `locale` file when it has one per language. */

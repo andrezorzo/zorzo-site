@@ -4,10 +4,10 @@
 import { getImage } from "astro:assets";
 import { OG_IMAGE } from "./figures.mjs";
 
-/** The og:image of a cover with its alt text in the page's language: { url, width, height, type, alt }, or undefined. */
-export async function ogImageOf(cover, alt) {
+/** The og:image of a cover { image, alt }, alt in the page's language: { url, width, height, type, alt }, or undefined. */
+export async function ogImageOf(cover) {
   if (!cover || cover.image.format === "svg") return undefined;
   const { width, height, quality, format, type } = OG_IMAGE;
   const image = await getImage({ src: cover.image, width, height, fit: "cover", position: "center", format, quality });
-  return { url: image.src, width, height, type, alt };
+  return { url: image.src, width, height, type, alt: cover.alt };
 }
