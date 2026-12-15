@@ -1,0 +1,22 @@
+# The subtitle and figures of the corpus post how-this-was-built-code-to-merge (F05-T12); the diagrams are drawn by
+# tools/draw_figures.mjs from tools/figures/how-this-was-built-code-to-merge/.
+subtitle:
+  en: "A task from its plan commit to merged code: tests first, a review loop that ends only on a clean round, and a merge by risk tier."
+  pt: "Uma tarefa do plan commit ao código integrado: testes primeiro, um ciclo de revisão que só acaba numa rodada limpa, e um merge por faixa de risco."
+figures:
+  - image: {en: ./vertical-slices-en.svg, pt: ./vertical-slices-pt.svg}
+    section: {en: "Test first: tdd", pt: "O teste primeiro: tdd"}
+    alt:
+      en: "Two ways side by side. Left, horizontal slicing: all the tests, then all the code. Right, one slice at a time: a test, then its code, three times over."
+      pt: "Dois jeitos lado a lado. À esquerda, o fatiamento horizontal: todos os testes, depois todo o código. À direita, uma fatia por vez: um teste, depois o código dele, três vezes."
+    caption:
+      en: "Horizontal slicing against one slice at a time."
+      pt: "Fatiamento horizontal contra uma fatia por vez."
+  - image: {en: ./review-loop-en.svg, pt: ./review-loop-pt.svg}
+    section: {en: "The review loop", pt: "O ciclo de revisão"}
+    alt:
+      en: "The review loop: simplify, then code-review at high, then security-review when the diff needs it. A finding becomes a fix, new code that goes back to simplify; a nit goes to review-nits.md. Only a clean round, with nothing accepted, reaches GitHub."
+      pt: "O ciclo de revisão: simplify, depois code-review no nível high, depois security-review quando o diff pede. Um achado vira uma correção, código novo que volta à simplify; um detalhe menor vai para o review-nits.md. Só uma rodada limpa, sem nada aceito, chega ao GitHub."
+    caption:
+      en: "The review loop, and its only exit."
+      pt: "O ciclo de revisão, e a sua única saída."

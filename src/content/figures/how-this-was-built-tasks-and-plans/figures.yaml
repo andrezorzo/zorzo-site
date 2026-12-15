@@ -1,0 +1,30 @@
+# The subtitle and figures of the corpus post how-this-was-built-tasks-and-plans (F05-T12); the diagrams are drawn
+# by tools/draw_figures.mjs from tools/figures/how-this-was-built-tasks-and-plans/.
+subtitle:
+  en: "From a feature's spec to tasks cut as tracer bullets, planned in waves, each with a plan André approves before any code."
+  pt: "Da spec de uma funcionalidade a tarefas cortadas como tracer bullets, planejadas em ondas, cada uma com um plano que o André aprova antes do código."
+figures:
+  - image: {en: ./tracer-bullet-en.svg, pt: ./tracer-bullet-pt.svg}
+    section: {en: "Tasks: to-tasks", pt: "Tarefas: to-tasks"}
+    alt:
+      en: "Four layers, schema, API, interface and tests, each a row; one task takes a narrow slice down the middle of all four, beside the rest of each layer. One task: a narrow slice through every layer, checked on its own."
+      pt: "Quatro camadas, schema, API, interface e testes, cada uma uma linha; uma tarefa pega uma fatia estreita no meio das quatro, ao lado do resto de cada camada. Uma tarefa: uma fatia estreita por todas as camadas, conferida sozinha."
+    caption:
+      en: "A task as a tracer bullet."
+      pt: "Uma tarefa como tracer bullet."
+  - image: {en: ./waves-en.svg, pt: ./waves-pt.svg}
+    section: {en: "A wave in parallel", pt: "Uma onda em paralelo"}
+    alt:
+      en: "Three waves. Wave 1: task A, which owns the decision. Wave 2: tasks B and C, each in its own worktree, both blocked by A. Wave 3: task D, blocked by B and C. An arrow blocks; the tasks of a wave start together."
+      pt: "Três ondas. Onda 1: a tarefa A, dona da decisão. Onda 2: as tarefas B e C, cada uma no seu worktree, as duas bloqueadas por A. Onda 3: a tarefa D, bloqueada por B e C. Uma seta bloqueia; as tarefas de uma onda começam juntas."
+    caption:
+      en: "Blockers make waves, and a shared decision moves to an earlier task."
+      pt: "Os bloqueios formam ondas, e uma decisão compartilhada vai para uma tarefa anterior."
+  - image: {en: ./task-status-en.svg, pt: ./task-status-pt.svg}
+    section: {en: "Status", pt: "Situação"}
+    alt:
+      en: "A task's states: to do, then in progress with the plan commit, then done with the pull request; from to do or in progress, a task can be cancelled, with a cancelled.md."
+      pt: "As situações de uma tarefa: a fazer, depois em andamento com o plan commit, depois concluída com o pull request; de a fazer ou em andamento, uma tarefa pode ser cancelada, com um cancelled.md."
+    caption:
+      en: "A task's status, and what moves it."
+      pt: "A situação de uma tarefa, e o que a muda."
