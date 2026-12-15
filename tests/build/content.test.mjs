@@ -76,7 +76,12 @@ describe("a post", () => {
   }
 
   test("refuses a TOML front matter", () => {
-    refuses((r) => writeFileSync(post(r, "en"), '+++\ntitle = "Which model routes the questions"\ndate = 2026-12-04\nlang = "en"\nreviewed_by_owner = true\n+++\nText.\n'), "post-en.md", "the front matter must be YAML");
+    // the round's figures file goes too, or its section check (the new text has no heading of a figure's section)
+    // could be the one to report: the collections sync in parallel
+    refuses((r) => {
+      rmSync(path.join(r, FIRST, "figures.yaml"));
+      writeFileSync(post(r, "en"), '+++\ntitle = "Which model routes the questions"\ndate = 2026-12-04\nlang = "en"\nreviewed_by_owner = true\n+++\nText.\n');
+    }, "post-en.md", "the front matter must be YAML");
   });
 
   test("refuses raw HTML in a text", () => {
@@ -285,7 +290,11 @@ describe("a corpus post", () => {
   });
 
   test("refuses a corpus post without its other language", () => {
-    refusesPosts(({ corpus }) => rmSync(corpus("notes-on-the-site-pt.md")), "notes-on-the-site-en.md");
+    // its figures folder goes too, or the figures check (a folder without its post) could be the one to report
+    refusesPosts(({ corpus, figures }) => {
+      rmSync(path.join(figures, "notes-on-the-site"), { recursive: true });
+      rmSync(corpus("notes-on-the-site-pt.md"));
+    }, "notes-on-the-site-en.md");
   });
 
   test("refuses a corpus post whose twin isn't a post", () => {
@@ -297,7 +306,11 @@ describe("a corpus post", () => {
   });
 
   test("refuses a corpus post named like a round", () => {
-    refusesPosts(({ corpus }) => rebase(corpus, "notes-on-the-site", FIRST), FIRST);
+    // its figures folder goes too, or the figures check (a folder without its post) could be the one to report
+    refusesPosts(({ corpus, figures }) => {
+      rmSync(path.join(figures, "notes-on-the-site"), { recursive: true });
+      rebase(corpus, "notes-on-the-site", FIRST);
+    }, FIRST);
   });
 });
 
@@ -416,6 +429,7 @@ describe("a post's figures", () => {
     ["an animation with a repeatDur", (f) => edit(svg(f, MOVING), 'begin="indefinite"', 'begin="indefinite" repeatDur="60s"'), ["figure 3", 'with repeatDur="60s"']],
     ["an animation with an end", (f) => edit(svg(f, MOVING), 'begin="indefinite"', 'begin="indefinite" end="60s"'), ["figure 3", 'with end="60s"']],
     ["an animation whose repeatCount is no number", (f) => edit(svg(f, MOVING), 'begin="indefinite"', 'begin="indefinite" repeatCount="abc"'), ["figure 3", 'repeatCount="abc"']],
+    ["an <animateMotion> with no dur (it would never end)", (f) => edit(svg(f, MOVING), 'begin="indefinite" dur="4.2s" fill="freeze" path=', 'begin="indefinite" fill="freeze" path='), ["figure 3", "an <animateMotion> with no dur"]],
     ["an animation that ends after MOTION_MAX_SECONDS", (f) => writeFileSync(svg(f, MOVING), readFileSync(svg(f, MOVING), "utf8").replaceAll('dur="4.2s"', 'dur="5.5s"')), "figure 3"],
     ["a cover with an empty alt text", (f) => edit(figuresFile(f), 'en: "A test cover of ribbons of light"', 'en: ""'), "cover"],
     ["a cover whose image is missing", (f) => rmSync(path.join(dir(f), "cover.webp")), "cover"],
@@ -474,9 +488,14 @@ describe("a post's figures", () => {
       assert.ok(findings.some((f) => f.includes(why)), `expected "${why}":\n${findings.join("\n")}`);
     });
   }
-  test("the scan refuses text before the <svg> root and a second root", () => {
+  test("the scan refuses text before the <svg> root, a second root and markup the parser drops", () => {
     for (const [text, why] of [[`hi${clean}`, "outside a <text> element"], [`${clean}${clean}`, "no single <svg> element"], [`<!DOCTYPE html>${clean}`, "markup the parser drops"],
-      [clean.replace("</svg>", "<g><!DOCTYPE x></g></svg>"), "markup the parser drops"], [clean.replace("</svg>", "</p></svg>"), "markup the parser drops"]]) {
+      [clean.replace("</svg>", "<g><!DOCTYPE x></g></svg>"), "markup the parser drops"], [clean.replace("</svg>", "</p></svg>"), "markup the parser drops"],
+      // an element left open has no end tag: what it holds is still checked
+      [clean.replace("</svg>", "<g></bogus><!DOCTYPE x></svg>"), "markup the parser drops"], [clean.replace("</svg>", "</bogus>"), "markup inside text"],
+      // markup dropped between two runs of text leaves one merged text node, its source holding the `<`
+      [clean.replace("</svg>", '<text class="dg-s" x="1" y="20" font-size="14">a</bogus>b<!DOCTYPE html>c</text></svg>'), "markup inside text"],
+      [clean.replace("</svg>", "<g>\n</div>\n</g></svg>"), "markup inside text"]]) {
       const findings = svgFindings(text, "x.svg");
       assert.ok(findings.some((f) => f.includes(why)), `expected "${why}":\n${findings.join("\n")}`);
     }

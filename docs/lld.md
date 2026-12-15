@@ -655,13 +655,15 @@ this code, are in zorzo-api `docs/lld.md`, "Published data", "Corpus posts on th
   `animate`, each with its own attributes; so no `<script>`, `<style>`, `<a>`, `<image>`, `on…`, `style`,
   `xml:base` or `xlink:href`), naming it; an allowed attribute's value must have the form the generator writes
   (numbers, path data, `dg`/`dg-*` classes, `fill` `none`, `freeze` or `url(#…)`). Also refused: a comment (`<?`
-  and `<!` markup read as one included) or CDATA section, text outside a `<text>` element, an `href` or `url(` that
+  and `<!` markup read as one included), a `<` in a text node's source (the generator writes it as `&lt;`, so it is a
+  CDATA section, or markup the parser dropped between two runs of text and merged them over), text outside a `<text>`
+  element, an `href` or `url(` that
   isn't a fragment of its own ids. It is also refused for an id without the prefix
   `<folder>-<name>-` (`<name>` the file's name without `-en` / `-pt`), no `viewBox` or one wider than
   `DIAGRAM_MAX_WIDTH`, a `font-size` under `DIAGRAM_MIN_FONT`, an animation (`animate`, `animateMotion`,
   `animateTransform`, `animateColor`, `set`, any case) other than `animateMotion` that names no `attributeName` or one that isn't `opacity` (the only one
   `tools/draw_figures.mjs` animates; SMIL could otherwise rewrite an `href` or an `on…`), whose `begin` isn't exactly
-  `indefinite` (a syncbase begin, `<id>.begin` / `<id>.end` with an offset or not, included), has a `repeatDur` or an `end` (the active duration counted is `dur` ×
+  `indefinite` (a syncbase begin, `<id>.begin` / `<id>.end` with an offset or not, included), has no `dur` (with none it never ends), has a `repeatDur` or an `end` (the active duration counted is `dur` ×
   `repeatCount`), a `repeatCount` that is `indefinite` or no finite positive number, ends after
   `MOTION_MAX_SECONDS`, or a file over
   `FIGURE_SVG_MAX_BYTES`. A post or round with no figures file builds: no cover of its own, no subtitle, no figure.

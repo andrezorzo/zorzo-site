@@ -124,7 +124,8 @@ function dropped(fragment, text) {
       const loc = child.sourceCodeLocation;
       if (!loc) continue;
       if (loc.startOffset > at) gaps.push(text.slice(at, loc.startOffset));
-      if (loc.startTag && loc.endTag) walk(child, loc.startTag.endOffset, loc.endTag.startOffset);
+      // an element left open (closed by its parent's end tag or at the end) has no endTag: its content runs to its end
+      if (loc.startTag) walk(child, loc.startTag.endOffset, loc.endTag?.startOffset ?? loc.endOffset);
       at = Math.max(at, loc.endOffset);
     }
     if (to > at) gaps.push(text.slice(at, to));
@@ -155,7 +156,8 @@ function parseSvg(text) {
  * What breaks the SVG rules in `text`, the file `file` (docs/lld.md, "Blog", "Figures"), as messages naming it; []
  * when it keeps them. The text is parsed as the page will read it (parseSvg), and must parse with no error into one
  * <svg> root, holding only the elements and attributes in ELEMENTS (all in the SVG namespace), each value of the
- * form the generator writes (VALUES), text only in <text>, no comment, CDATA section or markup the parser drops; every `href` and `url()` a
+ * form the generator writes (VALUES), text only in <text>, no comment, CDATA section or markup the parser drops (no `<`
+ * in any text node's source); every `href` and `url()` a
  * fragment of its own ids, every id starting with `prefix`, a viewBox at most DIAGRAM_MAX_WIDTH wide, no font size
  * under DIAGRAM_MIN_FONT, animations under the motion rules (motionFindings), at most FIGURE_SVG_MAX_BYTES. The
  * page inlines this same tree (inlineSvg).
@@ -183,7 +185,10 @@ function checkSvg(text, file, { prefix = "" } = {}) {
     if (node.nodeName === "#comment") say(`a comment, or <? or <! markup the parser reads as one: <!--${node.data.slice(0, 40)}-->`);
     if (node.nodeName === "#text") {
       const { startOffset, endOffset } = node.sourceCodeLocation ?? {};
-      if (text.slice(startOffset, endOffset).includes("<![CDATA[")) say("a CDATA section");
+      // the generator writes `<` in text as &lt;: a `<` in a text node's source is a CDATA section, or markup the
+      // parser dropped between two runs of text, which it then merged into this one node
+      const source = text.slice(startOffset, endOffset);
+      if (source.includes("<")) say(`a CDATA section or markup inside text: ${JSON.stringify(source.trim().slice(0, 40))}`);
       const inText = node.parentNode.tagName === "text" && node.parentNode.namespaceURI === NS.SVG;
       if (!inText && node.value.trim()) say(`the text ${JSON.stringify(node.value.trim().slice(0, 40))} outside a <text> element`);
     }
@@ -227,7 +232,7 @@ function checkSvg(text, file, { prefix = "" } = {}) {
  * The rules of a figure's animations: each but <animateMotion> names the attribute it changes, one in ANIMATED (SMIL
  * could rewrite an href or an `on…`), begins exactly `indefinite` (a script starts it; a syncbase begin is refused
  * too, as Chromium reads the first `-` of a prefixed id as an offset), has no `repeatDur` or `end`, repeats a
- * positive number of times, and ends within MOTION_MAX_SECONDS of its start.
+ * positive number of times, has a dur (with none it never ends), and ends within MOTION_MAX_SECONDS of its start.
  */
 function motionFindings(fragment) {
   const findings = [];
@@ -238,6 +243,8 @@ function motionFindings(fragment) {
       const changes = target === undefined ? "names no attributeName" : `changes ${target}`;
       findings.push(`an <${name}> that ${changes}; an animation may change only ${[...ANIMATED].join(", ")}`);
     }
+    // with no dur an animation's simple duration is indefinite (<animateMotion>'s too): it would never end
+    if (attr(a, "dur") === undefined) findings.push(`an <${name}> with no dur: an animation without one never ends`);
     const begin = attr(a, "begin");
     if (begin !== "indefinite") {
       const written = begin === undefined ? "no begin" : `begin="${begin}"`;
@@ -252,8 +259,8 @@ function motionFindings(fragment) {
     if (repeatText === "indefinite") findings.push("an animation that repeats forever");
     else if (!(repeat > 0 && Number.isFinite(repeat))) findings.push(`a repeatCount that is no positive number (repeatCount="${repeatText}")`);
     const durText = attr(a, "dur");
-    const dur = durText === undefined ? 0 : seconds(durText);
-    if (Number.isNaN(dur)) findings.push(`an animation duration that is no clock value (dur="${durText}")`);
+    const dur = seconds(durText);
+    if (durText !== undefined && Number.isNaN(dur)) findings.push(`an animation duration that is no clock value (dur="${durText}")`);
     const end = dur * repeat;
     if (!counted.length && Number.isFinite(end) && end > MOTION_MAX_SECONDS + 1e-9) {
       findings.push(`an animation that ends at ${end}s, after ${MOTION_MAX_SECONDS}s`);
