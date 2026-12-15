@@ -88,7 +88,7 @@ async function expectAuthorNamed(page: Page, path: string) {
   await expect(page.locator("footer", { hasText: AUTHOR }), path).toHaveCount(1);
 }
 
-async function expectPhotoFromTheSite(page: Page, path: string) {
+async function expectPhotoFromTheSite(page: Page, path: string, checkedFiles: Set<string>) {
   await page.goto(path);
   const photo = page.locator(".post-hero .post-author img");
   await expect.poll(() => photo.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0), path).toBe(true);
@@ -105,6 +105,9 @@ async function expectPhotoFromTheSite(page: Page, path: string) {
   expect(candidates.map((c) => c.density).sort(), path).toEqual(["1x", "2x"]);
   for (const { url } of candidates) {
     expect(onSite(url), `${path}: ${url}`).toBe(true);
+    // every post links the same two files: fetch and decode each once
+    if (checkedFiles.has(url)) continue;
+    checkedFiles.add(url);
     const response = await page.request.get(new URL(url, page.url()).href);
     expect(response.headers()["content-type"], url).toBe("image/webp");
     expect((await response.body()).length, url).toBeLessThanOrEqual(PHOTO_MAX_BYTES);
@@ -127,7 +130,8 @@ for (const [width, height] of [[1440, 900], [360, 740]]) {
     });
 
     test(`the author's photo comes from the site at the size it shows, at ${width} px`, async ({ page }) => {
-      for (const path of await everyPost(page)) await expectPhotoFromTheSite(page, path);
+      const checkedFiles = new Set<string>();
+      for (const path of await everyPost(page)) await expectPhotoFromTheSite(page, path, checkedFiles);
     });
   });
 }

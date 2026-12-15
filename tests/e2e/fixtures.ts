@@ -164,7 +164,7 @@ export const treeText = (page: Page, selector: string, index = 0) => withNode(pa
 export const markContent = (locator: Locator) => locator.evaluate((el) => getComputedStyle(el, "::before").content);
 
 /** A post page's path: a round or a corpus post, in either language (not the index or a series page). */
-export const POST_PATH = /^(\/pt)?\/blog\/(?!series\/)[^/]+\/$/;
+const POST_PATH = /^(\/pt)?\/blog\/(?!series\/)[^/]+\/$/;
 
 /** Every post page the English and the Portuguese blog index link (in their `main`), once each. */
 export async function indexedPostPaths(page: Page) {
