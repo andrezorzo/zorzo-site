@@ -430,6 +430,7 @@ describe("a post's figures", () => {
     ["an animation with an end", (f) => edit(svg(f, MOVING), 'begin="indefinite"', 'begin="indefinite" end="60s"'), ["figure 3", 'with end="60s"']],
     ["an animation whose repeatCount is no number", (f) => edit(svg(f, MOVING), 'begin="indefinite"', 'begin="indefinite" repeatCount="abc"'), ["figure 3", 'repeatCount="abc"']],
     ["an <animateMotion> with no dur (it would never end)", (f) => edit(svg(f, MOVING), 'begin="indefinite" dur="4.2s" fill="freeze" path=', 'begin="indefinite" fill="freeze" path='), ["figure 3", "an <animateMotion> with no dur"]],
+    ["an <animateMotion> with a zero dur (it would never end either)", (f) => edit(svg(f, MOVING), 'begin="indefinite" dur="4.2s" fill="freeze" path=', 'begin="indefinite" dur="0s" fill="freeze" path='), ["figure 3", "a dur of zero"]],
     ["an animation that ends after MOTION_MAX_SECONDS", (f) => writeFileSync(svg(f, MOVING), readFileSync(svg(f, MOVING), "utf8").replaceAll('dur="4.2s"', 'dur="5.5s"')), "figure 3"],
     ["a cover with an empty alt text", (f) => edit(figuresFile(f), 'en: "A test cover of ribbons of light"', 'en: ""'), "cover"],
     ["a cover whose image is missing", (f) => rmSync(path.join(dir(f), "cover.webp")), "cover"],

@@ -232,7 +232,7 @@ function checkSvg(text, file, { prefix = "" } = {}) {
  * The rules of a figure's animations: each but <animateMotion> names the attribute it changes, one in ANIMATED (SMIL
  * could rewrite an href or an `on…`), begins exactly `indefinite` (a script starts it; a syncbase begin is refused
  * too, as Chromium reads the first `-` of a prefixed id as an offset), has no `repeatDur` or `end`, repeats a
- * positive number of times, has a dur (with none it never ends), and ends within MOTION_MAX_SECONDS of its start.
+ * positive number of times, has a positive dur (with none, or zero, it never ends), and ends within MOTION_MAX_SECONDS of its start.
  */
 function motionFindings(fragment) {
   const findings = [];
@@ -261,6 +261,8 @@ function motionFindings(fragment) {
     const durText = attr(a, "dur");
     const dur = seconds(durText);
     if (durText !== undefined && Number.isNaN(dur)) findings.push(`an animation duration that is no clock value (dur="${durText}")`);
+    // SMIL needs dur > 0: a zero dur is treated as none, so the animation would never end either
+    else if (durText !== undefined && !(dur > 0)) findings.push(`an <${name}> with a dur of zero (dur="${durText}"): it would never end`);
     const end = dur * repeat;
     if (!counted.length && Number.isFinite(end) && end > MOTION_MAX_SECONDS + 1e-9) {
       findings.push(`an animation that ends at ${end}s, after ${MOTION_MAX_SECONDS}s`);

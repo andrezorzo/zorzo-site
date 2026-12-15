@@ -663,7 +663,7 @@ this code, are in zorzo-api `docs/lld.md`, "Published data", "Corpus posts on th
   `DIAGRAM_MAX_WIDTH`, a `font-size` under `DIAGRAM_MIN_FONT`, an animation (`animate`, `animateMotion`,
   `animateTransform`, `animateColor`, `set`, any case) other than `animateMotion` that names no `attributeName` or one that isn't `opacity` (the only one
   `tools/draw_figures.mjs` animates; SMIL could otherwise rewrite an `href` or an `on…`), whose `begin` isn't exactly
-  `indefinite` (a syncbase begin, `<id>.begin` / `<id>.end` with an offset or not, included), has no `dur` (with none it never ends), has a `repeatDur` or an `end` (the active duration counted is `dur` ×
+  `indefinite` (a syncbase begin, `<id>.begin` / `<id>.end` with an offset or not, included), has no positive `dur` (with none, or a zero one, it never ends), has a `repeatDur` or an `end` (the active duration counted is `dur` ×
   `repeatCount`), a `repeatCount` that is `indefinite` or no finite positive number, ends after
   `MOTION_MAX_SECONDS`, or a file over
   `FIGURE_SVG_MAX_BYTES`. A post or round with no figures file builds: no cover of its own, no subtitle, no figure.
