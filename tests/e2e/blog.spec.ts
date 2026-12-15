@@ -138,6 +138,7 @@ test.describe("on a 360 px screen", () => {
       expect(cut).toEqual([]);
     }
     // the wide table scrolls inside its own box instead
+    await page.goto(`/blog/${FIRST}/`);
     const box = page.locator(".post .table-scroll").first();
     const [inner, outer] = await box.evaluate((el) => [el.scrollWidth, el.clientWidth]);
     expect(inner).toBeGreaterThan(outer);

@@ -79,10 +79,19 @@ export function linkHosts() {
 }
 
 let commit = null;
+// ZORZO_API_COMMIT: the commit of the checkout a copied domain folder came from (the browser tests' build,
+// tools/build-test.mjs), recorded as is
+const RECORDED = /^[0-9a-f]{40}(-dirty)?$/;
 
 /** The checkout's commit, with "-dirty" when the domain folder has uncommitted changes; no commit, no build. */
 export function apiCommit() {
   if (commit) return commit;
+  const given = process.env.ZORZO_API_COMMIT;
+  if (given !== undefined) {
+    if (!RECORDED.test(given)) throw new Error(`zorzo-api: ZORZO_API_COMMIT is not a commit (40 hex characters, -dirty allowed)`);
+    commit = given;
+    return commit;
+  }
   const dir = apiDir();
   const git = (...args) => execFileSync("git", ["-C", dir, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
   let head, status, top;
