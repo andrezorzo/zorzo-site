@@ -12,8 +12,10 @@
 // A spec's default export: { height, posts?, boxes, arrows?, groups?, notes?, motion? }
 //   posts:  the bases it is drawn for (default: its folder's name); one spec may serve two posts
 //   boxes:  [{ id, x, y, w, h, label: {en, pt}, sub?: {en, pt}, tone?, glow? }]
-//   arrows: [{ from, to, fromSide?, toSide?, via?: [[x, y]], tone?, label?: {en, pt}, at?: [x, y], dashed? }]
-//   groups: [{ x, y, w, h, label?: {en, pt}, tone? }]           (dashed frames, drawn first)
+//   arrows: [{ from, to, fromSide?, toSide?, start?: [x, y], end?: [x, y], via?: [[x, y]], tone?, label?: {en, pt},
+//             at?: [x, y], anchor?, dashed? }]   (`start` / `end` a point instead of a box, such as a group's edge)
+//   groups: [{ x, y, w, h, label?: {en, pt}, labelAt?, tone? }]  (dashed frames, drawn first; label at the top-left,
+//                                                                or the bottom-left with labelAt: "bottom")
 //   notes:  [{ x, y, text: {en, pt}, tone?, anchor?, width? }]   (free text, wrapped at `width` units)
 //   motion: { order: [box ids], seconds }                        (the dot's path and one pass's length)
 // tone: "mint", "lilac", "amber" (the one thing to notice) or "plain".
@@ -93,7 +95,8 @@ export function drawFigure(spec, { base, name, lang }) {
 
   for (const g of spec.groups ?? []) {
     const d = pathOf(gen.rectangle(g.x, g.y, g.w, g.h, { ...ROUGH, seed: seed(), roughness: 0.6 }));
-    const label = g.label ? text(g.x + PAD, g.y + PAD + BASELINE, wrap(g.label[lang], Math.floor((g.w - 2 * PAD) / ADVANCE), `${where}: a group`), "dg-s", "start") : "";
+    const labelY = g.labelAt === "bottom" ? g.y + g.h - PAD - LINE + BASELINE : g.y + PAD + BASELINE;
+    const label = g.label ? text(g.x + PAD, labelY, wrap(g.label[lang], Math.floor((g.w - 2 * PAD) / ADVANCE), `${where}: a group`), "dg-s", "start") : "";
     out.push(`<g class="dg-group dg-${g.tone ?? "plain"}"><path class="dg-line" d="${d}" fill="none" stroke-width="1" stroke-dasharray="5 5"/>${label}</g>`);
   }
 
@@ -102,12 +105,14 @@ export function drawFigure(spec, { base, name, lang }) {
   const center = (b) => [b.x + b.w / 2, b.y + b.h / 2];
   const arrowIds = [];
   (spec.arrows ?? []).forEach((a, i) => {
-    const from = boxes.get(a.from), to = boxes.get(a.to);
+    // an end is a box (`from`, `to`, with an optional side) or a point (`start`, `end`), such as a group's edge
+    const point = (p) => ({ x: p[0], y: p[1], w: 0, h: 0 });
+    const from = a.start ? point(a.start) : boxes.get(a.from), to = a.end ? point(a.end) : boxes.get(a.to);
     if (!from || !to) throw new Error(`${where}: arrow ${i + 1} names a box that doesn't exist`);
     const [fx, fy] = center(from), [tx, ty] = center(to);
     const vertical = Math.abs(ty - fy) >= Math.abs(tx - fx);
-    const start = side(from, a.fromSide ?? (vertical ? (ty > fy ? "b" : "t") : (tx > fx ? "r" : "l")));
-    const end = side(to, a.toSide ?? (vertical ? (ty > fy ? "t" : "b") : (tx > fx ? "l" : "r")));
+    const start = a.start ?? side(from, a.fromSide ?? (vertical ? (ty > fy ? "b" : "t") : (tx > fx ? "r" : "l")));
+    const end = a.end ?? side(to, a.toSide ?? (vertical ? (ty > fy ? "t" : "b") : (tx > fx ? "l" : "r")));
     const points = [start, ...(a.via ?? []), end];
     const opts = { ...ROUGH, seed: seed(), disableMultiStroke: true };
     const body = points.length > 2 ? gen.curve(points, opts) : gen.line(...start, ...end, opts);
