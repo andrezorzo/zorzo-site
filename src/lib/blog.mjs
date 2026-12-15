@@ -2,7 +2,7 @@
 // language and its results files; and the corpus posts (zorzo-api F04-T09), one per pair, with its series and its
 // figures. The content sync has already refused anything that breaks a rule.
 
-import { getCollection, getEntry } from "astro:content";
+import { getCollection } from "astro:content";
 import { slugOf } from "./slug.mjs";
 import { byText } from "./sort.mjs";
 
@@ -100,7 +100,9 @@ export async function seriesPaths(locale) {
  */
 export async function figuresOf(slug) {
   const id = `${slug}/figures.yaml`;
-  const entry = (await getEntry("roundFigures", id)) ?? (await getEntry("figures", id));
+  // filtered collections, not getEntry, which warns at build for every post without a file in one of the two
+  const own = (e) => e.id === id;
+  const [entry] = [...(await getCollection("roundFigures", own)), ...(await getCollection("figures", own))];
   const { subtitle, cover, figures = [] } = entry?.data ?? {};
   return { subtitle, cover, figures };
 }
