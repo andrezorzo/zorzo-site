@@ -16,3 +16,6 @@ dist-test/
 .zorzo-api/
 # wrangler's local folder, from a manual npx wrangler run here (the edge tests keep theirs in .test-tmp/)
 .wrangler/
+
+# the owner's generated covers before tools/import_cover.mjs imports them (F05-T12)
+/covers-inbox/
