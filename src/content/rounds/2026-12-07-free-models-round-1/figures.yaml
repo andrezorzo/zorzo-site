@@ -1,0 +1,23 @@
+# The subtitle and figures of the round post 2026-12-07-free-models-round-1 (F05-T12). The diagrams are drawn by
+# tools/draw_figures.mjs: round-run from tools/figures/evals-model-rounds/ (shared with that post), chosen-order from
+# tools/figures/2026-12-07-free-models-round-1/. Names only: the measurements' tables carry every number.
+subtitle:
+  en: "Nine free models, three steps, one round: how each chain's order was measured, and the order chosen."
+  pt: "Nove modelos gratuitos, três etapas, uma rodada: como a ordem de cada cadeia foi medida, e a ordem escolhida."
+figures:
+  - image: {en: ./round-run-en.svg, pt: ./round-run-pt.svg}
+    section: {en: "What I measured", pt: "O que eu medi"}
+    alt:
+      en: "A free candidate first passes the probe, every call of its step in English and Portuguese. It then runs alone in its step, with no paid model behind it, while the other steps keep the production chain. Its run writes a results file with no question or answer text."
+      pt: "Um candidato gratuito primeiro passa pela sonda, toda chamada da sua etapa em inglês e em português. Depois roda sozinho na sua etapa, sem modelo pago atrás, enquanto as outras etapas mantêm a cadeia de produção. A rodada dele grava um arquivo de resultados sem texto de pergunta ou resposta."
+    caption:
+      en: "How each candidate was measured."
+      pt: "Como cada candidato foi medido."
+  - image: {en: ./chosen-order-en.svg, pt: ./chosen-order-pt.svg}
+    section: {en: "The chosen order", pt: "A ordem escolhida"}
+    alt:
+      en: "Three chains in order. Route: gpt-oss-20b, gpt-oss-120b, qwen3.8-27b, gemini-3.5-flash-lite. Answer: gpt-oss-120b, gpt-oss-20b, gemini-3.1-flash-lite, qwen3.8-27b. Judge: gpt-oss-120b, gemini-3.1-flash-lite, gpt-oss-20b, qwen3.8-27b. The Groq models are mint, Google's lilac, and each chain ends in the paid gpt-oss-120b on OpenRouter, in amber."
+      pt: "Três cadeias em ordem. Route: gpt-oss-20b, gpt-oss-120b, qwen3.8-27b, gemini-3.5-flash-lite. Answer: gpt-oss-120b, gpt-oss-20b, gemini-3.1-flash-lite, qwen3.8-27b. Judge: gpt-oss-120b, gemini-3.1-flash-lite, gpt-oss-20b, qwen3.8-27b. Os modelos do Groq em verde-menta, os do Google em lilás, e cada cadeia termina no gpt-oss-120b pago, no OpenRouter, em âmbar."
+    caption:
+      en: "The order chosen for each step's chain."
+      pt: "A ordem escolhida para a cadeia de cada etapa."

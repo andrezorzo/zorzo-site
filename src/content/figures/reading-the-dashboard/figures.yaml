@@ -1,0 +1,16 @@
+# The subtitle and figures of the corpus post reading-the-dashboard (F05-T12). The diagram is drawn by
+# tools/draw_figures.mjs from tools/figures/reading-the-dashboard/.
+subtitle:
+  en: "The site's public dashboard: its five pages, what each one shows, and where every figure on them comes from."
+  pt: "O painel público do site: suas cinco páginas, o que cada uma mostra e de onde vem cada número nelas."
+figures:
+  # The pages / As páginas: the capture dashboard-pages (the overview's top with its tabs), per language, comes
+  # with the capture run (zorzo-api tools/browser-check/figures.mjs).
+  - image: {en: ./dashboard-data-en.svg, pt: ./dashboard-data-pt.svg}
+    section: {en: "Where the data comes from", pt: "De onde vêm os dados"}
+    alt:
+      en: "The API, the evals and the ingest each write rows to Postgres; the dashboard only reads them, on its five pages: Overview, Trace, Evals, Defenses and Sources."
+      pt: "A API, as evals e o ingest gravam linhas no Postgres; o painel só as lê, nas suas cinco páginas: Visão geral, Trace, Avaliações, Defesas e Fontes."
+    caption:
+      en: "Who writes the data, and the pages that read it."
+      pt: "Quem grava os dados, e as páginas que os leem."

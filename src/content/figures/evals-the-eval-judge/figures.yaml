@@ -1,0 +1,22 @@
+# The subtitle and figures of the corpus post evals-the-eval-judge (F05-T12). The diagrams are drawn by
+# tools/draw_figures.mjs from tools/figures/evals-the-eval-judge/.
+subtitle:
+  en: "The eval judge scores the eval runs: one pinned model, checked against André's own labels, and never changed together with the models."
+  pt: "O juiz das evals pontua as rodadas de avaliação: um modelo fixo, conferido com os rótulos do próprio André, e nunca trocado junto com os modelos."
+figures:
+  - image: {en: ./two-judges-en.svg, pt: ./two-judges-pt.svg}
+    section: {en: "Two models that judge", pt: "Dois modelos que julgam"}
+    alt:
+      en: "Two paths. On every answer, part of the agent: the answer goes to the answer's judge, then to the visitor. In eval runs only, part of the ruler: a case's answer goes to the eval judge, which gives the run's scores and never touches a visitor's answer."
+      pt: "Dois caminhos. Em toda resposta, como parte do agente: a resposta vai ao juiz da resposta e depois ao visitante. Só nas evals, como parte da régua: a resposta de um caso vai ao juiz das evals, que dá as notas da rodada e nunca toca a resposta de um visitante."
+    caption:
+      en: "The answer's judge and the eval judge."
+      pt: "O juiz da resposta e o juiz das evals."
+  - image: {en: ./one-change-en.svg, pt: ./one-change-pt.svg}
+    section: {en: "One change at a time", pt: "Uma mudança de cada vez"}
+    alt:
+      en: "A two-by-two of what changed against what activation decides. Same judge, with the same or new models: the run decides. New judge with the same models: only if it agrees with André. New judge with new models: refused, since a better score couldn't tell a better model from a softer ruler."
+      pt: "Uma tabela dois por dois do que mudou contra o que a ativação decide. Mesmo juiz, com os mesmos modelos ou modelos novos: a rodada decide. Juiz novo com os mesmos modelos: só se concorda com André. Juiz novo com modelos novos: recusada, porque uma nota melhor não diria se o modelo melhorou ou se a régua ficou mais branda."
+    caption:
+      en: "A new eval judge and new models never go live together."
+      pt: "Um juiz das evals novo e modelos novos nunca vão ao ar juntos."

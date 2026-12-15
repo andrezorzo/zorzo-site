@@ -1,0 +1,14 @@
+# The subtitle and figure of the corpus post evals-the-activation-gate (F05-T12). The diagram is drawn by
+# tools/draw_figures.mjs from tools/figures/evals-the-activation-gate/.
+subtitle:
+  en: "How a new corpus version goes from André's documents to the live site, and the one check it must pass to get there."
+  pt: "Como uma versão nova do corpus vai dos documentos de André ao site no ar, e a única checagem que precisa passar para chegar lá."
+figures:
+  - image: {en: ./activation-gate-en.svg, pt: ./activation-gate-pt.svg}
+    section: {en: "Activation", pt: "Ativação"}
+    alt:
+      en: "A candidate, stored but never served, goes live only through its pre-release run, which must pass, be of this same version, be made in production with the live models config and the repository's eval set, and be its latest stored run. Then activation, one transaction, makes it the one live version, and the brain's data is published to R2. Any other run refuses it, and the version stays a candidate."
+      pt: "Uma candidata, guardada mas nunca servida, só vai ao ar pela sua rodada de pré-lançamento, que precisa ser aprovada, ser desta mesma versão, feita em produção com os modelos que vão ao ar e o eval set do repositório, e ser a última rodada guardada. Então a ativação, uma transação, a torna a única versão no ar, e os dados do cérebro são publicados no R2. Qualquer outra rodada a recusa, e a versão segue candidata."
+    caption:
+      en: "The activation gate."
+      pt: "O gate de ativação."
