@@ -19,9 +19,9 @@ const post = round.posts[locale];
 const path = `/blog/${round.name}/`;
 const { html, toc } = withHeadingIds(renderedHtml(post), post.rendered.metadata.headings, `${post.id}.md`);
 ---
-<BlogShell locale={locale} path={path} title={post.data.title} description={post.data.title} ogType="article">
+<BlogShell locale={locale} path={path} title={post.data.title} description={post.data.title} ogType="article" footer={false}>
   <article class="post">
-    <PostHero kind={t.rounds} date={{ datetime: round.date, text: round.date }} title={post.data.title} />
+    <PostHero kind={t.rounds} date={{ datetime: round.date, text: round.date }} title={post.data.title} locale={locale} />
     <PostBody toc={[...toc, { id: RESULTS_ID, text: t.results }]} locale={locale}>
       <div class="doc" set:html={html} />
       <Results results={round.results} locale={locale} />

@@ -1,0 +1,25 @@
+---
+// A post's author in its hero (F05-T15; docs/lld.md, "Blog"): his photo, name and role line, after the title and
+// the series line. The photo goes through Astro's image service at the size it shows (40 px, 1x and 2x WebP under
+// /_astro/), drawn round by the styles; the source file is never sent. The name is text here; the links to him are
+// at the end of the post (PostByline).
+import { Image } from "astro:assets";
+import photo from "../assets/author-photo.jpeg";
+import { strings } from "../i18n/index.mjs";
+import type { Locale } from "../i18n/locale";
+import { AUTHOR } from "../lib/site.mjs";
+
+// the avatar's size in CSS px, as the styles draw it (2.5rem)
+const AVATAR_PX = 40;
+
+interface Props { locale: Locale }
+const { locale } = Astro.props;
+const t = strings[locale].blog.author;
+---
+<div class="post-author">
+  <Image class="post-avatar" src={photo} alt={t.photo} width={AVATAR_PX} height={AVATAR_PX} densities={[1, 2]} loading="eager" />
+  <div>
+    <p class="post-author-name">{AUTHOR}</p>
+    <p class="post-author-role">{t.role}</p>
+  </div>
+</div>

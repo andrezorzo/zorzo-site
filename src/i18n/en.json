@@ -64,6 +64,12 @@
     "home": "Back to the home page"
   },
   "blog": {
+    "author": {
+      "role": "Senior Backend Engineer | Python, AWS, Distributed Systems | LLM Integrations & MCP",
+      "photo": "Photo of André de Castro Zorzo",
+      "linkedin": "LinkedIn profile",
+      "github": "GitHub profile"
+    },
     "blurb": "Build notes: what I measured, what I got wrong, what changed.",
     "posts": "How it works",
     "rounds": "Model rounds",
