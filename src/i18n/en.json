@@ -99,6 +99,8 @@
     "notMeasured": "not measured",
     "none": "none",
     "kinds": { "rate_limited": "rate limited", "timeout": "timeout", "empty": "empty", "schema_miss": "schema miss", "other": "other" },
-    "decimal": "."
+    "decimal": ".",
+    "cover": { "defaultAlt": "Mint and lilac ribbons of light over a dark background" },
+    "figure": { "replay": "Play again" }
   }
 }

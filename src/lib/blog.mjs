@@ -92,10 +92,21 @@ export async function seriesPaths(locale) {
   return (await seriesList()).map((series) => ({ params: { series: series.slug }, props: { series, locale } }));
 }
 
-/** A corpus post's figures, in page order: [{ image, section: { en, pt }, alt: { en, pt }, caption? }]. */
+/**
+ * What zorzo-site adds to a post (F05-T12), from its figures file, a corpus post's or, when `slug` is a round, the
+ * round's: { subtitle?, cover?, figures }, `figures` in page order ([] without a file), each { image, section, alt,
+ * caption } with `image` one for both languages or { en, pt } (imageFor). An SVG's image is its file's absolute path,
+ * a raster's its ImageMetadata (astro:assets).
+ */
 export async function figuresOf(slug) {
-  return (await getEntry("figures", `${slug}/figures.yaml`))?.data.figures ?? [];
+  const id = `${slug}/figures.yaml`;
+  const entry = (await getEntry("roundFigures", id)) ?? (await getEntry("figures", id));
+  const { subtitle, cover, figures = [] } = entry?.data ?? {};
+  return { subtitle, cover, figures };
 }
+
+/** An image of a figures file in a language: the file itself, or its `locale` file when it has one per language. */
+export const imageFor = (image, locale) => (image && typeof image === "object" && "en" in image && "pt" in image ? image[locale] : image);
 
 /**
  * getStaticPaths for a locale's blog pages, /blog/<slug>/: the rounds and the corpus posts. Their slugs never

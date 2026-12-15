@@ -1,0 +1,45 @@
+---
+// A post's prose with its figures (docs/lld.md, "Blog", "Figures"), for a corpus post and a round alike: the HTML is
+// split before each <h2> (the post rules leave no raw HTML, and text is escaped, so only a `#` heading starts one),
+// and each figure, in its card, closes the section whose heading it names in the page's language. The i-th <h2>
+// opens the i-th `#` section the content sync read (`sections`), the same text the sync checked the figure against.
+// A page with a moving figure gets the motion script.
+import FigureMotion from "./FigureMotion.astro";
+import PostFigure from "./PostFigure.astro";
+import { readFileSync } from "node:fs";
+import type { Locale } from "../i18n/locale";
+import { imageFor } from "../lib/blog.mjs";
+import { moves } from "../lib/figures.mjs";
+import { H2_OPEN } from "../lib/toc.mjs";
+
+interface Props {
+  html: string;
+  /** the post's `#` headings in the page's language, as the content sync read them */
+  sections: string[];
+  figures: any[];
+  locale: Locale;
+  /** how an error names the post's file */
+  file: string;
+}
+const { html, sections, figures, locale, file } = Astro.props;
+const parts = html.split(new RegExp(`(?=${H2_OPEN.source})`));
+const intro = parts[0]?.search(H2_OPEN) === 0 ? "" : (parts.shift() ?? "");
+if (parts.length !== sections.length) throw new Error(`${file}: write its sections as # headings (${parts.length} rendered, ${sections.length} read)`);
+const blocks = [
+  { html: intro, figures: [] },
+  ...parts.map((part, i) => ({ html: part, figures: figures.filter((f: any) => f.section[locale] === sections[i]) })),
+];
+const moving = figures.some((f: any) => {
+  const image = imageFor(f.image, locale);
+  return typeof image === "string" && moves(readFileSync(image, "utf8"));
+});
+---
+<div class="doc">
+  {blocks.map((block) => (
+    <Fragment>
+      <Fragment set:html={block.html} />
+      {block.figures.map((figure: any) => <PostFigure figure={figure} locale={locale} />)}
+    </Fragment>
+  ))}
+</div>
+{moving && <FigureMotion />}

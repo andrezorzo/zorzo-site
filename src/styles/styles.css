@@ -546,10 +546,36 @@ html.reveal .block.is-in > * { opacity: 1; transform: none; }
 .series-nav a { min-width: 0; overflow-wrap: anywhere; }
 .series-nav a[rel="next"] { margin-left: auto; text-align: right; }
 .series-nav span { color: var(--muted); }
-.post figure { margin: 2.125rem 0 0; max-width: 100%; }
+/* every figure, raster or SVG, at most 30rem wide and centred in the article column (F05-T12): captures and diagrams
+   are drawn for a phone's width, so their text stays near the body's size */
+.post figure { margin: 2.125rem auto 0; max-width: min(100%, 30rem); }
 .figure-card { padding: 5px; border-radius: 10px; }
-.figure-card img { display: block; max-width: 100%; height: auto; border-radius: 6px; }
+.figure-card img { display: block; width: 100%; height: auto; border-radius: 6px; }
 .post figcaption { margin-top: .8rem; color: var(--muted); font-size: .78rem; line-height: 1.5; overflow-wrap: anywhere; }
+/* an inline SVG diagram (tools/draw_figures.mjs): its colours are these classes, its labels the site's font */
+.figure-svg svg { display: block; width: 100%; height: auto; border-radius: 6px; }
+.dg { font-family: var(--mono); }
+.dg .dg-bg0 { stop-color: var(--ink-0); }
+.dg .dg-bg1 { stop-color: var(--band); }
+.dg .dg-fill { fill: var(--surface); }
+.dg .dg-line { stroke: var(--lilac-dim); stroke-linecap: round; stroke-linejoin: round; }
+.dg .dg-glow { opacity: .6; }
+.dg .dg-mint .dg-line, .dg .dg-mint .dg-glow { stroke: var(--mint); }
+.dg .dg-lilac .dg-line, .dg .dg-lilac .dg-glow { stroke: var(--lilac); }
+.dg .dg-amber .dg-line, .dg .dg-amber .dg-glow { stroke: var(--amber); }
+.dg text { fill: var(--text); }
+.dg .dg-t { fill: var(--mint-hi); font-weight: 600; }
+.dg .dg-s { fill: var(--muted); }
+.dg .dg-amber.dg-note .dg-s, .dg .dg-amber.dg-arrow .dg-s { fill: var(--amber); }
+.dg .dg-mint.dg-note .dg-s { fill: var(--mint); }
+.dg .dg-dot { fill: var(--amber); }
+/* a moving figure's replay button, shown by the motion script once it has played */
+.figure-replay:not([hidden]) {
+  display: block; margin: .6rem auto 0; padding: .375rem .875rem; border: 1px solid var(--pill-line); border-radius: 999px;
+  background: var(--pill); color: var(--lilac); font: inherit; font-size: .78rem; cursor: pointer;
+}
+.figure-replay:hover { color: var(--mint-hi); border-color: var(--mint); }
+.figure-replay:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
 
 /* ---------------------------------------------------------------- the post page (F05-T11; LLD "Blog", "Styles")
    The mock's look in the site's palette, sized in rem at the mock's 1536 px values. From 64rem the post grid holds
@@ -574,6 +600,20 @@ body:has(.post-hero)::before {
 .post-hero { position: relative; padding: 2.5rem var(--gutter) 2rem; }
 @media (min-width: 64rem) { .post-hero { padding-top: 4rem; padding-bottom: 3.5rem; } }
 .post-hero-text { position: relative; }
+/* the cover (F05-T12): below 64rem a 16:9 block at the top of the hero, the text below it on the band; from 64rem
+   a layer behind the text, filling the band, under a scrim from the left that keeps every text pair at 4.5:1 */
+.post-cover { margin: -2.5rem calc(-1 * var(--gutter)) 1.75rem; aspect-ratio: 16 / 9; overflow: hidden; background: var(--ink-0); }
+.post-cover img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: right center; }
+.post-subtitle { max-width: 34rem; margin: 1rem 0 0; font-size: 1.0625rem; line-height: 1.6; color: var(--text); }
+@media (min-width: 64rem) {
+  .post-hero { box-sizing: border-box; min-height: clamp(24rem, 30vw, 34rem); }
+  .post-cover { position: absolute; inset: 0; margin: 0; aspect-ratio: auto; }
+  .post-cover::after {
+    content: ""; position: absolute; inset: 0;
+    background: linear-gradient(90deg, rgb(15 22 38 / .92) 0, rgb(15 22 38 / .85) 40%, rgb(15 22 38 / .6) 62%, transparent 82%);
+  }
+  .post-hero-text > div { max-width: 36rem; }
+}
 .post-kind {
   display: inline-block; margin: 0; padding: .2rem .8rem; font-weight: 500; font-size: .72rem; line-height: 1.5;
   letter-spacing: .04em; text-transform: uppercase; color: #A4A8C4;

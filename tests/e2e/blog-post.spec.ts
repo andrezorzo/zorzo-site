@@ -39,6 +39,8 @@ test.describe("on a wide screen", () => {
       await expect(hero.locator(".post-kind")).toHaveText(post.kind);
       await expect(hero.locator(".post-date")).toHaveText(post.date);
       await expect(hero.locator("h1")).toHaveText(post.title);
+      // F05-T12: the hero holds the cover layer, the text over it
+      await expect(hero.locator(".post-cover img")).toHaveCount(1);
       const [width, window] = await hero.evaluate((el) => [el.getBoundingClientRect().width, document.documentElement.clientWidth]);
       expect(width, `${post.path}: the hero spans the window`).toBe(window);
     }
@@ -84,7 +86,8 @@ test.describe("on a wide screen", () => {
     await expect(callout.locator("strong")).toHaveText("Note:");
     const border = await callout.evaluate((el) => { const s = getComputedStyle(el); return [s.borderLeftWidth, s.borderLeftStyle, s.borderLeftColor]; });
     expect(border).toEqual(["3px", "solid", LILAC]);
-    const figure = page.locator(".doc figure");
+    // the raster figure (F05-T12: the post also has two inline SVG diagrams)
+    const figure = page.locator(".doc figure:has(img)");
     await expect(figure.locator(".figure-card img")).toHaveCount(1);
     const [card, caption] = await Promise.all([figure.locator(".figure-card").boundingBox(), figure.locator("figcaption").boundingBox()]);
     expect(caption!.y).toBeGreaterThanOrEqual(card!.y + card!.height);

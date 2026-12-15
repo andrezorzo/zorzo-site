@@ -347,18 +347,88 @@ describe("a series page's path", () => {
   }
 });
 
+// F05-T12, AC2 step 2: the figures file's cover, subtitle and figures, and its SVG rules (docs/lld.md, "Blog",
+// "Figures"). Each case changes one thing in the fixture figures (tests/fixtures/figures/notes-on-the-site/) or the
+// fixture round's figures file, and expects the sync to refuse it naming the file and, where there is one, the figure.
 describe("a post's figures", () => {
   const FIGURES = "notes-on-the-site/figures.yaml";
-  const figuresFile = (figures) => path.join(figures, "notes-on-the-site", "figures.yaml");
-  for (const [id, change] of [
-    ["a section the post doesn't have in one language", (f) => edit(figuresFile(f), "pt: O portão}", "pt: A porta}")],
-    ["a missing image file", (f) => rmSync(path.join(f, "notes-on-the-site", "gate.png"))],
-    ["an empty alt text", (f) => edit(figuresFile(f), "en: The gate checks every question,", "en: \"\",")],
-    ["a folder that names no corpus post", (f) => renameSync(path.join(f, "notes-on-the-site"), path.join(f, "no-such-post"))],
+  const dir = (f) => path.join(f, "notes-on-the-site");
+  const figuresFile = (f) => path.join(dir(f), "figures.yaml");
+  const svg = (f, name) => path.join(dir(f), name);
+  const DIAGRAM = "answer-flow-en.svg", MOVING = "path-of-a-question-en.svg";
+  /** A WebP of this size written as the fixture's cover. */
+  const coverOf = (width, height) => async (f) => {
+    const { default: sharp } = await import("sharp");
+    await sharp({ create: { width, height, channels: 3, background: "#0F1626" } }).webp().toFile(path.join(dir(f), "cover.webp"));
+  };
+  const svgCover = (extra) => (f) => {
+    writeFileSync(path.join(dir(f), "cover.svg"), `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080"><rect width="1920" height="1080"/>${extra}</svg>`);
+    edit(figuresFile(f), "image: ./cover.webp", "image: ./cover.svg");
+  };
+  for (const [id, change, figure] of [
+    ["a section the post doesn't have in one language", (f) => edit(figuresFile(f), "pt: O portão}", "pt: A porta}"), "figure 1"],
+    ["a missing caption", (f) => edit(figuresFile(f), '    caption: {en: "The gate, drawn", pt: "O portão, desenhado"}\n', ""), "figure 1"],
+    ["an empty alt text", (f) => edit(figuresFile(f), "en: The gate checks every question,", "en: \"\","), "figure 1"],
+    ["an empty caption in one language", (f) => edit(figuresFile(f), 'pt: "O portão, desenhado"', 'pt: ""'), "figure 1"],
+    ["a missing image file", (f) => rmSync(path.join(dir(f), "gate.png")), "figure 1"],
+    ["an image file of another type", (f) => writeFileSync(path.join(dir(f), "gate.png"), "not a picture"), "figure 1"],
+    ["an image of a type the page can't show", (f) => { copyFileSync(path.join(dir(f), "gate.png"), path.join(dir(f), "gate.gif")); edit(figuresFile(f), "./gate.png", "./gate.gif"); }, "figure 1"],
+    ["a per-language image with one language missing", (f) => edit(figuresFile(f), "{en: ./answer-flow-en.svg, pt: ./answer-flow-pt.svg}", "{en: ./answer-flow-en.svg}"), "figure 2"],
+    ["an SVG figure with a script", (f) => edit(svg(f, DIAGRAM), "</svg>", "<script>alert(1)</script></svg>"), "figure 2"],
+    ["an SVG figure with a foreignObject", (f) => edit(svg(f, DIAGRAM), "</svg>", "<foreignObject><p>x</p></foreignObject></svg>"), "figure 2"],
+    ["an SVG figure with a style element", (f) => edit(svg(f, DIAGRAM), "</svg>", "<style>text{fill:red}</style></svg>"), "figure 2"],
+    ["an SVG figure with an on… attribute", (f) => edit(svg(f, DIAGRAM), "<svg ", '<svg onload="go()" '), "figure 2"],
+    ["an SVG figure with an outside href", (f) => edit(svg(f, DIAGRAM), "</svg>", '<a href="https://evil.example/"><text font-size="14">x</text></a></svg>'), "figure 2"],
+    ["an SVG figure with an outside url(", (f) => edit(svg(f, DIAGRAM), 'fill="url(#notes-on-the-site-answer-flow-bg)"', 'fill="url(https://evil.example/a.svg#bg)"'), "figure 2"],
+    ["an SVG figure with an id without the file's prefix", (f) => edit(svg(f, DIAGRAM), "</svg>", '<g id="other"/></svg>'), "figure 2"],
+    ["an SVG figure with no viewBox", (f) => edit(svg(f, DIAGRAM), ' viewBox="0 0 400 150"', ""), "figure 2"],
+    ["an SVG figure wider than DIAGRAM_MAX_WIDTH", (f) => edit(svg(f, DIAGRAM), 'viewBox="0 0 400 150"', 'viewBox="0 0 401 150"'), "figure 2"],
+    ["an SVG figure with a font size under DIAGRAM_MIN_FONT", (f) => edit(svg(f, DIAGRAM), 'font-size="14"', 'font-size="13"'), "figure 2"],
+    ["an SVG figure over FIGURE_SVG_MAX_BYTES", (f) => edit(svg(f, DIAGRAM), "</svg>", `<!-- ${"x".repeat(41_000)} --></svg>`), "figure 2"],
+    ["an animation that starts on its own", (f) => edit(svg(f, MOVING), 'begin="indefinite"', 'begin="0s"'), "figure 3"],
+    ["an animation that starts with another file's id", (f) => edit(svg(f, MOVING), 'begin="indefinite"', 'begin="elsewhere.end+1s"'), "figure 3"],
+    ["an animation that ends after MOTION_MAX_SECONDS", (f) => writeFileSync(svg(f, MOVING), readFileSync(svg(f, MOVING), "utf8").replaceAll('dur="4.2s"', 'dur="5.5s"')), "figure 3"],
+    ["a cover with an empty alt text", (f) => edit(figuresFile(f), 'en: "A test cover of ribbons of light"', 'en: ""'), "cover"],
+    ["a cover whose image is missing", (f) => rmSync(path.join(dir(f), "cover.webp")), "cover"],
+    ["a raster cover under 1344 × 756", coverOf(1280, 720), "1344 × 756"],
+    ["a raster cover off 16:9", coverOf(1344, 800), "16:9"],
+    ["an SVG cover with a script", svgCover("<script>alert(1)</script>"), "cover"],
+    ["an SVG cover with an outside reference", svgCover('<image href="https://evil.example/a.png"/>'), "cover"],
+    ["an SVG cover over COVER_SVG_MAX_BYTES", svgCover(`<!-- ${"x".repeat(82_000)} -->`), "cover"],
+    ["an empty subtitle in one language", (f) => edit(figuresFile(f), 'pt: "Um post de teste com cada construção do corpo, para os testes de navegador."', 'pt: ""'), "subtitle"],
+    ["a subtitle over SUBTITLE_MAX_CHARS", (f) => edit(figuresFile(f), 'en: "A fixture post with every body construct, for the browser tests."', `en: "${"word ".repeat(33)}"`), "subtitle"],
+    ["a figures file with no subtitle, cover or figures", (f) => writeFileSync(figuresFile(f), "notes: nothing here\n"), "subtitle, a cover or figures"],
+    ["a folder that names no corpus post", (f) => {
+      // a subtitle only, so no image's id prefix (which names the folder) is refused first
+      writeFileSync(figuresFile(f), 'subtitle: {en: "A subtitle", pt: "Um subtítulo"}\n');
+      renameSync(dir(f), path.join(f, "no-such-post"));
+    }, "names no corpus post"],
   ]) {
-    test(`refuses ${id}`, () => {
+    test(`refuses ${id}`, async () => {
       const name = id.startsWith("a folder") ? "no-such-post/figures.yaml" : FIGURES;
-      refusesPosts(({ figures }) => change(figures), name);
+      const changed = fixtureApi({ posts: true }), figures = fixtureFigures();
+      await change(figures);
+      const result = astro("sync", { rounds: fixtureRounds(), api: changed.dir, figures });
+      assert.notEqual(result.status, 0, `expected a refusal:\n${result.output}`);
+      for (const text of [name, figure]) assert.ok(result.output.includes(text), `the error names ${text}:\n${result.output}`);
     });
   }
+
+  test("refuses a round's figure whose section is no heading of its post", () => {
+    const rounds = fixtureRounds();
+    edit(path.join(rounds, FIRST, "figures.yaml"), "pt: O que eu medi}", "pt: O que eu não medi}");
+    const result = astro("sync", { rounds, api: fixtureApi({ posts: true }).dir, figures: fixtureFigures() });
+    assert.notEqual(result.status, 0, `expected a refusal:\n${result.output}`);
+    for (const text of [`${FIRST}/figures.yaml`, "figure 1"]) assert.ok(result.output.includes(text), `the error names ${text}:\n${result.output}`);
+  });
+
+  test("a post with no figures file builds", () => {
+    // the fixture corpus posts without any figures folder, and a round without its figures file: the fallback
+    const rounds = fixtureRounds();
+    rmSync(path.join(rounds, FIRST, "figures.yaml"));
+    const result = astro("build", { rounds, api: fixtureApi({ posts: true }).dir, figures: fixtureFigures({ empty: true }) });
+    assert.equal(result.status, 0, result.output);
+    assert.match(page(result.out, "/blog/notes-on-the-site/"), /data-cover="default"/);
+    assert.match(page(result.out, `/blog/${FIRST}/`), /data-cover="default"/);
+  });
 });
