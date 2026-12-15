@@ -26,7 +26,8 @@ Status labels used below: **existing**, **planned**, **to detail**.
 | One page file per locale, no Astro i18n routing | English at `/`, Portuguese under `/pt/`, one language per page (zorzo-api LLD "Interface language"): each page under `src/pages/pt/` is its English page's twin, and `localePath` in `src/i18n/index.mjs` gives a page's path per locale. Astro's i18n config wrote nothing in this static output, so it is left out: the layout writes the alternates, and the root's script does the redirect (section 2) |
 | `@astrojs/markdown-remark` 7.3.10 (`markdown.processor: unified(...)`) | Astro's default Markdown processor runs no remark plugin; this one runs ours (`src/markdown/`). GFM on for tables, smart punctuation and syntax highlighting off, so the text stays as written |
 | `yaml` 2.9.1 | Reads `link_hosts` from zorzo-api's `domain.yaml` and each corpus file's `kind` at build (Astro's own YAML parser is not public API) |
-| Astro's image service (`astro:assets`, the default `sharp` service; `sharp` 0.35.6 is in the lockfile as Astro's optional dependency) | A corpus post's figures (section 7): `<Image>` writes the file under a hashed name with its `width` and `height`, so nothing is copied or measured by hand |
+| roughjs 4.6.6 (MIT), through npm, dev only | The diagrams' hand-drawn strokes (section 7, "Figures"), at authoring time: `tools/draw_figures.mjs` uses its generator (no DOM) and commits the SVG, so nothing of it reaches the page |
+| Astro's image service (`astro:assets`, the default `sharp` service; `sharp` 0.35.6 is in the lockfile as Astro's optional dependency) | A post's covers, its og:image and its raster figures (section 7), and `tools/import_cover.mjs`'s crop. A corpus post's figures (section 7): `<Image>` writes the file under a hashed name with its `width` and `height`, so nothing is copied or measured by hand |
 | Three.js 0.170.0, vendored in `src/vendor/three/` (license in `public/assets/vendor/three/`) | The brain, bundled with the modules. Served from this site (zorzo-api ADR 0003, single origin): no request to a CDN on page load |
 | JetBrains Mono 400, 500 and 600 (latin, latin-ext), vendored in `public/assets/fonts/` | The only typeface. From `@fontsource/jetbrains-mono` 5.3.0, OFL-1.1. The 600 face draws a blog page's title, `h2`s and bar logo (section 7); a face downloads only on a page that draws text in it, so the home page never loads it, and the preload stays the 400 face. No 700: the mock's bold is drawn in 600 |
 | Playwright and `node:test`, through npm, for tests only | Browser tests against the built site with recorded data and no backend (zorzo-api spec F01, seam 2); build tests that run `astro build` and `astro sync` on fixture content |
@@ -54,8 +55,8 @@ Situation: existing (built by Astro since F05-T01; the home page below the hero 
 ```
 astro.config.mjs     site, directory output, trailing slashes, the Markdown processor and our plugins
 src/
-  content.config.ts  the collections: posts, results, sections, corpusPosts, figures, and the checks that need a
-                     file's path
+  content.config.ts  the collections: posts, results, sections, corpusPosts, figures, roundFigures, and the checks
+                     that need a file's path
   markdown/          remark plugins: allowlist.mjs, links.mjs, headings.mjs (section 6 and 7), disclosure.mjs
                      (section 6)
   lib/               zorzo-api.mjs (checkout, corpus folder, link_hosts, commit, section files, corpus post files),
@@ -67,14 +68,19 @@ src/
                      markdown-file.mjs (a Markdown file's front matter and body, for the checks), rendered.mjs (an
                      entry's HTML without heading ids), site.mjs (the site's origin, author and profiles: `PROFILES`,
                      the LinkedIn and GitHub links the home page and a post's byline share), not-found.mjs
-                     (moves the Portuguese 404 page to pt/404.html)
-  assets/            author-photo.jpeg (the author's photo, through astro:assets; its terms in LICENSE, section 8)
+                     (moves the Portuguese 404 page to pt/404.html), figures.mjs (the covers' and figures' values,
+                     `svgFindings`, the SVG rules' scan, and `inlineSvg`, section 7), og-image.mjs (a cover as the
+                     page's og:image)
+  assets/            author-photo.jpeg (the author's photo, through astro:assets; its terms in LICENSE, section 8),
+                     cover-default.svg (the blog's default cover art, section 7)
   i18n/              en.json, pt.json: the page text at build; index.mjs: each page's path per locale; locale.ts:
                      the Locale type
   layouts/Base.astro head (the root's redirect when asked, fonts, alternates, the commit), the script that saves the
                      switch's choice
   components/        HomePage, BlogIndex, BlogPage (a round or a corpus post), BlogPost, Results (a round's
-                     measurements), CorpusPost, PostHero (a post's hero band), PostAuthor (the author's photo, name
+                     measurements), CorpusPost, PostHero (a post's hero band and its cover), PostProse (the prose with each
+                     section's figures), PostFigure (one figure in its card), FigureMotion (the motion script, on a
+                     page with a moving figure), PostAuthor (the author's photo, name
                      and role in the hero), PostBody (the contents and the article column), PostByline (the end of a
                      post: the author's name and profile links), PostToc (the contents, wide and compact), SeriesLine (a post's series line), SeriesNav
                      (its previous and next links), SeriesPage, BlogShell (a blog page's frame, its footer optional),
@@ -97,11 +103,14 @@ src/
                      disclose.js (parts that open and close), reveal.js (sections coming in on scroll),
                      career.js (the career strip pointing to its cards)
     data/            published.js (manifest → corpus, examples; entity links), api.js (the API client)
+    figure-motion.js a post's moving figures: played once in view, the replay button (section 7)
 public/              copied as is: fonts, poster, brain and entity data with their licenses, the résumé, the
                      Three.js license, _routes.json (section 9)
 functions/           Pages Functions: one catch-all entry per edge prefix (section 9)
 edge/                the edge function's logic, imported by functions/
 wrangler.toml        the Function's runtime config (section 9)
+tools/               dev tools; among them draw_figures.mjs (the diagrams from the specs in figures/<base>/) and
+                     import_cover.mjs (a generated cover into its post's folder), section 7
 ```
 
 **Routes, one language per page.** `/`, `/blog/`, `/blog/<slug>/` in English and `/pt/`, `/pt/blog/`,
@@ -399,8 +408,11 @@ Situation: existing.
 - **Two builds in the tests.** The build tests (`tests/build/`, `node:test`, `npm run test:build`) run `astro
   build` and `astro sync` into temporary folders, each run with its own content cache (`ASTRO_CACHE_DIR`), with `SITE_ROUNDS` pointing at a copy of `tests/fixtures/rounds/`
   and `ZORZO_API_DIR` at a copy of `tests/fixtures/zorzo-api/` made into a git repository at the start, so the
-  commit can be read, and `SITE_FIGURES` at an empty folder unless a test copies `tests/fixtures/figures/` (one
-  figures file and its PNG, for `notes-on-the-site`). The corpus post fixtures (`tests/fixtures/corpus-posts/`: a
+  commit can be read, and `SITE_FIGURES` at an empty folder unless a test copies `tests/fixtures/figures/` (the
+  figures file of `notes-on-the-site`, with a cover, a subtitle, a PNG figure, a diagram pair and the moving diagram
+  pair, the diagrams drawn from `tests/fixtures/figure-specs/`, the moving one a copy of the real "path of a
+  question"; F05-T12). The fixture round `2026-12-04-first-round` has a figures file (a subtitle and one PNG
+  figure), `2026-12-18-second-round` none (the default art). The corpus post fixtures (`tests/fixtures/corpus-posts/`: a
   post pair, a series of two pairs and a `site_doc` pair) are copied into the checkout only by the tests that ask
   for them (`fixtureApi({ posts })`), so the other tests build without them: `site.test.mjs` checks the pages, the alternates, the sections, the measurements and the Markdown
   rules; `content.test.mjs` changes one thing per case and expects the refusal naming the file;
@@ -528,7 +540,7 @@ this code, are in zorzo-api `docs/lld.md`, "Published data", "Corpus posts on th
   list in reverse slug order), or "First post coming soon" / "Primeiro post em
   breve" when there is no round; `/blog/<round>/` and `/pt/blog/<round>/`, one page per round and language. Each
   post page (F05-T11, the owner's mock in the site's palette) has the bar (the way back and the switch), the hero
-  (`PostHero.astro`, `header.post-hero`: the kind pill, the index's group name in the page's language, "Model
+  (`PostHero.astro`, `header.post-hero`: the cover art, F05-T12, below; the kind pill, the index's group name in the page's language, "Model
   rounds" / "Rodadas de modelos" or "How it works" / "Como funciona"; the date line; the title as `h1`; on a corpus
   post in a series, the series line; then the author, F05-T15: `PostAuthor.astro`, `.post-author`, his photo
   round at 2.5rem, his name as text and the role line of the page's language, `blog.author.role`), the contents (below), the prose (the Markdown through the post rules: `#`
@@ -563,6 +575,22 @@ this code, are in zorzo-api `docs/lld.md`, "Published data", "Corpus posts on th
   `blog.author`). A post page has no blog footer (`BlogShell`'s `footer={false}`), so one name ends the post; the
   index and the series pages keep the footer, its link home at the gutter, where their content starts.
 
+  **The cover** (F05-T12): `.post-cover` (`data-cover="own"` or `"default"`) holds the post's own cover, or the
+  blog's default art (`src/assets/cover-default.svg`: the covers' room, glows and ribbons with no screen; alt text
+  `blog.cover.defaultAlt`), as an `<img>` through `astro:assets`: a raster at `COVER_WIDTHS` (those over the source
+  dropped), `sizes` `COVER_SIZES`, quality `COVER_QUALITY`, WebP, `priority` (`loading="eager"`,
+  `fetchpriority="high"`); an SVG passed through as one file. From 64rem it is a layer behind the hero's text,
+  `object-fit: cover`, `object-position: right center`, under a scrim from the left (`--band` at 0.92, 0.85 at
+  40 %, 0.6 at 62 %, transparent at 82 %), the band at least `clamp(24rem, 30vw, 34rem)` tall and its text box at
+  most 36rem wide; below 64rem a full-width 16:9 block at the top of the hero, the text below it. After the title,
+  `p.post-subtitle` holds the subtitle in the page's language when the post has one. The image holds no text: the
+  pill, the title and the subtitle are the page's. The index and the series pages show no cover.
+
+  **Social preview:** a post with its own raster cover has `og:image` (`OG_IMAGE`: the cover cut to 1200 × 630 by
+  `getImage`, `fit: "cover"`, JPEG at quality 80, at most `OG_IMAGE_MAX_BYTES`), absolute on the site's origin,
+  with `og:image:width`, `og:image:height`, `og:image:type` and `og:image:alt` (the cover's alt text in the page's
+  language), through `Base.astro`'s `ogImage`. A page without its own cover has no `og:image`.
+
   **The author's photo:** `src/assets/author-photo.jpeg` (400 × 400) through `astro:assets` `<Image>` at
   `width={40} height={40}` with `densities={[1, 2]}` and `loading="eager"` (the hero is above the fold): the build
   writes 40 px and 80 px WebP files under `/_astro/` (about 0.5 KB and 1.2 KB) and never sends the source; WebP
@@ -596,16 +624,66 @@ this code, are in zorzo-api `docs/lld.md`, "Published data", "Corpus posts on th
   has the bar, the series name as `h1` and its parts in order (`.series-parts`), each its `updated` date and its
   title linking to its post; title `<series> · Blog · André de Castro Zorzo`, description the series name. There
   is no index of all series: the blog index lists them.
-- **Figures:** `src/content/figures/<base>/figures.yaml` (or the folder `SITE_FIGURES` names, for the tests), with
-  its images beside it, as the `figures` collection: a list, in page order, of `image` (a path relative to the file:
-  PNG, JPEG, WebP, AVIF or SVG), `section` and `alt` (`{en, pt}`, non-empty) and an optional `caption` (`{en, pt}`).
-  The page splits the post's HTML before each `h2` (the post rules leave no raw HTML, so only a heading starts
-  one) and writes each figure at the end of the section whose heading text it names in that language, through
-  `astro:assets` `<Image>` (`width`, `height`, `loading="lazy"`) in its card (`.figure-card`), with its
-  `figcaption` below the card. The sync fails, naming
-  the figures file, when its folder names no corpus post, a figure's image is missing, its alt text is empty or
-  its section is no top-level heading of the post in a language, so a renamed heading never moves a figure
-  silently. The corpus file holds no image (the ingest refuses one, zorzo-api LLD "6.1 Corpus version").
+- **Figures, cover and subtitle** (F05-T12; zorzo-api LLD "Corpus posts on the blog", "Covers and figures"): a
+  corpus post's `src/content/figures/<base>/figures.yaml` (or the folder `SITE_FIGURES` names, for the tests), as the
+  `figures` collection, and a round's `src/content/rounds/<round>/figures.yaml`, as the `roundFigures` collection,
+  the images beside the file. One file holds everything zorzo-site adds to a post, all keys optional but at least
+  one present:
+  - `subtitle` (`{en, pt}`): one sentence per language, at most `SUBTITLE_MAX_CHARS` characters; not corpus text.
+  - `cover`: `image` (PNG, JPEG, WebP or SVG beside the file; `tools/import_cover.mjs` writes `cover.webp`) and
+    `alt` (`{en, pt}`). A raster cover is at least `COVER_MIN_WIDTH` × `COVER_MIN_HEIGHT` and 16:9 within
+    `COVER_RATIO_TOLERANCE`.
+  - `figures`: a list, in page order, of `image` (one file for both languages, or `{en, pt}`, one per language:
+    PNG, JPEG, WebP, AVIF or SVG), `section`, `alt` and `caption` (each `{en, pt}`, non-empty; the caption is
+    required since F05-T12).
+
+  **Refusals:** the sync fails, naming the figures file and, for a figure, its number, when a key above is empty
+  or missing in a language, an image is missing, not of its name's type or of another type, a per-language image
+  lacks a language, a section is no top-level heading of the post in a language (a round's: of its
+  `post-<lang>.md`), a corpus figures folder names no corpus post, or the file has none of the three keys. An SVG
+  (cover or figure) is refused for a `<script>`, `<foreignObject>` or `<style>`, an `on…` attribute, or an `href`
+  or `url(` that isn't a fragment of its own ids (`svgFindings`, `src/lib/figures.mjs`, a tag-and-attribute scan);
+  a cover SVG over `COVER_SVG_MAX_BYTES`; a figure SVG, inlined in the page, also for an id without the prefix
+  `<folder>-<name>-` (`<name>` the file's name without `-en` / `-pt`), no `viewBox` or one wider than
+  `DIAGRAM_MAX_WIDTH`, a `font-size` under `DIAGRAM_MIN_FONT`, an animation that doesn't begin `indefinite` or at
+  its own ids' `.begin` / `.end`, repeats forever or ends after `MOTION_MAX_SECONDS`, or a file over
+  `FIGURE_SVG_MAX_BYTES`. A post or round with no figures file builds: no cover of its own, no subtitle, no figure.
+  The corpus file holds no image (the ingest refuses one, zorzo-api LLD "6.1 Corpus version").
+
+  **On the page:** `PostProse.astro` splits the post's HTML before each `h2` (the post rules leave no raw HTML, so
+  only a heading starts one) and writes each figure (`PostFigure.astro`) at the end of the section whose heading
+  text it names in that language, in its card (`.figure-card`) with its `figcaption` below. A raster figure is
+  `astro:assets` `<Image>` at `FIGURE_WIDTHS` (those over the source dropped), `sizes` `FIGURE_SIZES`, quality
+  `FIGURE_QUALITY`, WebP, `loading="lazy"`, `decoding="async"`. An SVG figure is inlined (`inlineSvg`): its labels
+  are text in the site's font, the stylesheet's `.dg-*` classes colour it, and its root gets `role="img"` and
+  `aria-label` from the alt text. Every figure is at most 30rem wide, centred in the article column.
+
+  **The moving figure** ("The path of a question"): its SMIL animations all begin `indefinite`, so the SVG is its
+  still, the whole diagram lit, until `src/scripts/figure-motion.js` (bundled only on a page with a moving figure,
+  through `FigureMotion.astro`) starts them: unless `prefers-reduced-motion: reduce`, once, when half the figure is
+  in view (`IntersectionObserver`), calling `beginElement()` on each, then it shows the figure's "Play again" /
+  "Reproduzir de novo" button (`blog.figure.replay`), which plays it again. One pass ends within
+  `MOTION_MAX_SECONDS` on that still (`fill="freeze"`). Without JavaScript or with reduced motion nothing moves
+  and the button stays hidden. Not a syncbase begin (`<id>.begin`): Chromium reads the first `-` of an id there as
+  an offset, and every id carries the hyphenated prefix.
+
+  **Diagrams** are drawn by `tools/draw_figures.mjs` from the specs in `tools/figures/<base>/<name>.mjs` (boxes,
+  arrows, groups, notes, labels `{en, pt}`; one spec may serve two posts through `posts`), into `<name>-en.svg` /
+  `<name>-pt.svg` in the post's folder: rough.js strokes from its generator, seeded from the spec's name, at one
+  decimal, so a redraw is byte-identical; labels in JetBrains Mono at `DIAGRAM_MIN_FONT`, wrapped by the generator
+  at the font's fixed advance and refused when a word or the lines don't fit their box. A committed diagram is
+  never edited by hand: `tests/build/diagrams.test.mjs` redraws each spec and compares.
+
+  **Covers** arrive as the owner's generated images in `covers-inbox/` (git-ignored), named `<base>.<ext>`;
+  `node tools/import_cover.mjs` crops each to 16:9 around its centre, resizes it down to at most 1920 × 1080 (never
+  up; refusing a crop under 1344 × 756) and writes `cover.webp` at quality 90, lowered in steps of 5 until it is at
+  most 600 KB, into the post's folder; its alt text is written in the figures file by hand.
+
+  **Values** (`src/lib/figures.mjs`): `COVER_MAX_BYTES` 256,000; `FIGURE_MAX_BYTES` 153,600; `OG_IMAGE_MAX_BYTES`
+  307,200; `COVER_SVG_MAX_BYTES` 81,920; `FIGURE_SVG_MAX_BYTES` 40,960; `SUBTITLE_MAX_CHARS` 160;
+  `DIAGRAM_MAX_WIDTH` 400; `DIAGRAM_MIN_FONT` 14; `MOTION_MAX_SECONDS` 5; `COVER_MIN_WIDTH` × `COVER_MIN_HEIGHT`
+  1344 × 756; `COVER_RATIO_TOLERANCE` 1 %; `COVER_WIDTHS` 640, 960, 1280, 1344, 1920; `FIGURE_WIDTHS` 480, 720,
+  960, 1440; `COVER_QUALITY` 80; `FIGURE_QUALITY` 85. The sync can't weigh an encoded file; the browser tests do.
 - **Index:** first the corpus posts under "How it works" / "Como funciona" (`.corpus-list`), newest `updated`
   first, a series shown as its name (a link to its series page) and its parts in order, placed by its newest part; then the rounds under
   "Model rounds" / "Rodadas de modelos" (`.post-list`), newest first. The blurb stays, and "First post coming
@@ -619,7 +697,8 @@ this code, are in zorzo-api `docs/lld.md`, "Published data", "Corpus posts on th
   have one source, `src/scripts/hub-series.js`, read by the cards (`i18n.js`), the hub list (`HomePage.astro`) and
   the content sync, which refuses a corpus with posts but without either series; so the hub list has both links
   whenever the corpus has posts, and none when it has no post (the blog index then says the first post is coming).
-- **Styles:** `.blog`, `.blog-bar`, `.post`, `.post-results`, `.results`, `.runs`, `.post-list`,
+- **Styles:** `.post-cover`, `.post-subtitle`, `.figure-svg`, the diagrams' `.dg-*` classes and `.figure-replay`
+  (F05-T12; above), `.blog`, `.blog-bar`, `.post`, `.post-results`, `.results`, `.runs`, `.post-list`,
   `.corpus-list`, `.series`, `.series-nav`, `.series-parts`, `.post figure` (fits 360 px), and the author's
   `.post-author`, `.post-avatar`, `.post-author-name`, `.post-author-role`, `.post-byline` and `.post-profiles` in `src/styles/styles.css`. Nothing in the
   measurements scrolls sideways and there is no scroll box (F05-T13): a metric table is `width: 100%` with
@@ -661,7 +740,17 @@ this code, are in zorzo-api `docs/lld.md`, "Published data", "Corpus posts on th
   wider than twice the drawn size), it and `blog.spec.ts` reaching every post through `indexedPostPaths`
   (`tests/e2e/fixtures.ts`), against the
   browser tests' build, which adds the fixture post `notes-on-the-site` and its figure to the checkout's corpus
-  (section 5, "Two builds in the tests").
+  (section 5, "Two builds in the tests"). F05-T12: `tests/build/content.test.mjs` ("a post's figures", one case per
+  refusal, and "a post with no figures file builds"), `tests/build/site.test.mjs` (the figures in their sections,
+  the inline SVG and its label, a round's figure, the cover as og:image), `tests/build/diagrams.test.mjs` (each
+  committed diagram is its spec drawn), `tests/build/real-content.test.mjs` (the 20 posts' covers and subtitles,
+  and every post's figures with alt text and captions, on the repository's YAML), `tests/e2e/post-cover.spec.ts`
+  (every post opens with its cover and its text over it, at 1440 × 900 and 390 × 844; the default art) and
+  `tests/e2e/figures.spec.ts` (the moving figure plays once in view and stays still under reduced motion or
+  without JavaScript; every cover and figure image from `/_astro/`, WebP or SVG, within its byte limit and at most
+  twice its drawn width at 1440 × 900 and 390 × 844 at scale 2; the cover eager and high-priority, the figures
+  lazy, none requested before the scroll when farther than Chromium's widest lazy-load distance, 3,000 px, below
+  the window).
 
 ## 8. Assets and licenses
 
@@ -672,6 +761,8 @@ this code, are in zorzo-api `docs/lld.md`, "Published data", "Corpus posts on th
   only as the post's avatar.
 - The fonts are OFL-1.1 (`public/assets/fonts/LICENSE`); Three.js is MIT (`public/assets/vendor/three/LICENSE`).
 - The source mesh (43 MB) is not committed: `tools/build_brain.py` says where to download it.
+- The posts' covers (the owner's generated art), the default cover art and the figures are under the repository's
+  license. rough.js (MIT) is a dev dependency only: the committed diagrams hold its strokes as plain paths.
 
 ## 9. Edge function
 
