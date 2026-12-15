@@ -126,6 +126,8 @@ async function expectPhotoFromTheSite(page: Page, path: string, checkedFiles: Se
 for (const [width, height] of [[1440, 900], [360, 740]]) {
   test.describe(`at ${width} px`, () => {
     test.use({ viewport: { width, height }, deviceScaleFactor: 1 });
+    // each test walks every post in both languages: on CI's shared runners that passes the 30 s default
+    test.slow();
 
     test(`every post names its author in its hero and at its end at ${width} px`, async ({ page }) => {
       for (const path of await everyPost(page)) await expectAuthorNamed(page, path);
