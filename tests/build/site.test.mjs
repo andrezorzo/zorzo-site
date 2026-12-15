@@ -9,7 +9,8 @@ import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { after, before, describe, test } from "node:test";
-import { astro, byId, cells, cleanUp, commitApi, DOMAIN, edit, editResults, FIRST, fixtureApi, fixtureFigures, fixtureRounds, links, page, ROOT, SECOND, startTags, textOf } from "./helpers.mjs";
+import { FAILURE_KINDS, STAGES } from "../../src/lib/results.mjs";
+import { astro, byId, cells, cleanUp, commitApi, dds, DOMAIN, edit, editResults, FIRST, fixtureApi, fixtureFigures, fixtureRounds, links, page, resultsOf, ROOT, SECOND, startTags, textOf } from "./helpers.mjs";
 
 const SITE = "https://zorzo.dev.br";
 const en = JSON.parse(readFileSync(path.join(ROOT, "src", "i18n", "en.json"), "utf8"));
@@ -97,30 +98,100 @@ describe("the fixture site", () => {
 
   test("a post shows its prose and the tables from its results files", () => {
     const html = page(out, `/blog/${FIRST}/`);
-    const text = textOf(html), all = cells(html);
+    const text = textOf(html), all = cells(html), values = dds(html);
     assert.match(html, /<h1>Which model routes the questions<\/h1>/);
     assert.ok(text.includes("What I measured") && text.includes("The chosen order"));
     assert.match(html, /<h2 id="what-i-measured">What I measured<\/h2>/);   // `#` sits under the post's h1, with the page's id
     assert.ok(all.includes("google/gemini-3.5-flash-lite") && all.includes("meta/llama-5-70b"));
     assert.ok(all.includes("0.95 · target 0.9 · passed") && all.includes("0.9 · reported"));
     assert.ok(all.includes("not measured · target 0.85 · failed"));
-    assert.ok(all.includes("800 / 2100") && all.includes("— / —") && all.includes("rate limited 3, timeout 1, empty 1"));
+    assert.ok(values.includes("800 / 2100") && values.includes("— / —") && values.includes("rate limited 3, timeout 1, empty 1"));
     // every string from a results file is escaped: the candidate named with markup shows as text
     assert.ok(html.includes("example/tiny-&lt;b&gt;model&lt;/b&gt;") && !html.includes("<b>model</b>"));
     assert.ok(text.includes("Measured on eval set zorzo@3f2a9c1b7d04 · corpus version 2."));
     assert.ok(startTags(html).some(({ tag, attrs }) => tag === "a" && attrs.href === "https://github.com/andrezorzo/zorzo-api"));
     const ptHtml = page(out, `/pt/blog/${FIRST}/`);
     assert.ok(cells(ptHtml).includes("0,95 · meta 0,9 · passou"));
-    assert.ok(cells(ptHtml).includes("limite de taxa 3, tempo esgotado 1, vazia 1"));
+    assert.ok(dds(ptHtml).includes("limite de taxa 3, tempo esgotado 1, vazia 1"));
   });
 
-  // F02-T37, AC2 (T32-55): the commit and the config each row ran on, in its own cells
-  test("each row shows the commit and config it ran on", () => {
-    const rows = (html, stage) => {
-      const table = new RegExp(`<h3>[^<]*: ${stage}</h3>[\\s\\S]*?<table[\\s\\S]*?</table>`).exec(html)[0];
-      const [head, ...body] = [...table.matchAll(/<tr>([\s\S]*?)<\/tr>/g)].map(([, r]) => cells(r));
-      return { head, body };
+  // F05-T13, AC2: every value of the tables the post had before, each with its labels, in the page's language; a
+  // candidate with no metric is in no metric table (decided 3) and keeps its runs list
+  test("the results show every value with its labels", () => {
+    const TINY = "example/tiny-<b>model</b>", FLASH = "google/gemini-3.5-flash-lite", LLAMA = "meta/llama-5-70b";
+    const expected = {
+      en: {
+        "route › google/gemini-3.5-flash-lite › abstention en": "0.95 · target 0.9 · passed",
+        "route › google/gemini-3.5-flash-lite › abstention pt": "0.85 · target 0.9 · failed",
+        "route › google/gemini-3.5-flash-lite › route_accuracy en": "0.9 · reported",
+        "route › google/gemini-3.5-flash-lite › route_accuracy pt": "—",
+        "answer › meta/llama-5-70b › faithfulness en": "0.92 · target 0.85 · passed",
+        "answer › meta/llama-5-70b › faithfulness pt": "not measured · target 0.85 · failed",
+      },
+      pt: {
+        "route › google/gemini-3.5-flash-lite › abstention en": "0,95 · meta 0,9 · passou",
+        "route › google/gemini-3.5-flash-lite › abstention pt": "0,85 · meta 0,9 · falhou",
+        "route › google/gemini-3.5-flash-lite › route_accuracy en": "0,9 · informativa",
+        "route › google/gemini-3.5-flash-lite › route_accuracy pt": "—",
+        "answer › meta/llama-5-70b › faithfulness en": "0,92 · meta 0,85 · passou",
+        "answer › meta/llama-5-70b › faithfulness pt": "não medida · meta 0,85 · falhou",
+      },
     };
+    const runs = {
+      en: {
+        [`route › ${TINY}`]: [["Probe", "failed"], ["Requests", "2 (0 ok)"], ["p50 / p95 ms", "— / —"], ["Failures", "schema miss 2"], ["Failed to measure", "0"], ["Run date (UTC)", "2026-12-02"], ["Commit", "abc1234"], ["Models config", "aaaa00000002"]],
+        [`route › ${FLASH}`]: [["Probe", "passed"], ["Requests", "120 (115 ok)"], ["p50 / p95 ms", "800 / 2100"], ["Failures", "rate limited 3, timeout 1, empty 1"], ["Failed to measure", "0"], ["Run date (UTC)", "2026-12-02"], ["Commit", "abc1234"], ["Models config", "aaaa00000001"]],
+        [`answer › ${LLAMA}`]: [["Probe", "passed"], ["Requests", "120 (115 ok)"], ["p50 / p95 ms", "800 / 2100"], ["Failures", "rate limited 3, timeout 1, empty 1"], ["Failed to measure", "3"], ["Run date (UTC)", "2026-12-03"], ["Commit", "def5678"], ["Models config", "aaaa00000003"]],
+      },
+      pt: {
+        [`route › ${TINY}`]: [["Sonda", "falhou"], ["Requisições", "2 (0 ok)"], ["p50 / p95 ms", "— / —"], ["Falhas", "fora do schema 2"], ["Sem medida", "0"], ["Data da execução (UTC)", "2026-12-02"], ["Commit", "abc1234"], ["Configuração de modelos", "aaaa00000002"]],
+        [`route › ${FLASH}`]: [["Sonda", "passou"], ["Requisições", "120 (115 ok)"], ["p50 / p95 ms", "800 / 2100"], ["Falhas", "limite de taxa 3, tempo esgotado 1, vazia 1"], ["Sem medida", "0"], ["Data da execução (UTC)", "2026-12-02"], ["Commit", "abc1234"], ["Configuração de modelos", "aaaa00000001"]],
+        [`answer › ${LLAMA}`]: [["Sonda", "passou"], ["Requisições", "120 (115 ok)"], ["p50 / p95 ms", "800 / 2100"], ["Falhas", "limite de taxa 3, tempo esgotado 1, vazia 1"], ["Sem medida", "3"], ["Data da execução (UTC)", "2026-12-03"], ["Commit", "def5678"], ["Configuração de modelos", "aaaa00000003"]],
+      },
+    };
+    const headings = { en: ["Metrics", "Runs"], pt: ["Métricas", "Execuções"] };
+    for (const locale of ["en", "pt"]) {
+      const stages = resultsOf(page(out, at(locale, `/blog/${FIRST}/`)));
+      assert.deepEqual(Object.keys(stages), ["route", "answer"], locale);
+      const metricMap = {}, runMap = {};
+      for (const [stage, { headings: h4s, tables, runs: lists }] of Object.entries(stages)) {
+        assert.deepEqual(h4s, headings[locale], `${locale} ${stage} headings`);
+        for (const { caption, head: [first, ...langs], rows } of tables) {
+          assert.equal(first, STRINGS[locale].blog.candidate, `${locale} ${stage} ${caption} head`);
+          for (const [candidate, ...values] of rows) values.forEach((value, i) => { metricMap[`${stage} › ${candidate} › ${caption} ${langs[i]}`] = value; });
+        }
+        for (const [candidate, pairs] of Object.entries(lists)) runMap[`${stage} › ${candidate}`] = pairs;
+      }
+      assert.deepEqual(metricMap, expected[locale], `${locale} metric values`);
+      assert.deepEqual(runMap, runs[locale], `${locale} runs`);
+    }
+  });
+
+  // F05-T13, AC2: the real round's nine route candidates: each once in the runs list, and one metric cell per
+  // (candidate that has the metric, metric, language of the stage)
+  test("the second round's stages hold every candidate and every metric cell", () => {
+    const dir = path.join(ROOT, "tests", "fixtures", "rounds", SECOND);
+    const files = readdirSync(dir).filter((name) => name.endsWith(".json")).map((name) => JSON.parse(readFileSync(path.join(dir, name), "utf8")));
+    for (const locale of ["en", "pt"]) {
+      const stages = resultsOf(page(out, at(locale, `/blog/${SECOND}/`)));
+      assert.deepEqual(Object.keys(stages), ["route", "judge"], locale);
+      for (const [stage, { tables, runs }] of Object.entries(stages)) {
+        const mine = files.filter((f) => f.stage === stage);
+        assert.deepEqual(Object.keys(runs).sort(), mine.map((f) => f.candidate).sort(), `${locale} ${stage} runs`);
+        const langs = new Set(mine.flatMap((f) => f.metrics.map((m) => m.lang)));
+        const names = new Set(mine.flatMap((f) => f.metrics.map((m) => m.name)));
+        const expectedCells = [...names].reduce((sum, name) => sum + mine.filter((f) => f.metrics.some((m) => m.name === name)).length * langs.size, 0);
+        assert.equal(tables.reduce((sum, { rows }) => sum + rows.reduce((n, [, ...values]) => n + values.length, 0), 0), expectedCells, `${locale} ${stage} cells`);
+      }
+      // the real round's route: four of nine candidates carry eight metrics in two languages
+      assert.equal(Object.keys(stages.route.runs).length, 9);
+      assert.equal(stages.route.tables.length, 8);
+      assert.deepEqual(stages.route.tables.map(({ rows }) => rows.length), Array(8).fill(4));
+    }
+  });
+
+  // F02-T37, AC2 (T32-55): the commit and the config each candidate ran on, each its own pair of its runs list
+  test("each row shows the commit and config it ran on", () => {
     const expected = {
       route: { "google/gemini-3.5-flash-lite": ["abc1234", "aaaa00000001"], "example/tiny-<b>model</b>": ["abc1234", "aaaa00000002"] },
       answer: { "meta/llama-5-70b": ["def5678", "aaaa00000003"] },
@@ -128,13 +199,17 @@ describe("the fixture site", () => {
     for (const locale of ["en", "pt"]) {
       const t = STRINGS[locale].blog;
       const html = page(out, at(locale, `/blog/${FIRST}/`));
+      const stages = resultsOf(html);
       for (const [stage, candidates] of Object.entries(expected)) {
-        const { head, body } = rows(html, stage);
-        const [commit, config] = [head.indexOf(t.commit), head.indexOf(t.config)];
-        assert.equal(commit, head.indexOf(t.run) + 1, `${locale} ${stage} commit follows the run date`);
-        assert.equal(config, commit + 1, `${locale} ${stage} config follows the commit`);
-        assert.equal(body.length, Object.keys(candidates).length, `${locale} ${stage} rows`);
-        for (const row of body) assert.deepEqual([row[commit], row[config]], candidates[row[0]], `${locale} ${stage} ${row[0]}`);
+        const { runs } = stages[stage];
+        assert.deepEqual(Object.keys(runs).sort(), Object.keys(candidates).sort(), `${locale} ${stage} candidates`);
+        for (const [candidate, pairs] of Object.entries(runs)) {
+          const labels = pairs.map(([label]) => label);
+          const [commit, config] = [labels.indexOf(t.commit), labels.indexOf(t.config)];
+          assert.equal(commit, labels.indexOf(t.run) + 1, `${locale} ${stage} commit follows the run date`);
+          assert.equal(config, commit + 1, `${locale} ${stage} config follows the commit`);
+          assert.deepEqual([pairs[commit][1], pairs[config][1]], candidates[candidate], `${locale} ${stage} ${candidate}`);
+        }
       }
       const text = textOf(html);
       assert.ok(!text.includes("1b7e1b7e") && !/aaaa00000001, |abc1234, def5678/.test(text), `${locale} lists no config or commit together`);
@@ -142,10 +217,13 @@ describe("the fixture site", () => {
     }
   });
 
-  // F02-T37, AC3 (T32-59): the run column holds a UTC date
+  // F02-T37, AC3 (T32-59): the run's date is labelled UTC
   test("the run column says its date is UTC", () => {
-    for (const [locale, header] of [["en", "Run date (UTC)"], ["pt", "Data da execução (UTC)"]]) {   // the wording F02-T32 recorded, apart from the strings it checks
-      for (const round of [FIRST, SECOND]) assert.ok(cells(page(out, at(locale, `/blog/${round}/`))).includes(header), `${locale} ${round}`);
+    for (const [locale, label] of [["en", "Run date (UTC)"], ["pt", "Data da execução (UTC)"]]) {   // the wording F02-T32 recorded, apart from the strings it checks
+      for (const round of [FIRST, SECOND]) {
+        const html = page(out, at(locale, `/blog/${round}/`));
+        assert.ok([...html.matchAll(/<dt>([\s\S]*?)<\/dt>/g)].some(([, dt]) => textOf(dt) === label), `${locale} ${round}`);
+      }
     }
   });
 
@@ -208,15 +286,13 @@ test("a narrative with only a link definition after its first paragraph has no r
   assert.doesNotMatch(narrative, /<details/);
 });
 
-// src/components/Results.astro keeps its own copy of the stages and failure kinds `rag_core.evals.stage` defines
+// src/lib/results.mjs keeps its own copy of the stages and failure kinds `rag_core.evals.stage` defines
 // (zorzo-api): the fixture results files, written by that code's schema, must agree with it.
 test("the results table's stages and failure kinds are the results files'", () => {
-  const source = readFileSync(path.join(ROOT, "src", "components", "Results.astro"), "utf8");
-  const listed = (name) => JSON.parse(new RegExp(`const ${name} = (\\[[^\\]]*\\]);`).exec(source)[1]);
   const files = [FIRST, SECOND].flatMap((round) => readdirSync(path.join(ROOT, "tests", "fixtures", "rounds", round))
     .filter((name) => name.endsWith(".json")).map((name) => JSON.parse(readFileSync(path.join(ROOT, "tests", "fixtures", "rounds", round, name), "utf8"))));
-  assert.deepEqual(listed("STAGES"), [...new Set(files.map((f) => f.stage))].sort((a, b) => listed("STAGES").indexOf(a) - listed("STAGES").indexOf(b)));
-  for (const file of files) assert.deepEqual(Object.keys(file.calls.failures), listed("FAILURE_KINDS"), `${file.stage} ${file.candidate}`);
+  assert.deepEqual(STAGES, [...new Set(files.map((f) => f.stage))].sort((a, b) => STAGES.indexOf(a) - STAGES.indexOf(b)));
+  for (const file of files) assert.deepEqual(Object.keys(file.calls.failures), FAILURE_KINDS, `${file.stage} ${file.candidate}`);
 });
 
 // The rendering rules, on a section (FAQ) and on a post, built once with every construct in them.

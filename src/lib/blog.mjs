@@ -3,14 +3,13 @@
 // figures. The content sync has already refused anything that breaks a rule.
 
 import { getCollection, getEntry } from "astro:content";
+import { byText } from "./results.mjs";
 import { slugOf } from "./slug.mjs";
 
 const folderOf = (id) => id.split("/")[0];
 
 /** A series' slug, its page's folder (/blog/series/<slug>/), from its English name by the slug rule (slug.mjs). */
 export const seriesSlug = slugOf;
-/** Two texts in code-unit order, as a sort comparator (the rounds' folders, the results' candidates). */
-export const byText = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 const newestFirst = (a, b) => byText(b, a);
 
 /**

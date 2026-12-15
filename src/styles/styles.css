@@ -509,11 +509,22 @@ html.reveal .block.is-in > * { opacity: 1; transform: none; }
 .blog .note { margin-top: 32px; }
 .post .doc h3, .post-results h3 { margin: 28px 0 0; font-weight: 500; font-size: 16px; line-height: 1.4; color: var(--mint-hi); }
 .provenance { max-width: var(--measure); margin: 12px 0 0; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
-.table-scroll { max-width: 100%; margin-top: 12px; overflow-x: auto; scrollbar-width: thin; scrollbar-color: rgba(192, 192, 224, .26) transparent; }
-.results { border-collapse: collapse; font-size: 13.5px; line-height: 1.45; font-variant-numeric: tabular-nums; }
-.results th, .results td { padding: 8px 18px 8px 0; border-bottom: 1px solid var(--rule); text-align: left; vertical-align: top; white-space: nowrap; }
+/* the measurements (Results.astro): three-column metric tables that wrap inside the column, and a runs list per
+   stage; nothing scrolls sideways, whatever the number of candidates */
+.post-results h4 { margin: 20px 0 0; font-weight: 500; font-size: 13px; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
+.results { width: 100%; margin-top: 12px; border-collapse: collapse; table-layout: fixed; font-size: 13.5px; line-height: 1.45; font-variant-numeric: tabular-nums; }
+.results caption { padding-bottom: 4px; text-align: left; font-weight: 500; color: var(--mint-hi); overflow-wrap: anywhere; }
+.results th, .results td { padding: 8px 12px 8px 0; border-bottom: 1px solid var(--rule); text-align: left; vertical-align: top; white-space: normal; overflow-wrap: anywhere; }
+.results th:first-child { width: 34%; }
 .results thead th { font-weight: 500; color: var(--lilac); }
-.results tbody th { min-width: 16ch; max-width: 28ch; font-weight: 500; color: var(--mint-hi); white-space: normal; overflow-wrap: anywhere; }
+.results tbody th { font-weight: 500; color: var(--mint-hi); }
+.runs { margin: 12px 0 0; padding: 0; list-style: none; font-size: 13.5px; line-height: 1.45; font-variant-numeric: tabular-nums; }
+.runs li { padding: 8px 0; border-bottom: 1px solid var(--rule); }
+.runs .run-name { display: block; font-weight: 500; color: var(--mint-hi); overflow-wrap: anywhere; }
+.runs dl { display: flex; flex-wrap: wrap; gap: 2px 18px; margin: 4px 0 0; }
+.runs dl div { display: flex; gap: 6px; min-width: 0; }
+.runs dt { color: var(--muted); }
+.runs dd { margin: 0; overflow-wrap: anywhere; min-width: 0; }
 .post-list, .series-parts { list-style: none; margin: 32px 0 0; padding: 0; border-top: 1px solid var(--rule); }
 .post-list li, .series-parts li { display: grid; gap: 2px 24px; grid-template-columns: 1fr; padding: 16px 0; border-bottom: 1px solid var(--rule); }
 @media (min-width: 720px) { .post-list li, .series-parts li { grid-template-columns: 8rem 1fr; align-items: baseline; } }
