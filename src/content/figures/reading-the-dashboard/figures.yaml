@@ -4,8 +4,14 @@ subtitle:
   en: "The site's public dashboard: its five pages, what each one shows, and where every figure on them comes from."
   pt: "O painel público do site: suas cinco páginas, o que cada uma mostra e de onde vem cada número nelas."
 figures:
-  # The pages / As páginas: the capture dashboard-pages (the overview's top with its tabs), per language, comes
-  # with the capture run (zorzo-api tools/browser-check/figures.mjs).
+  - image: {en: ./dashboard-pages-en.png, pt: ./dashboard-pages-pt.png}
+    section: {en: "The pages", pt: "As páginas"}
+    alt:
+      en: "The top of the dashboard on a phone: the top bar with the tabs Overview, Evals, Defenses and Sources, the time of the last update with its cache, the language switch, and the overview's headline figures with their 7 and 30 day window."
+      pt: "O topo do painel no celular: a barra com as abas Visão geral, Avaliações, Defesas e Fontes, a hora da última atualização com o cache, a troca de língua, e os números de destaque da visão geral com a janela de 7 e 30 dias."
+    caption:
+      en: "The dashboard's tabs, over the overview. Example data from a local test database, not the live site."
+      pt: "As abas do painel, sobre a visão geral. Dados de exemplo de um banco de teste local, não do site no ar."
   - image: {en: ./dashboard-data-en.svg, pt: ./dashboard-data-pt.svg}
     section: {en: "Where the data comes from", pt: "De onde vêm os dados"}
     alt:

@@ -1,6 +1,6 @@
 # The subtitle and figures of the corpus post understanding-the-code-site (F05-T12): two diagrams drawn by
-# tools/draw_figures.mjs from tools/figures/understanding-the-code-site/, and two capture slots (below, as comments)
-# filled by the capture run (tools/capture_figures.mjs), each closing the section it names.
+# tools/draw_figures.mjs from tools/figures/understanding-the-code-site/, and two captures taken by
+# tools/capture_figures.mjs in F05-T12's capture run, each closing the section it names.
 subtitle:
   en: "zorzo-site, the front: a static Astro build, the blog, the 3D brain, the interface and the edge."
   pt: "O zorzo-site, a frente: um build estático do Astro, o blog, o cérebro 3D, a interface e a borda."
@@ -13,8 +13,22 @@ figures:
     caption:
       en: "Two sources, one static build per language."
       pt: "Duas fontes, um build estático por idioma."
-  # capture slot (F05-T12 survey): brain, kind capture (C), per language, section {en: "The brain", pt: "O cérebro"}
-  # capture slot (F05-T12 survey): answer-panel, kind capture (C), per language, section {en: "The interface", pt: "A interface"}
+  - image: {en: ./brain-en.png, pt: ./brain-pt.png}
+    section: {en: "The brain", pt: "O cérebro"}
+    alt:
+      en: "The brain alone on a phone, the page's other layers hidden: a surface of small mint and lilac points, brighter where the corpus's passages sit, and the labels of its areas, each with a lit point and a short leader line: how this site works, how this was built, résumé, blog, how the site is evaluated, projects and contact."
+      pt: "O cérebro sozinho no celular, sem as outras camadas da página: uma superfície de pequenos pontos verde-menta e lilás, mais claros onde ficam os trechos do corpus, e os rótulos das suas áreas, cada um com um ponto aceso e uma linha curta: como este site funciona, como este site foi feito, currículo, blog, como o site é avaliado, projetos e contato."
+    caption:
+      en: "The brain and its lit points. The site built locally, with the points from a local ingest of the real corpus; not the live site. 3D brain: Nevit Dilmen, NIH 3D, CC BY-SA 4.0."
+      pt: "O cérebro e seus pontos acesos. O site construído localmente, com os pontos de uma ingestão local do corpus real; não o site no ar. Cérebro 3D: Nevit Dilmen, NIH 3D, CC BY-SA 4.0."
+  - image: {en: ./answer-panel-en.png, pt: ./answer-panel-pt.png}
+    section: {en: "The interface", pt: "A interface"}
+    alt:
+      en: "The answer panel on a phone after the question which AWS services he has used: the answer with the numbers of the sources each claim cites, one claim struck through and marked removed as not supported by the sources, the line saying his certifications are not in the sources, and the two sources below, each with its document and heading, an excerpt and its link."
+      pt: "O painel de resposta no celular depois da pergunta sobre quais serviços da AWS ele já usou: a resposta, em inglês, com os números das fontes que cada afirmação cita, uma afirmação riscada e marcada como removida por as fontes não a sustentarem, a linha dizendo que as certificações dele não estão nas fontes, e as duas fontes abaixo, cada uma com o documento e o título, um trecho e o link."
+    caption:
+      en: "The answer panel with its claims and sources. The site built locally, answered by a recorded example stream over the browser tests' fixture corpus; not the live site."
+      pt: "O painel de resposta com as afirmações e as fontes. O site construído localmente, respondido por um stream de exemplo gravado sobre o corpus de teste dos testes de navegador; a resposta de exemplo está em inglês; não o site no ar."
   - image: {en: ./edge-routes-en.svg, pt: ./edge-routes-pt.svg}
     section: {en: "The edge", pt: "A borda"}
     alt:

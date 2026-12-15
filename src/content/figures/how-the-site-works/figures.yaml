@@ -9,8 +9,14 @@ cover:
     en: "A monitor in a dark room showing a glowing brain of mint and lilac points of light above a slim question box, with ribbons of light sweeping across the screen."
     pt: "Um monitor numa sala escura mostrando um cérebro brilhante de pontos de luz verde-menta e lilás acima de uma caixa de pergunta fina, com fitas de luz cruzando a tela."
 figures:
-  # capture slot (F05-T12 plan, survey 1): home-page, "What the site is" / "O que é o site", a phone-layout capture of
-  # the home page per language (tools/capture_figures.mjs), added with the capture run
+  - image: {en: ./home-page-en.png, pt: ./home-page-pt.png}
+    section: {en: "What the site is", pt: "O que é o site"}
+    alt:
+      en: "The home page on a phone: the language switch and the dashboard link at the top, the brain of mint and lilac points of light with the labels of its areas (how this site works, how this was built, résumé, blog, how the site is evaluated, projects, contact), André's name and title below it, the links to career, projects, FAQ and contact, and the question box with a sample question."
+      pt: "A página inicial no celular: a troca de língua e o link do painel no topo, o cérebro de pontos de luz verde-menta e lilás com os rótulos das suas áreas (como este site funciona, como este site foi feito, currículo, blog, como o site é avaliado, projetos, contato), o nome e o cargo do André abaixo dele, os links para carreira, projetos, perguntas e contato, e a caixa de pergunta com uma pergunta de exemplo."
+    caption:
+      en: "The home page, down to the question box. The site built locally, with the brain's points from a local ingest of the real corpus; not the live site. 3D brain: Nevit Dilmen, NIH 3D, CC BY-SA 4.0."
+      pt: "A página inicial, até a caixa de pergunta. O site construído localmente, com os pontos do cérebro de uma ingestão local do corpus real; não o site no ar. Cérebro 3D: Nevit Dilmen, NIH 3D, CC BY-SA 4.0."
   - image: {en: ./hosting-en.svg, pt: ./hosting-pt.svg}
     section: {en: "Stack and hosting", pt: "Stack e hospedagem"}
     alt:

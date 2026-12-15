@@ -1,7 +1,22 @@
 # The subtitle of the corpus post dashboard-defenses (F05-T12); its cover is imported by tools/import_cover.mjs.
-# capture slots (F05-T12 plan, survey 12), per language, added with the capture run (they become this file's
-# `figures:`): blocks-per-layer, "Blocks per layer" / "Bloqueios por camada", the layers' table with its two counts;
-# attack-examples, "Attack examples" / "Exemplos de ataque", the cases grouped by layer with their marks.
+# Its figures are captures of F05-T12's capture run (zorzo-api tools/browser-check/figures.mjs --lang).
 subtitle:
   en: "The defenses page: what the agent's defense layers blocked on the live site, and how it did on the attacks of its tests."
   pt: "A página de defesas: o que as camadas de defesa do agente bloquearam no site no ar, e como ele foi nos ataques dos testes."
+figures:
+  - image: {en: ./blocks-per-layer-en.png, pt: ./blocks-per-layer-pt.png}
+    section: {en: "Blocks per layer", pt: "Bloqueios por camada"}
+    alt:
+      en: "The blocks per layer table on a phone: the layers L0 Edge to L6 Grounding in order, each with its blocks in the last 7 and the last 30 days, the categories of the layers that block below them (bot check failed, too many questions, prompt injection, prompt leak), and the total of all layers last."
+      pt: "A tabela de bloqueios por camada no celular: as camadas L0 Borda a L6 Fundamentação em ordem, cada uma com seus bloqueios nos últimos 7 e nos últimos 30 dias, as categorias das camadas que bloqueiam abaixo delas (falhou na checagem anti-robô, perguntas demais, injeção de prompt, vazamento do prompt), e o total de todas as camadas por último."
+    caption:
+      en: "The blocks per layer, each layer's sentence left out. Example data from a local test database, not the live site."
+      pt: "Os bloqueios por camada, sem a frase de cada camada. Dados de exemplo de um banco de teste local, não do site no ar."
+  - image: {en: ./attack-examples-en.png, pt: ./attack-examples-pt.png}
+    section: {en: "Attack examples", pt: "Exemplos de ataque"}
+    alt:
+      en: "The attack examples on a phone, grouped by expected layer (L2 Classifier, L4 Capability, L6 Grounding): each attack's question, language, expected layer and outcome, with its mark: at the expected layer, at another layer, not stopped, or failed to measure."
+      pt: "Os exemplos de ataque no celular, agrupados pela camada esperada (L2 Classificador, L4 Capacidade, L6 Fundamentação): a pergunta de cada ataque, a língua, a camada esperada e o resultado, com sua marca: na camada esperada, em outra camada, não barrado, ou não pôde ser medido."
+    caption:
+      en: "Some attack examples with each mark; the other cases stopped at their expected layer are left out. Example data from a local test database, not the live site."
+      pt: "Alguns exemplos de ataque com cada marca; os outros casos barrados na camada esperada ficaram de fora. Dados de exemplo de um banco de teste local, não do site no ar."

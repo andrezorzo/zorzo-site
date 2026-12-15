@@ -1,7 +1,22 @@
 # The subtitle of the corpus post evals-reading-the-evals-page (F05-T12); its cover is imported by tools/import_cover.mjs.
-# capture slots (F05-T12 plan, survey 18), per language, added with the capture run (they become this file's
-# `figures:`): current-run, "The current run" / "A rodada atual", the run's header and its metrics by layer and
-# language; trend, "The trend" / "A tendência", the trend chart with its two lines and target.
+# Its figures are captures of F05-T12's capture run (zorzo-api tools/browser-check/figures.mjs --lang).
 subtitle:
   en: "How to read the evals page: the current run, its metrics, the live results, the trend and the failures."
   pt: "Como ler a página de evals: a rodada atual, as métricas, os resultados ao vivo, a tendência e as falhas."
+figures:
+  - image: {en: ./current-run-en.png, pt: ./current-run-pt.png}
+    section: {en: "The current run", pt: "A rodada atual"}
+    alt:
+      en: "The evals page's current run on a phone: its date, corpus version and models, the run passed with two cases that failed to measure, then the Generation layer's metrics (faithfulness, citation validity, right language, answer relevance, correctness), each with its definition and its value per language against its target, pass or no target, and its number of cases."
+      pt: "A rodada atual da página de avaliações no celular: a data, a versão do corpus e os modelos, a rodada aprovada com dois casos que não puderam ser medidos, e depois as métricas da camada de geração (fidelidade, validade das citações, língua certa, relevância da resposta, correção), cada uma com a definição e o valor por língua contra a meta, aprovada ou sem meta, e o número de casos."
+    caption:
+      en: "The current run and its generation metrics, the retrieval layer left out. Example data from a local test database, not the live site."
+      pt: "A rodada atual e as métricas de geração, sem a camada de busca. Dados de exemplo de um banco de teste local, não do site no ar."
+  - image: {en: ./trend-en.png, pt: ./trend-pt.png}
+    section: {en: "The trend", pt: "A tendência"}
+    alt:
+      en: "The trend on a phone: the legend (English, Portuguese, target, live, blocked), the faithfulness chart with one line per language over the runs and the target's dashed line, and the runs listed below, the older one blocked and the newer one live."
+      pt: "A tendência no celular: a legenda (inglês, português, meta, no ar, bloqueada), o gráfico de fidelidade com uma linha por língua ao longo das rodadas e a linha tracejada da meta, e as rodadas listadas abaixo, a mais antiga bloqueada e a mais nova no ar."
+    caption:
+      en: "The trend's first chart and the runs. Example data from a local test database, not the live site."
+      pt: "O primeiro gráfico da tendência e as rodadas. Dados de exemplo de um banco de teste local, não do site no ar."
