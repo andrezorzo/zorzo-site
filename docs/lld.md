@@ -398,9 +398,14 @@ Situation: existing.
   post pair, a series of two pairs and a `site_doc` pair) are copied into the checkout only by the tests that ask
   for them (`fixtureApi({ posts })`), so the other tests build without them: `site.test.mjs` checks the pages, the alternates, the sections, the tables and the Markdown
   rules; `content.test.mjs` changes one thing per case and expects the refusal naming the file. The browser tests
-  run against a build made with the fixture rounds (`npm run build:test`, into `dist-test/`, the sections from the
-  checkout at `ZORZO_API_DIR`), which `playwright.config.ts` builds and serves first, so a real post never breaks
-  them; CI also runs `npm run build` on the real rounds and zorzo-api `main` (`npm run fetch-api`), so the real site
+  run against a build made with the fixture rounds (`npm run build:test`, into `dist-test/`, the sections and the
+  corpus posts from the checkout at `ZORZO_API_DIR`), which `playwright.config.ts` builds and serves first, so a
+  real round never breaks them. `tools/build-test.mjs` makes that build: it copies the checkout's domain folder and
+  the figures (`src/content/figures`, or `SITE_FIGURES`) into a temporary folder in `.test-tmp/`, adds the fixture
+  post `notes-on-the-site` (both languages) and its figures folder, builds from the copy with the checkout's own
+  commit (`ZORZO_API_COMMIT`, which `apiCommit` records as given) and removes the copy; it stops, naming the file,
+  when the checkout or the figures already hold that name, so a real post is never replaced (F05-T11, owner
+  2026-12-14). The checkout is never written; CI also runs `npm run build` on the real rounds and zorzo-api `main` (`npm run fetch-api`), so the real site
   must build.
 - **Browser tests:** Playwright answers `/data/` requests with `tests/fixtures/data/`, the published data of
   zorzo-api's fixture corpus produced by the real ingest with the fake embedder, and `/api/` requests by
@@ -580,7 +585,10 @@ this code, are in zorzo-api `docs/lld.md`, "Published data", "Corpus posts on th
   `--glass-hi`; sizes in `rem`. The bar (`.blog-bar`, every blog page) and the hero (`.post-hero`) are bands
   across the window (negative margins on `.content`'s `--gutter`); from 64rem `.post-grid` holds the contents
   column (up to 16.375rem) and the article column (up to 44rem, the reading measure: 1rem text, line height
-  1.65), and the hero's text sits on the same grid; below 64rem, one column. In the article: `h2` with its `## `
+  1.65), and the hero's text sits on the same grid; below 64rem, one column, still at most 44rem wide, so between
+  a phone and 64rem the prose keeps the measure instead of the gutter's whole width (owner, 2026-12-14; F05-T11's
+  plan had the gutter's width). The article ends with 10rem of room, so a link to the last section can bring its
+  heading to the top. In the article: `h2` with its `## `
   marker in mint (`::before`, alt text empty), inline code in mint, code blocks that wrap instead of scrolling, the
   block quote as a callout with a 3 px lilac left border. Glass, as zorzo-api's dashboard panels without the beam:
   a fixed ambient glow layer behind a post page (`body::before`), and the contents column, the callout, the code
@@ -588,7 +596,8 @@ this code, are in zorzo-api `docs/lld.md`, "Published data", "Corpus posts on th
   support or under `prefers-reduced-transparency: reduce`, the opaque `--surface`. The prose never sits on glass.
 - **Tests:** `tests/build/` (section 5), with the corpus post and figures fixtures, `tests/build/toc.test.mjs` (the
   id rules), and `tests/e2e/blog.spec.ts` and `tests/e2e/blog-post.spec.ts` (the post design), against the
-  fixture build.
+  browser tests' build, which adds the fixture post `notes-on-the-site` and its figure to the checkout's corpus
+  (section 5, "Two builds in the tests").
 
 ## 8. Assets and licenses
 
