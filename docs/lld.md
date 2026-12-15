@@ -1,6 +1,6 @@
 # LLD — zorzo.dev.br (zorzo-site)
 
-2026-12-14 · André de Castro Zorzo · Status: draft
+2026-12-15 · André de Castro Zorzo · Status: draft
 
 Scope: how the static front is built and how it renders, including the 3D brain. What the system does, the
 API contract and how the front behaves against the API live in zorzo-api: `docs/lld.md`, section "8. Client",
@@ -62,6 +62,8 @@ src/
                      blog.mjs (rounds and corpus posts for the pages, their series, the series' slugs, and figures),
                      slug.mjs (`slugOf`, the slug rule a series' folder and a post heading's id share), toc.mjs
                      (`withHeadingIds`: a post's h2 ids and its contents, section 7),
+                     results.mjs (`resultsView`: a round's results files as its measurements, section 7; the
+                     stages, failure kinds and number formatting), sort.mjs (`byText`, the code-unit comparator),
                      markdown-file.mjs (a Markdown file's front matter and body, for the checks), rendered.mjs (an
                      entry's HTML without heading ids), site.mjs (the site's origin and author), not-found.mjs
                      (moves the Portuguese 404 page to pt/404.html)
@@ -70,7 +72,7 @@ src/
   layouts/Base.astro head (the root's redirect when asked, fonts, alternates, the commit), the script that saves the
                      switch's choice
   components/        HomePage, BlogIndex, BlogPage (a round or a corpus post), BlogPost, Results (a round's
-                     tables), CorpusPost, PostHero (a post's hero band), PostBody (the contents and the article
+                     measurements), CorpusPost, PostHero (a post's hero band), PostBody (the contents and the article
                      column), PostToc (the contents, wide and compact), SeriesLine (a post's series line), SeriesNav
                      (its previous and next links), SeriesPage, BlogShell (a blog page's frame), PostRow (a dated
                      list row), PathHeading (a ~/andre/ heading), CorpusSection, LangSwitch, BlogBar, RootRedirect
@@ -396,8 +398,13 @@ Situation: existing.
   commit can be read, and `SITE_FIGURES` at an empty folder unless a test copies `tests/fixtures/figures/` (one
   figures file and its PNG, for `notes-on-the-site`). The corpus post fixtures (`tests/fixtures/corpus-posts/`: a
   post pair, a series of two pairs and a `site_doc` pair) are copied into the checkout only by the tests that ask
-  for them (`fixtureApi({ posts })`), so the other tests build without them: `site.test.mjs` checks the pages, the alternates, the sections, the tables and the Markdown
-  rules; `content.test.mjs` changes one thing per case and expects the refusal naming the file. The browser tests
+  for them (`fixtureApi({ posts })`), so the other tests build without them: `site.test.mjs` checks the pages, the alternates, the sections, the measurements and the Markdown
+  rules; `content.test.mjs` changes one thing per case and expects the refusal naming the file;
+  `results.test.mjs` checks `resultsView`'s grouping on results written in the test. The fixture round
+  `2026-12-18-second-round` holds, besides its judge file, the nine route results files of the real round
+  `2026-12-07-free-models-round-1`, as the eval wrote them but for `eval_set`, set to the fixture's, so its post
+  keeps one provenance line: the widest stage a real round has had (nine candidates, four with eight metrics in two
+  languages), the longest name and the longest failures cell (F05-T13). The browser tests
   run against a build made with the fixture rounds (`npm run build:test`, into `dist-test/`, the sections and the
   corpus posts from the checkout at `ZORZO_API_DIR`), which `playwright.config.ts` builds and serves first, so a
   real round never breaks them. `tools/build-test.mjs` makes that build: it copies the checkout's domain folder and
@@ -520,13 +527,27 @@ this code, are in zorzo-api `docs/lld.md`, "Published data", "Corpus posts on th
   (`PostHero.astro`, `header.post-hero`: the kind pill, the index's group name in the page's language, "Model
   rounds" / "Rodadas de modelos" or "How it works" / "Como funciona"; the date line; the title as `h1`; on a corpus
   post in a series, the series line), the contents (below), the prose (the Markdown through the post rules: `#`
-  becomes `h2`, the pipeline's heading ids dropped and each `h2` given the page's own, below) and, per stage in the order route, answer, judge, a table
-  (`Results.astro`) with one row per candidate (sorted by name): run date (UTC), the commit and the models config it ran on (each cut to 12 characters), probe verdict, each metric per language
-  (value, target and verdict, or "reported"), requests and successes, p50 / p95 ms, failures by kind and
-  failed-to-measure cases; the measurements' `h2` has the id `results`. A corpus post's page, `/blog/<base>/` and
+  becomes `h2`, the pipeline's heading ids dropped and each `h2` given the page's own, below) and the measurements (`Results.astro`, drawing `resultsView` of `src/lib/results.mjs`; F05-T13): the provenance
+  line, then per stage in the order route, answer, judge (a stage with no candidate is not drawn), under its `h3`
+  "Stage: <stage>" / "Estágio: <stage>":
+  - **Metrics** ("Metrics" / "Métricas", an `h4`, left out with its tables when no candidate of the stage has a
+    metric): one `table.results` per metric, its `<caption>` the metric's name as the results file writes it (not
+    translated), its head "Candidate" / "Candidato" and one column per language, headed by the language's code; one
+    row per candidate that has the metric in at least one language (`th scope="row"`, sorted by name), each cell
+    the value, target and verdict, "reported" or "not measured · target …", and a dash for a language the candidate
+    has no entry for. A candidate with no metric is in no table: its runs list says why. The metrics take the order
+    first seen over the stage's candidates by name, each file's metrics in file order; the languages, first seen over
+    the same walk, so a third language adds a column with no code change.
+  - **Runs** ("Runs" / "Execuções", an `h4`): `ul.runs`, one item per candidate of the stage, sorted by name: its
+    name, then a `<dl>` of eight pairs, each a `<div>` with its `<dt>` and `<dd>`: probe verdict, requests and
+    successes, p50 / p95 ms, failures by kind, failed-to-measure cases, run date (UTC), and the commit and the
+    models config it ran on (each cut to 12 characters). The run's date, commit and config stay together and in
+    that order, last; nothing is deduplicated, so a commit every candidate shares is still shown per candidate.
+
+  The measurements' `h2` has the id `results`. A corpus post's page, `/blog/<base>/` and
   `/pt/blog/<base>/` (`CorpusPost.astro`), has the bar, the hero with "Updated {date}" / "Atualizado em {date}" from
   `updated` and the series line when it has a series, the contents, the prose from the corpus file through the post
-  rules, with its figures, and then the series links; no results table.
+  rules, with its figures, and then the series links; no measurements.
 - **Contents and heading ids** (`src/lib/toc.mjs`, `withHeadingIds`): each prose `h2` gets an id, in order: the
   slug of its text by the series slug's rule (`slugOf`, `src/lib/slug.mjs`: "O que eu medi" → `o-que-eu-medi`, so
   a shared link has no percent-encoding); `section` for a text with no letter or digit; and an id already taken
@@ -578,9 +599,15 @@ this code, are in zorzo-api `docs/lld.md`, "Published data", "Corpus posts on th
   have one source, `src/scripts/hub-series.js`, read by the cards (`i18n.js`), the hub list (`HomePage.astro`) and
   the content sync, which refuses a corpus with posts but without either series; so the hub list has both links
   whenever the corpus has posts, and none when it has no post (the blog index then says the first post is coming).
-- **Styles:** `.blog`, `.blog-bar`, `.post`, `.post-results`, `.table-scroll`, `.results`, `.post-list`,
-  `.corpus-list`, `.series`, `.series-nav`, `.series-parts` and `.post figure` (fits 360 px) in `src/styles/styles.css`. A table's cells don't wrap (the candidate's name does), so a wide table scrolls inside
-  its `.table-scroll` box and the page has no sideways scroll at 360 px. The post design (F05-T11; the values are
+- **Styles:** `.blog`, `.blog-bar`, `.post`, `.post-results`, `.results`, `.runs`, `.post-list`,
+  `.corpus-list`, `.series`, `.series-nav`, `.series-parts` and `.post figure` (fits 360 px) in `src/styles/styles.css`. Nothing in the
+  measurements scrolls sideways and there is no scroll box (F05-T13): a metric table is `width: 100%` with
+  `table-layout: fixed`, the candidate column about a third of it and the language columns sharing the rest, every
+  cell wrapping (`overflow-wrap: anywhere`), so a long name or cell wraps inside its column, whatever the number of
+  candidates; the caption on top, left-aligned, in `--mint-hi`. The runs list has no bullets and a `--rule` line
+  under each item; its `<dl>` pairs flow on a line and wrap between pairs (`display: flex; flex-wrap: wrap`), each
+  `<dt>` in `--muted` beside its `<dd>`. The measurements are not on glass. A post's Markdown table (`.doc table`)
+  is `width: 100%` with wrapping cells, no scroll box either. The post design (F05-T11; the values are
   in zorzo-api's F05-T11 plan, "What the page takes from the mock"): the tokens `--band`, `--band-line`,
   `--surface`, `--surface-line`, `--pill`, `--pill-line`, `--pill-mint`, `--pill-mint-line`, `--glass`,
   `--glass-hi`; sizes in `rem`. The bar (`.blog-bar`, every blog page) and the hero (`.post-hero`) are bands
@@ -596,7 +623,10 @@ this code, are in zorzo-api `docs/lld.md`, "Published data", "Corpus posts on th
   block and the figure card blurring it (`backdrop-filter`, the hero pill lighter); without `backdrop-filter`
   support or under `prefers-reduced-transparency: reduce`, the opaque `--surface`. The prose never sits on glass.
 - **Tests:** `tests/build/` (section 5), with the corpus post and figures fixtures, `tests/build/toc.test.mjs` (the
-  id rules), and `tests/e2e/blog.spec.ts` and `tests/e2e/blog-post.spec.ts` (the post design), against the
+  id rules), `tests/build/results.test.mjs` (`resultsView`'s rules), `tests/e2e/results.spec.ts` (each round post's
+  measurements inside the article column at 1440 and 360 px, in each language, with no scroll box), and
+  `tests/e2e/blog.spec.ts` (every post page the index links has no sideways scroll at 360 px) and
+  `tests/e2e/blog-post.spec.ts` (the post design), against the
   browser tests' build, which adds the fixture post `notes-on-the-site` and its figure to the checkout's corpus
   (section 5, "Two builds in the tests").
 

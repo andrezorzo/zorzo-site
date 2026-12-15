@@ -10,7 +10,7 @@ import assert from "node:assert/strict";
 import { copyFileSync, cpSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { after, before, describe, test } from "node:test";
-import { astro, cells, cleanUp, DOMAIN, edit, editResults, FIRST, fixtureApi, fixtureFigures, fixtureRounds, page, ROOT, tempDir } from "./helpers.mjs";
+import { astro, cleanUp, dds, DOMAIN, edit, editResults, FIRST, fixtureApi, fixtureFigures, fixtureRounds, page, ROOT, tempDir } from "./helpers.mjs";
 
 after(() => cleanUp());
 
@@ -161,7 +161,7 @@ describe("a round", () => {
     editResults(path.join(rounds, FIRST, "answer-llama.json"), (d) => { d.round = "2026-12-02"; });
     const result = astro("build", { rounds, api: api.dir });
     assert.equal(result.status, 0, result.output);
-    const all = cells(page(result.out, `/blog/${FIRST}/`));
+    const all = dds(page(result.out, `/blog/${FIRST}/`));
     for (const day of ["2026-12-05", "2026-11-30", "2026-12-02"]) assert.ok(all.includes(day), `shows ${day}`);
   });
 });

@@ -158,6 +158,35 @@ export const links = (html) => [...html.matchAll(/<a href="([^"]+)">([^<]*)<\/a>
 /** The cells of a page's tables, as text. */
 export const cells = (html) => [...html.matchAll(/<t[hd]\b[^>]*>([\s\S]*?)<\/t[hd]>/g)].map(([, c]) => textOf(c));
 
+/**
+ * A post's measurements section, read per stage (its h3 "<Stage>: <stage>"): { [stage]: { headings, tables, runs } },
+ * `headings` the stage's h4 texts, `tables` its metric tables as [{ caption, head, rows }] (each row its cells' texts,
+ * the row header first), and `runs` each candidate's runs list as { [candidate]: [label, text][] } (its dl's pairs).
+ */
+export function resultsOf(html) {
+  const section = /<section class="post-results">([\s\S]*?)<\/section>/.exec(html)[1];
+  const stages = {};
+  for (const [, heading, body] of section.matchAll(/<h3>([\s\S]*?)<\/h3>([\s\S]*?)(?=<h3>|$)/g)) {
+    const tables = [...body.matchAll(/<table\b[\s\S]*?<\/table>/g)].map(([table]) => {
+      const [head, ...rows] = [...table.matchAll(/<tr>([\s\S]*?)<\/tr>/g)].map(([, row]) => cells(row));
+      return { caption: textOf(/<caption>([\s\S]*?)<\/caption>/.exec(table)?.[1] ?? ""), head, rows };
+    });
+    const list = /<ul class="runs">([\s\S]*?)<\/ul>/.exec(body)?.[1] ?? "";
+    const runs = Object.fromEntries([...list.matchAll(/<li>([\s\S]*?)<dl>([\s\S]*?)<\/dl>\s*<\/li>/g)].map(([, name, dl]) => [
+      textOf(name),
+      [...dl.matchAll(/<dt>([\s\S]*?)<\/dt>\s*<dd>([\s\S]*?)<\/dd>/g)].map(([, dt, dd]) => [textOf(dt), textOf(dd)]),
+    ]));
+    const headings = [...body.matchAll(/<h4>([\s\S]*?)<\/h4>/g)].map(([, h]) => textOf(h));
+    stages[textOf(heading).split(": ").pop()] = { headings, tables, runs };
+  }
+  return stages;
+}
+
+/** The `dd` texts of a fragment. */
+export const dds = (html) => [...html.matchAll(/<dd>([\s\S]*?)<\/dd>/g)].map(([, d]) => textOf(d));
+/** The `dt` texts of a fragment. */
+export const dts = (html) => [...html.matchAll(/<dt>([\s\S]*?)<\/dt>/g)].map(([, d]) => textOf(d));
+
 /** Replaces `old` with `now` in a file, which must hold `old`. */
 export function edit(file, old, now) {
   const text = readFileSync(file, "utf8");

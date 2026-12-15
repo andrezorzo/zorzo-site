@@ -8,6 +8,8 @@ import type { Page } from "@playwright/test";
 const FIRST = "2026-12-04-first-round";
 const SECOND = "2026-12-18-second-round";
 const CLOCK_LEAD_MS = 1_000;   // pauseAt takes a time ahead of the page's clock, which keeps moving until the call lands
+// a post page's path: a round or a corpus post, in either language (not the index or a series page)
+const POST_PATH = /^(\/pt)?\/blog\/(?!series\/)[^/]+\/$/;
 
 /** Opens the brain's card with the page clock running, then stops the clock: the brain's sway stops with it, so
  * the card holds still and a real click lands on its link. (The brain is not drawn under reduced motion, so
@@ -122,25 +124,29 @@ test("each post page holds one language and its switch opens the other", async (
 test.describe("on a 360 px screen", () => {
   test.use({ viewport: { width: 360, height: 740 } });
 
-  // F05-T11, AC2: the corpus post pages too, with their contents, code, callout and figure
+  // F05-T11, AC2: the corpus post pages too, with their contents, code, callout and figure; F05-T13: both rounds and
+  // every post the index links, in each language, so a post's table that overflows fails here (no scroll box)
   test("the post and the index have no sideways scroll at 360 px", async ({ page }) => {
-    for (const urlPath of ["/blog/", `/blog/${FIRST}/`, "/pt/blog/", `/pt/blog/${FIRST}/`, "/blog/notes-on-the-site/", "/pt/blog/notes-on-the-site/"]) {
+    const pages = ["/blog/", "/pt/blog/"];
+    for (const index of ["/blog/", "/pt/blog/"]) {
+      await page.goto(index);
+      const hrefs = await page.locator("main a").evaluateAll((links) => links.map((a) => a.getAttribute("href")!));
+      pages.push(...new Set(hrefs.filter((href) => POST_PATH.test(href))));
+    }
+    for (const urlPath of [`/blog/${FIRST}/`, `/blog/${SECOND}/`, "/blog/notes-on-the-site/"]) {
+      for (const at of [urlPath, `/pt${urlPath}`]) expect(pages, `the index links ${at}`).toContain(at);
+    }
+    for (const urlPath of pages) {
       await page.goto(urlPath);
       const [scrollWidth, clientWidth] = await page.evaluate(() =>
         [document.documentElement.scrollWidth, document.documentElement.clientWidth]);
-      expect(scrollWidth).toBeLessThanOrEqual(clientWidth);
-      // body clips sideways overflow, so also check that nothing is cut off at the right edge: only a
-      // table's own scroll box may hold content wider than the screen
+      expect(scrollWidth, urlPath).toBeLessThanOrEqual(clientWidth);
+      // body clips sideways overflow, so also check that nothing is cut off at the right edge
       const cut = await page.evaluate(() => [...document.querySelectorAll("main *")]
-        .filter((el) => !el.closest(".table-scroll") && el.getClientRects().length > 0)
+        .filter((el) => el.getClientRects().length > 0)
         .filter((el) => el.getBoundingClientRect().right > document.documentElement.clientWidth + 0.5)
         .map((el) => el.outerHTML.slice(0, 80)));
-      expect(cut).toEqual([]);
+      expect(cut, urlPath).toEqual([]);
     }
-    // the wide table scrolls inside its own box instead
-    await page.goto(`/blog/${FIRST}/`);
-    const box = page.locator(".post .table-scroll").first();
-    const [inner, outer] = await box.evaluate((el) => [el.scrollWidth, el.clientWidth]);
-    expect(inner).toBeGreaterThan(outer);
   });
 });
