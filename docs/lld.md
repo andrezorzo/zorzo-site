@@ -65,16 +65,20 @@ src/
                      results.mjs (`resultsView`: a round's results files as its measurements, section 7; the
                      stages, failure kinds and number formatting), sort.mjs (`byText`, the code-unit comparator),
                      markdown-file.mjs (a Markdown file's front matter and body, for the checks), rendered.mjs (an
-                     entry's HTML without heading ids), site.mjs (the site's origin and author), not-found.mjs
+                     entry's HTML without heading ids), site.mjs (the site's origin, author and profiles: `PROFILES`,
+                     the LinkedIn and GitHub links the home page and a post's byline share), not-found.mjs
                      (moves the Portuguese 404 page to pt/404.html)
+  assets/            author-photo.jpeg (the author's photo, through astro:assets; its terms in LICENSE, section 8)
   i18n/              en.json, pt.json: the page text at build; index.mjs: each page's path per locale; locale.ts:
                      the Locale type
   layouts/Base.astro head (the root's redirect when asked, fonts, alternates, the commit), the script that saves the
                      switch's choice
   components/        HomePage, BlogIndex, BlogPage (a round or a corpus post), BlogPost, Results (a round's
-                     measurements), CorpusPost, PostHero (a post's hero band), PostBody (the contents and the article
-                     column), PostToc (the contents, wide and compact), SeriesLine (a post's series line), SeriesNav
-                     (its previous and next links), SeriesPage, BlogShell (a blog page's frame), PostRow (a dated
+                     measurements), CorpusPost, PostHero (a post's hero band), PostAuthor (the author's photo, name
+                     and role in the hero), PostBody (the contents and the article column), PostByline (the end of a
+                     post: the author's name and profile links), PostToc (the contents, wide and compact), SeriesLine (a post's series line), SeriesNav
+                     (its previous and next links), SeriesPage, BlogShell (a blog page's frame, its footer optional),
+                     PostRow (a dated
                      list row), PathHeading (a ~/andre/ heading), CorpusSection, LangSwitch, BlogBar, RootRedirect
   pages/             index.astro, blog/index.astro, blog/[slug].astro, blog/series/[series].astro, 404.astro,
                      and the same under pt/: each
@@ -526,7 +530,8 @@ this code, are in zorzo-api `docs/lld.md`, "Published data", "Corpus posts on th
   post page (F05-T11, the owner's mock in the site's palette) has the bar (the way back and the switch), the hero
   (`PostHero.astro`, `header.post-hero`: the kind pill, the index's group name in the page's language, "Model
   rounds" / "Rodadas de modelos" or "How it works" / "Como funciona"; the date line; the title as `h1`; on a corpus
-  post in a series, the series line), the contents (below), the prose (the Markdown through the post rules: `#`
+  post in a series, the series line; then the author, F05-T15: `PostAuthor.astro`, `.post-author`, his photo
+  round at 2.5rem, his name as text and the role line of the page's language, `blog.author.role`), the contents (below), the prose (the Markdown through the post rules: `#`
   becomes `h2`, the pipeline's heading ids dropped and each `h2` given the page's own, below) and the measurements (`Results.astro`, drawing `resultsView` of `src/lib/results.mjs`; F05-T13): the provenance
   line, then per stage in the order route, answer, judge (a stage with no candidate is not drawn), under its `h3`
   "Stage: <stage>" / "Estágio: <stage>":
@@ -548,6 +553,21 @@ this code, are in zorzo-api `docs/lld.md`, "Published data", "Corpus posts on th
   `/pt/blog/<base>/` (`CorpusPost.astro`), has the bar, the hero with "Updated {date}" / "Atualizado em {date}" from
   `updated` and the series line when it has a series, the contents, the prose from the corpus file through the post
   rules, with its figures, and then the series links; no measurements.
+
+  **The end of a post** (F05-T15): `PostBody.astro` writes `PostByline.astro` last in the article column
+  (`.post-main`), after the measurements or the series links, so it starts at the prose's left edge at every
+  width: `footer.post-byline` with the author's name, a link to the home page of the page's language, then
+  `ul.post-profiles`, the LinkedIn and GitHub links (`PROFILES`, `src/lib/site.mjs`, the home page's), each an
+  inline stroke SVG icon (`aria-hidden="true"`, `focusable="false"`, no icon library) named by its `aria-label` in
+  the page's language ("LinkedIn profile" / "Perfil no LinkedIn", "GitHub profile" / "Perfil no GitHub",
+  `blog.author`). A post page has no blog footer (`BlogShell`'s `footer={false}`), so one name ends the post; the
+  index and the series pages keep the footer, its link home at the gutter, where their content starts.
+
+  **The author's photo:** `src/assets/author-photo.jpeg` (400 × 400) through `astro:assets` `<Image>` at
+  `width={40} height={40}` with `densities={[1, 2]}` and `loading="eager"` (the hero is above the fold): the build
+  writes 40 px and 80 px WebP files under `/_astro/` (about 0.5 KB and 1.2 KB) and never sends the source; WebP
+  only, since AVIF was larger at this size. Its alt text is `blog.author.photo` ("Photo of André de Castro Zorzo" /
+  "Foto de André de Castro Zorzo"). A photo that fails to load keeps its 40 px box and its alt text.
 - **Contents and heading ids** (`src/lib/toc.mjs`, `withHeadingIds`): each prose `h2` gets an id, in order: the
   slug of its text by the series slug's rule (`slugOf`, `src/lib/slug.mjs`: "O que eu medi" → `o-que-eu-medi`, so
   a shared link has no percent-encoding); `section` for a text with no letter or digit; and an id already taken
@@ -600,7 +620,8 @@ this code, are in zorzo-api `docs/lld.md`, "Published data", "Corpus posts on th
   the content sync, which refuses a corpus with posts but without either series; so the hub list has both links
   whenever the corpus has posts, and none when it has no post (the blog index then says the first post is coming).
 - **Styles:** `.blog`, `.blog-bar`, `.post`, `.post-results`, `.results`, `.runs`, `.post-list`,
-  `.corpus-list`, `.series`, `.series-nav`, `.series-parts` and `.post figure` (fits 360 px) in `src/styles/styles.css`. Nothing in the
+  `.corpus-list`, `.series`, `.series-nav`, `.series-parts`, `.post figure` (fits 360 px), and the author's
+  `.post-author`, `.post-avatar`, `.post-author-name`, `.post-author-role`, `.post-byline` and `.post-profiles` in `src/styles/styles.css`. Nothing in the
   measurements scrolls sideways and there is no scroll box (F05-T13): a metric table is `width: 100%` with
   `table-layout: fixed`, the candidate column about a third of it and the language columns sharing the rest, every
   cell wrapping (`overflow-wrap: anywhere`), so a long name or cell wraps inside its column, whatever the number of
@@ -622,11 +643,23 @@ this code, are in zorzo-api `docs/lld.md`, "Published data", "Corpus posts on th
   a fixed ambient glow layer behind a post page (`body::before`), and the contents column, the callout, the code
   block and the figure card blurring it (`backdrop-filter`, the hero pill lighter); without `backdrop-filter`
   support or under `prefers-reduced-transparency: reduce`, the opaque `--surface`. The prose never sits on glass.
+  The author (F05-T15), not on glass: in the hero a flex row centered, 1.125rem gap, 1.5rem above; the photo
+  `flex: none`, 2.5rem square, `border-radius: 50%`, `object-fit: cover`; the name 0.875rem, 600, `--mint-hi`; the
+  role 0.78rem, line height 1.5, `--muted`, wrapping between words, so it never scrolls sideways on a phone. The
+  byline is a wrapping flex row, centered, gaps 0.5rem × 1rem, 3rem above, 1.5rem padding over a `--rule` line (the
+  series links' rule), in `--muted` at 13px as the blog footer; each profile link `inline-flex` with 0.375rem
+  padding (a 2rem target), `--muted`, `--mint` on hover and focus, the amber `:focus-visible` outline, no motion;
+  the icons 1.25rem, on a 24-unit `viewBox`, `fill: none`, `stroke: currentColor`, stroke width 1.5, round caps and
+  joins.
 - **Tests:** `tests/build/` (section 5), with the corpus post and figures fixtures, `tests/build/toc.test.mjs` (the
   id rules), `tests/build/results.test.mjs` (`resultsView`'s rules), `tests/e2e/results.spec.ts` (each round post's
   measurements inside the article column at 1440 and 360 px, in each language, with no scroll box), and
   `tests/e2e/blog.spec.ts` (every post page the index links has no sideways scroll at 360 px) and
-  `tests/e2e/blog-post.spec.ts` (the post design), against the
+  `tests/e2e/blog-post.spec.ts` (the post design), `tests/e2e/post-byline.spec.ts` (F05-T15: every post the
+  indexes link, in each language, at 1440 and 360 px, names its author in its hero and at its end, in the article
+  column, with both profile links; its photo comes from `/_astro/` as 1x and 2x WebP of at most 4 KB each, never
+  wider than twice the drawn size), it and `blog.spec.ts` reaching every post through `indexedPostPaths`
+  (`tests/e2e/fixtures.ts`), against the
   browser tests' build, which adds the fixture post `notes-on-the-site` and its figure to the checkout's corpus
   (section 5, "Two builds in the tests").
 
@@ -634,6 +667,9 @@ this code, are in zorzo-api `docs/lld.md`, "Published data", "Corpus posts on th
 
 - The repository is MIT. `assets/data/brain.json` is CC BY-SA 4.0, derived from "Brain Model" by Nevit
   Dilmen (NIH 3D, 3DPX-003455); the credit shows next to the brain and in `public/assets/data/LICENSE`.
+- `src/assets/author-photo.jpeg`, the author's photo, is not under the repository's MIT license: all rights
+  reserved by its owner, André de Castro Zorzo, as `src/assets/LICENSE` beside it says (F05-T15). The site draws it
+  only as the post's avatar.
 - The fonts are OFL-1.1 (`public/assets/fonts/LICENSE`); Three.js is MIT (`public/assets/vendor/three/LICENSE`).
 - The source mesh (43 MB) is not committed: `tools/build_brain.py` says where to download it.
 

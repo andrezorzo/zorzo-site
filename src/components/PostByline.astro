@@ -1,0 +1,34 @@
+---
+// The end of a post (F05-T15; docs/lld.md, "Blog"): in the article column, after the prose and the measurements or
+// the series links, the author's name (a link home) and his LinkedIn and GitHub profiles, the home page's links
+// (PROFILES). The icons are inline stroke drawings in the site's line weight, hidden from the accessibility tree;
+// each link's name, in the page's language, is its aria-label.
+import { localePath, strings } from "../i18n/index.mjs";
+import type { Locale } from "../i18n/locale";
+import { AUTHOR, PROFILES } from "../lib/site.mjs";
+
+interface Props { locale: Locale }
+const { locale } = Astro.props;
+const t = strings[locale].blog.author;
+---
+<footer class="post-byline">
+  <a href={localePath(locale, "/")}>{AUTHOR}</a>
+  <ul class="post-profiles">
+    <li>
+      <a href={PROFILES.linkedin} aria-label={t.linkedin}>
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <rect x="3" y="3" width="18" height="18" rx="3" />
+          <path d="M8 10.5v6M8 7.5v.01M12 16.5v-6M12 13a2.5 2.5 0 0 1 5 0v3.5" />
+        </svg>
+      </a>
+    </li>
+    <li>
+      <a href={PROFILES.github} aria-label={t.github}>
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <path d="M9 21v-3.2c-.1-.9 0-1.5.5-2.1-2.8-.3-5.5-1.4-5.5-6a4.6 4.6 0 0 1 1.3-3.2 4.2 4.2 0 0 1 .1-3.2s1.1-.3 3.5 1.3a12 12 0 0 1 6.2 0c2.4-1.6 3.5-1.3 3.5-1.3a4.2 4.2 0 0 1 .1 3.2 4.6 4.6 0 0 1 1.3 3.2c0 4.6-2.7 5.7-5.5 6 .5.6.6 1.2.5 2.1V21" />
+          <path d="M9 18.2c-3 .9-3.5-1.4-5-2" />
+        </svg>
+      </a>
+    </li>
+  </ul>
+</footer>

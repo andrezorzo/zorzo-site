@@ -7,7 +7,7 @@ import LangSwitch from "./LangSwitch.astro";
 import PathHeading from "./PathHeading.astro";
 import { localePath, strings } from "../i18n/index.mjs";
 import { seriesList } from "../lib/blog.mjs";
-import { AUTHOR } from "../lib/site.mjs";
+import { AUTHOR, PROFILES } from "../lib/site.mjs";
 import { HUB_SERIES } from "../scripts/hub-series.js";
 import type { Locale } from "../i18n/locale";
 
@@ -61,8 +61,8 @@ const hubSeries = Object.values(HUB_SERIES).flatMap((slug) => allSeries.filter((
       <p class="role" id="role">{t.hero.role}</p>
       <nav class="hub-list" id="hubList" aria-label="Links">
         <a href="/andre-zorzo-resume.pdf" download>{t.hero.resume}</a>
-        <a href="https://www.linkedin.com/in/andrezorzo">LinkedIn</a>
-        <a href="https://github.com/andrezorzo">GitHub</a>
+        <a href={PROFILES.linkedin}>LinkedIn</a>
+        <a href={PROFILES.github}>GitHub</a>
         <a href={localePath(locale, "/blog/")}>Blog</a>
         <a href={localePath(locale, "/blog/how-the-site-works/")}>{t.hero.how}</a>
         {hubSeries.map((series) => <a href={localePath(locale, `/blog/series/${series.slug}/`)}>{series.name[locale]}</a>)}
@@ -156,7 +156,7 @@ const hubSeries = Object.values(HUB_SERIES).flatMap((slug) => allSeries.filter((
           </li>
         ))}
       </ul>
-      <p class="note">{t.projects.noteBefore}<a href="https://github.com/andrezorzo">GitHub</a>{t.projects.noteAfter}</p>
+      <p class="note">{t.projects.noteBefore}<a href={PROFILES.github}>GitHub</a>{t.projects.noteAfter}</p>
     </section>
 
     <section class="block" id="faq" aria-labelledby="faq-h">
@@ -169,8 +169,8 @@ const hubSeries = Object.values(HUB_SERIES).flatMap((slug) => allSeries.filter((
       <p>{t.contact.body}</p>
       <ul class="links">
         <li><a class="primary" href="mailto:andre_zorzo@yahoo.com">{t.contact.email}</a></li>
-        <li><a href="https://www.linkedin.com/in/andrezorzo">LinkedIn</a></li>
-        <li><a href="https://github.com/andrezorzo">GitHub</a></li>
+        <li><a href={PROFILES.linkedin}>LinkedIn</a></li>
+        <li><a href={PROFILES.github}>GitHub</a></li>
         <li><a href="https://www.instagram.com/zorzo.dev.br">Instagram</a></li>
         <li><a href="/andre-zorzo-resume.pdf" download>{t.contact.resume}</a></li>
       </ul>

@@ -1,6 +1,8 @@
 ---
 // A post's body (F05-T11; docs/lld.md, "Blog"): the compact contents for a narrow screen, then the post grid of the
-// contents column and the article column, the default slot. The article keeps its column when there are no contents.
+// contents column and the article column: the default slot, then the author's byline (F05-T15), so it starts where
+// the prose does. The article keeps its column when there are no contents.
+import PostByline from "./PostByline.astro";
 import PostToc from "./PostToc.astro";
 import type { Locale } from "../i18n/locale";
 
@@ -10,5 +12,5 @@ const { toc, locale } = Astro.props;
 <PostToc toc={toc} locale={locale} compact />
 <div class="post-body post-grid">
   <div class="post-side"><PostToc toc={toc} locale={locale} /></div>
-  <div class="post-main"><slot /></div>
+  <div class="post-main"><slot /><PostByline locale={locale} /></div>
 </div>

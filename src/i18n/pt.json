@@ -64,6 +64,12 @@
     "home": "Voltar à página inicial"
   },
   "blog": {
+    "author": {
+      "role": "Engenheiro Backend Sênior | Python, AWS, Sistemas Distribuídos | Integrações com LLMs e MCP",
+      "photo": "Foto de André de Castro Zorzo",
+      "linkedin": "Perfil no LinkedIn",
+      "github": "Perfil no GitHub"
+    },
     "blurb": "Notas de construção: o que eu medi, o que errei, o que mudou.",
     "posts": "Como funciona",
     "rounds": "Rodadas de modelos",

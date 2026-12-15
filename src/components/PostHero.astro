@@ -1,15 +1,19 @@
 ---
 // A post's header in the hero band (F05-T11; docs/lld.md, "Blog"): the kind pill, the date line and the title, then
-// the default slot (a corpus post's series line). The band spans the window; its text sits in an inner box on the
-// post grid, so it starts where the article does, and a cover can later be a layer behind it (F05-T12).
+// the default slot (a corpus post's series line), then the author's photo, name and role (F05-T15). The band spans
+// the window; its text sits in an inner box on the post grid, so it starts where the article does, and a cover can
+// later be a layer behind it (F05-T12).
+import PostAuthor from "./PostAuthor.astro";
+import type { Locale } from "../i18n/locale";
 
 interface Props {
   /** the index's group name in the page's language ("How it works", "Model rounds") */
   kind: string;
   date: { datetime: string; text: string };
   title: string;
+  locale: Locale;
 }
-const { kind, date, title } = Astro.props;
+const { kind, date, title, locale } = Astro.props;
 ---
 <header class="post-hero">
   <div class="post-hero-text post-grid">
@@ -18,6 +22,7 @@ const { kind, date, title } = Astro.props;
       <p class="post-date"><time datetime={date.datetime}>{date.text}</time></p>
       <h1>{title}</h1>
       <slot />
+      <PostAuthor locale={locale} />
     </div>
   </div>
 </header>

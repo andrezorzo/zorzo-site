@@ -1,4 +1,4 @@
-import { expect, openCard, test, withoutWebGL } from "./fixtures";
+import { expect, indexedPostPaths, openCard, test, withoutWebGL } from "./fixtures";
 import type { Page } from "@playwright/test";
 
 // The blog (F02-T14, AC3; F05-T01), built by Astro from the fixture rounds (tests/fixtures/rounds) into the site
@@ -8,8 +8,6 @@ import type { Page } from "@playwright/test";
 const FIRST = "2026-12-04-first-round";
 const SECOND = "2026-12-18-second-round";
 const CLOCK_LEAD_MS = 1_000;   // pauseAt takes a time ahead of the page's clock, which keeps moving until the call lands
-// a post page's path: a round or a corpus post, in either language (not the index or a series page)
-const POST_PATH = /^(\/pt)?\/blog\/(?!series\/)[^/]+\/$/;
 
 /** Opens the brain's card with the page clock running, then stops the clock: the brain's sway stops with it, so
  * the card holds still and a real click lands on its link. (The brain is not drawn under reduced motion, so
@@ -127,12 +125,7 @@ test.describe("on a 360 px screen", () => {
   // F05-T11, AC2: the corpus post pages too, with their contents, code, callout and figure; F05-T13: both rounds and
   // every post the index links, in each language, so a post's table that overflows fails here (no scroll box)
   test("the post and the index have no sideways scroll at 360 px", async ({ page }) => {
-    const pages = ["/blog/", "/pt/blog/"];
-    for (const index of ["/blog/", "/pt/blog/"]) {
-      await page.goto(index);
-      const hrefs = await page.locator("main a").evaluateAll((links) => links.map((a) => a.getAttribute("href")!));
-      pages.push(...new Set(hrefs.filter((href) => POST_PATH.test(href))));
-    }
+    const pages = ["/blog/", "/pt/blog/", ...await indexedPostPaths(page)];
     for (const urlPath of [`/blog/${FIRST}/`, `/blog/${SECOND}/`, "/blog/notes-on-the-site/"]) {
       for (const at of [urlPath, `/pt${urlPath}`]) expect(pages, `the index links ${at}`).toContain(at);
     }

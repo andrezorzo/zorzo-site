@@ -1,6 +1,7 @@
 ---
 // A blog page's frame: the page head, `main.content.blog` with the bar, the page's content (the default slot) and
-// the footer's link home. `title` is the page's own part; the author's name follows it.
+// the footer's link home. `title` is the page's own part; the author's name follows it. A post page has no footer
+// (`footer={false}`): its byline ends the article column instead (F05-T15).
 import Base from "../layouts/Base.astro";
 import BlogBar from "./BlogBar.astro";
 import { localePath } from "../i18n/index.mjs";
@@ -14,13 +15,15 @@ interface Props {
   title: string;
   description: string;
   ogType: "website" | "article";
+  /** the footer's link home; a post page leaves it out, its byline names the author */
+  footer?: boolean;
 }
-const { locale, path, title, description, ogType } = Astro.props;
+const { locale, path, title, description, ogType, footer = true } = Astro.props;
 ---
 <Base locale={locale} path={path} title={`${title} · ${AUTHOR}`} description={description} ogType={ogType}>
   <main class="content blog">
     <BlogBar locale={locale} path={path} />
     <slot />
-    <footer class="foot"><p><a href={localePath(locale, "/")}>{AUTHOR}</a></p></footer>
+    {footer && <footer class="foot"><p><a href={localePath(locale, "/")}>{AUTHOR}</a></p></footer>}
   </main>
 </Base>
