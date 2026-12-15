@@ -1,0 +1,25 @@
+# The subtitle and figures of the corpus post understanding-the-code-site (F05-T12): two diagrams drawn by
+# tools/draw_figures.mjs from tools/figures/understanding-the-code-site/, and two capture slots (below, as comments)
+# filled by the capture run (tools/capture_figures.mjs), each closing the section it names.
+subtitle:
+  en: "zorzo-site, the front: a static Astro build, the blog, the 3D brain, the interface and the edge."
+  pt: "O zorzo-site, a frente: um build estático do Astro, o blog, o cérebro 3D, a interface e a borda."
+figures:
+  - image: {en: ./static-build-en.svg, pt: ./static-build-pt.svg}
+    section: {en: "A static build", pt: "Um build estático"}
+    alt:
+      en: "Two sources, zorzo-api's domain folder and zorzo-site's pages, components and i18n, go into one static Astro build, which writes English at the root and Portuguese under /pt/ to Cloudflare Pages; a dashed deploy hook from zorzo-api starts the build."
+      pt: "Duas fontes, a pasta do domínio do zorzo-api e as páginas, componentes e i18n do zorzo-site, entram num build estático do Astro, que grava inglês na raiz e português sob /pt/ para o Cloudflare Pages; uma seta tracejada do zorzo-api dispara o build."
+    caption:
+      en: "Two sources, one static build per language."
+      pt: "Duas fontes, um build estático por idioma."
+  # capture slot (F05-T12 survey): brain, kind capture (C), per language, section {en: "The brain", pt: "O cérebro"}
+  # capture slot (F05-T12 survey): answer-panel, kind capture (C), per language, section {en: "The interface", pt: "A interface"}
+  - image: {en: ./edge-routes-en.svg, pt: ./edge-routes-pt.svg}
+    section: {en: "The edge", pt: "A borda"}
+    alt:
+      en: "A request to the one origin meets _routes.json, the prefixes that run code: /api/, /dash/ and /data/ go to a function (functions/ importing edge/), which answers 503, unwired, until the backend is wired; any other path is a static file that runs nothing."
+      pt: "Uma requisição à única origem passa pelo _routes.json, os prefixos que rodam código: /api/, /dash/ e /data/ vão a uma função (functions/ importando edge/), que responde 503, unwired, até o backend ser ligado; outro caminho é um arquivo estático que não roda nada."
+    caption:
+      en: "Which paths run code at the edge, and which are static files."
+      pt: "Quais caminhos rodam código na borda e quais são arquivos estáticos."
