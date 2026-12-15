@@ -647,8 +647,8 @@ this code, are in zorzo-api `docs/lld.md`, "Published data", "Corpus posts on th
   or `url(` that isn't a fragment of its own ids (`svgFindings`, `src/lib/figures.mjs`, a tag-and-attribute scan);
   inlined in the page, it is also refused for an id without the prefix
   `<folder>-<name>-` (`<name>` the file's name without `-en` / `-pt`), no `viewBox` or one wider than
-  `DIAGRAM_MAX_WIDTH`, a `font-size` under `DIAGRAM_MIN_FONT`, an animation that doesn't begin `indefinite` or at
-  its own ids' `.begin` / `.end`, has a `repeatDur` or an `end` (the active duration counted is `dur` ×
+  `DIAGRAM_MAX_WIDTH`, a `font-size` under `DIAGRAM_MIN_FONT`, an animation whose `begin` isn't exactly
+  `indefinite` (a syncbase begin, `<id>.begin` / `<id>.end` with an offset or not, included), has a `repeatDur` or an `end` (the active duration counted is `dur` ×
   `repeatCount`), a `repeatCount` that is `indefinite` or no finite positive number, ends after
   `MOTION_MAX_SECONDS`, or a file over
   `FIGURE_SVG_MAX_BYTES`. A post or round with no figures file builds: no cover of its own, no subtitle, no figure.
@@ -668,8 +668,8 @@ this code, are in zorzo-api `docs/lld.md`, "Published data", "Corpus posts on th
   in view (`IntersectionObserver`), calling `beginElement()` on each, then it shows the figure's "Play again" /
   "Reproduzir de novo" button (`blog.figure.replay`), which plays it again. One pass ends within
   `MOTION_MAX_SECONDS` on that still (`fill="freeze"`). Without JavaScript or with reduced motion nothing moves
-  and the button stays hidden. Not a syncbase begin (`<id>.begin`): Chromium reads the first `-` of an id there as
-  an offset, and every id carries the hyphenated prefix.
+  and the button stays hidden. Never a syncbase begin (`<id>.begin`), which the sync refuses: Chromium reads the
+  first `-` of an id there as an offset, and every id carries the hyphenated prefix.
 
   **Diagrams** are drawn by `tools/draw_figures.mjs` from the specs in `tools/figures/<base>/<name>.mjs` (boxes,
   arrows, groups, notes, labels `{en, pt}`; one spec may serve two posts through `posts`), into `<name>-en.svg` /

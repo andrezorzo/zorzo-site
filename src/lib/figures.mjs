@@ -7,7 +7,7 @@ export const COVER_MAX_BYTES = 256_000;
 export const FIGURE_MAX_BYTES = 153_600;
 /** The most the 1200 × 630 og:image JPEG may weigh. */
 export const OG_IMAGE_MAX_BYTES = 307_200;
-/** The most an SVG cover (or the default art) may weigh, as one file. */
+/** The most the default art (an SVG) may weigh, as one file. */
 export const COVER_SVG_MAX_BYTES = 81_920;
 /** The most an SVG figure may weigh: it is inlined in the page. */
 export const FIGURE_SVG_MAX_BYTES = 40_960;
@@ -49,7 +49,6 @@ const OWN_FRAGMENT = /^#(\w[\w.-]*)$/;   // an id may start with a digit: a roun
 const URL_REF = /url\(\s*(['"]?)(.*?)\1\s*\)/g;
 const CLOCK = /^(\d+(?:\.\d+)?)(ms|s|min|h)?$/;
 const CLOCK_UNITS = { ms: 0.001, s: 1, min: 60, h: 3600 };
-const SYNCBASE = /^(\w[\w-]*)\.(begin|end)(?:\s*([+-])\s*(\S+))?$/;
 
 /** The start tags of an SVG text: [{ name, attrs: Map }], comments and CDATA dropped. */
 function startTags(text) {
@@ -68,19 +67,17 @@ function seconds(value) {
 
 /**
  * What breaks the SVG rules in `text`, the file `file` (docs/lld.md, "Blog", "Figures"), as messages naming it; []
- * when it keeps them. Every SVG, cover or figure: no `<script>`, `<foreignObject>` or `<style>`, no `on…` attribute,
- * no `href` or `url(` that isn't a fragment of its own ids. A figure, inlined in the page, also: every id starts with
- * `prefix`, a viewBox at most DIAGRAM_MAX_WIDTH wide, no font size under DIAGRAM_MIN_FONT, animations that never
- * start on their own and end within MOTION_MAX_SECONDS, at most FIGURE_SVG_MAX_BYTES; a cover, at most
- * COVER_SVG_MAX_BYTES. A small tag-and-attribute scan, enough for files the repository's own tool writes and its
+ * when it keeps them: no `<script>`, `<foreignObject>` or `<style>`, no `on…` attribute, no `href` or `url(` that
+ * isn't a fragment of its own ids, every id starting with `prefix`, a viewBox at most DIAGRAM_MAX_WIDTH wide, no font
+ * size under DIAGRAM_MIN_FONT, animations that never start on their own and end within MOTION_MAX_SECONDS, at most
+ * FIGURE_SVG_MAX_BYTES. A small tag-and-attribute scan, enough for files the repository's own tool writes and its
  * review reads.
  */
-export function svgFindings(text, file, { prefix = "", cover = false } = {}) {
+export function svgFindings(text, file, { prefix = "" } = {}) {
   const findings = [];
   const say = (message) => findings.push(`${file}: ${message}`);
   const bytes = Buffer.byteLength(text, "utf8");
-  const max = cover ? COVER_SVG_MAX_BYTES : FIGURE_SVG_MAX_BYTES;
-  if (bytes > max) say(`the SVG is ${bytes} bytes, over ${max}`);
+  if (bytes > FIGURE_SVG_MAX_BYTES) say(`the SVG is ${bytes} bytes, over ${FIGURE_SVG_MAX_BYTES}`);
 
   const tags = startTags(text);
   const root = tags.find((t) => t.name === "svg");
@@ -103,8 +100,6 @@ export function svgFindings(text, file, { prefix = "", cover = false } = {}) {
       }
     }
   }
-  if (cover) return findings;
-
   for (const id of ids) if (!id.startsWith(prefix)) say(`the id ${id} doesn't start with ${prefix}`);
   const viewBox = root.attrs.get("viewBox")?.trim().split(/[\s,]+/).map(Number);
   if (!viewBox || viewBox.length !== 4 || viewBox.some(Number.isNaN)) say("no viewBox");
@@ -116,59 +111,37 @@ export function svgFindings(text, file, { prefix = "", cover = false } = {}) {
       if (!(n >= DIAGRAM_MIN_FONT)) say(`a font size ${size} on <${name}>, under ${DIAGRAM_MIN_FONT}`);
     }
   }
-  findings.push(...motionFindings(tags, ids).map((m) => `${file}: ${m}`));
+  findings.push(...motionFindings(tags).map((m) => `${file}: ${m}`));
   return findings;
 }
 
 /**
- * The timing rules of a figure's animations: each begins `indefinite` (a script starts it) or at its own ids'
- * `.begin` / `.end`, with an offset or not, has no `repeatDur` or `end`, repeats a positive number of times, and none
- * ends after MOTION_MAX_SECONDS from the start.
+ * The timing rules of a figure's animations: each begins exactly `indefinite` (a script starts it; a syncbase begin
+ * is refused too, as Chromium reads the first `-` of a prefixed id as an offset), has no `repeatDur` or `end`, repeats
+ * a positive number of times, and ends within MOTION_MAX_SECONDS of its start.
  */
-function motionFindings(tags, ids) {
+function motionFindings(tags) {
   const findings = [];
-  const animations = tags.filter((t) => ANIMATION.test(t.name));
-  const byId = new Map(animations.filter((a) => a.attrs.get("id")).map((a) => [a.attrs.get("id"), a]));
-  const times = new Map();   // animation → { begin, end }, seconds after the start
-  const timing = (a, seen = new Set()) => {
-    if (times.has(a)) return times.get(a);
-    if (seen.has(a)) throw new Error("a loop of begin references");
-    seen.add(a);
-    const begin = (a.attrs.get("begin") ?? "0").trim();
-    let start;
-    if (begin === "indefinite") start = 0;
-    else {
-      const m = SYNCBASE.exec(begin);
-      const base = m && byId.get(m[1]);
-      if (!m || !base || !ids.has(m[1])) throw new Error(`an animation that starts on its own (begin="${begin}")`);
-      const offset = m[3] ? (m[3] === "-" ? -1 : 1) * seconds(m[4]) : 0;
-      if (Number.isNaN(offset)) throw new Error(`an animation offset that is no clock value (begin="${begin}")`);
-      const t = timing(base, seen);
-      start = (m[2] === "begin" ? t.begin : t.end) + offset;
+  for (const a of tags.filter((t) => ANIMATION.test(t.name))) {
+    const begin = a.attrs.get("begin");
+    if (begin !== "indefinite") {
+      const written = begin === undefined ? "no begin" : `begin="${begin}"`;
+      findings.push(`an <${a.name}> whose begin isn't "indefinite" (${written}): only the motion script may start it`);
+      continue;
     }
     // the active duration is dur × repeatCount: repeatDur and end, which would change it, are refused
-    for (const key of ["repeatDur", "end"]) {
-      if (a.attrs.has(key)) throw new Error(`an animation with ${key}="${a.attrs.get(key)}", which the duration check doesn't count`);
-    }
+    const counted = ["repeatDur", "end"].filter((key) => a.attrs.has(key));
+    for (const key of counted) findings.push(`an animation with ${key}="${a.attrs.get(key)}", which the duration check doesn't count`);
     const repeatText = (a.attrs.get("repeatCount") ?? "1").trim();
-    if (repeatText === "indefinite") throw new Error("an animation that repeats forever");
-    const repeat = Number(repeatText);
-    if (repeatText === "" || !Number.isFinite(repeat) || repeat <= 0) {
-      throw new Error(`a repeatCount that is no positive number (repeatCount="${repeatText}")`);
-    }
+    const repeat = repeatText === "" ? NaN : Number(repeatText);
+    if (repeatText === "indefinite") findings.push("an animation that repeats forever");
+    else if (!(repeat > 0 && Number.isFinite(repeat))) findings.push(`a repeatCount that is no positive number (repeatCount="${repeatText}")`);
     const durText = a.attrs.get("dur");
     const dur = durText === undefined ? 0 : seconds(durText);
-    if (Number.isNaN(dur)) throw new Error(`an animation duration that is no clock value (dur="${durText}")`);
-    const result = { begin: start, end: start + dur * repeat };
-    times.set(a, result);
-    return result;
-  };
-  for (const a of animations) {
-    try {
-      const { end } = timing(a);
-      if (end > MOTION_MAX_SECONDS + 1e-9) findings.push(`an animation that ends at ${end}s, after ${MOTION_MAX_SECONDS}s`);
-    } catch (error) {
-      findings.push(error.message);
+    if (Number.isNaN(dur)) findings.push(`an animation duration that is no clock value (dur="${durText}")`);
+    const end = dur * repeat;
+    if (!counted.length && Number.isFinite(end) && end > MOTION_MAX_SECONDS + 1e-9) {
+      findings.push(`an animation that ends at ${end}s, after ${MOTION_MAX_SECONDS}s`);
     }
   }
   return [...new Set(findings)];
