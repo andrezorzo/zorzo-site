@@ -3,6 +3,11 @@
 subtitle:
   en: "The eval judge scores the eval runs: one pinned model, checked against André's own labels, and never changed together with the models."
   pt: "O juiz das evals pontua as rodadas de avaliação: um modelo fixo, conferido com os rótulos do próprio André, e nunca trocado junto com os modelos."
+cover:
+  image: ./cover.webp
+  alt:
+    en: "A wide monitor on a dark desk showing a list of rows with mint, lilac and amber tags beside a chart of two dotted lines, one mint and one lilac, climbing together, with ribbons of mint and lilac light sweeping across the screen."
+    pt: "Um monitor largo numa mesa escura mostrando uma lista de linhas com etiquetas verde-menta, lilás e âmbar ao lado de um gráfico de duas linhas pontilhadas, uma verde-menta e outra lilás, subindo juntas, com fitas de luz verde-menta e lilás cruzando a tela."
 figures:
   - image: {en: ./two-judges-en.svg, pt: ./two-judges-pt.svg}
     section: {en: "Two models that judge", pt: "Dois modelos que julgam"}

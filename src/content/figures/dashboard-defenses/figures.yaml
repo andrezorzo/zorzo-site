@@ -3,6 +3,11 @@
 subtitle:
   en: "The defenses page: what the agent's defense layers blocked on the live site, and how it did on the attacks of its tests."
   pt: "A página de defesas: o que as camadas de defesa do agente bloquearam no site no ar, e como ele foi nos ataques dos testes."
+cover:
+  image: ./cover.webp
+  alt:
+    en: "A wide monitor on a dark desk showing a stack of translucent glass layers, each with a mint, lilac, amber or grey bar, with ribbons of mint and lilac light sweeping across the screen."
+    pt: "Um monitor largo numa mesa escura mostrando uma pilha de camadas de vidro translúcidas, cada uma com uma barra verde-menta, lilás, âmbar ou cinza, com fitas de luz verde-menta e lilás cruzando a tela."
 figures:
   - image: {en: ./blocks-per-layer-en.png, pt: ./blocks-per-layer-pt.png}
     section: {en: "Blocks per layer", pt: "Bloqueios por camada"}

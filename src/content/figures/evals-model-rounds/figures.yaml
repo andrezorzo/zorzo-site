@@ -3,6 +3,11 @@
 subtitle:
   en: "The order of each step's free models decides who answers most visitors, so a model round measures it instead of guessing."
   pt: "A ordem dos modelos gratuitos de cada etapa decide quem responde à maioria dos visitantes, então uma rodada de modelos a mede em vez de chutar."
+cover:
+  image: ./cover.webp
+  alt:
+    en: "A wide monitor on a dark desk showing three side-by-side columns of ranked rows, with bars in mint in the first, lilac in the second and amber in the third, with ribbons of mint and lilac light sweeping across the screen."
+    pt: "Um monitor largo numa mesa escura mostrando três colunas lado a lado de linhas em ranking, com barras verde-menta na primeira, lilás na segunda e âmbar na terceira, com fitas de luz verde-menta e lilás cruzando a tela."
 figures:
   - image: {en: ./round-run-en.svg, pt: ./round-run-pt.svg}
     section: {en: "How a round runs", pt: "Como uma rodada roda"}

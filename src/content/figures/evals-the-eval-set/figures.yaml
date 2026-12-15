@@ -3,6 +3,11 @@
 subtitle:
   en: "No change reaches visitors without a measured comparison: what the evals measure, and the questions they ask."
   pt: "Nenhuma mudança chega aos visitantes sem uma comparação medida: o que as evals medem, e as perguntas que fazem."
+cover:
+  image: ./cover.webp
+  alt:
+    en: "A wide monitor on a dark desk showing a grid of many small cards in groups, each with a dot and a small mint or amber tag, with ribbons of mint and lilac light sweeping across the screen."
+    pt: "Um monitor largo numa mesa escura mostrando uma grade de muitos cartões pequenos em grupos, cada um com um ponto e uma pequena etiqueta verde-menta ou âmbar, com fitas de luz verde-menta e lilás cruzando a tela."
 figures:
   - image: {en: ./datasets-en.svg, pt: ./datasets-pt.svg}
     section: {en: "The datasets", pt: "Os datasets"}

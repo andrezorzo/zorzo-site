@@ -3,6 +3,11 @@
 subtitle:
   en: "Two kinds of run: one before a version goes live, which decides its activation, and one every night on the live site, which can alert André."
   pt: "Dois tipos de rodada: uma antes de uma versão ir ao ar, que decide a ativação, e uma toda noite no site no ar, que pode alertar André."
+cover:
+  image: ./cover.webp
+  alt:
+    en: "A wide monitor on a dark desk showing a chart of mint and lilac lines over a grid, with a dashed line across it and tall glowing spikes along the way, with ribbons of mint and lilac light sweeping across the screen."
+    pt: "Um monitor largo numa mesa escura mostrando um gráfico de linhas verde-menta e lilás sobre uma grade, com uma linha tracejada atravessando-o e picos altos brilhantes pelo caminho, com fitas de luz verde-menta e lilás cruzando a tela."
 figures:
   - image: {en: ./two-runs-en.svg, pt: ./two-runs-pt.svg}
     section: {en: "The nightly run", pt: "A rodada noturna"}

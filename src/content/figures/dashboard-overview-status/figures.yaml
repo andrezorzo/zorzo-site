@@ -3,6 +3,11 @@
 subtitle:
   en: "The overview's right column: whether the agent can answer right now, with which models, and what it is spending."
   pt: "A coluna da direita da visão geral: se o agente consegue responder agora, com quais modelos, e quanto está gastando."
+cover:
+  image: ./cover.webp
+  alt:
+    en: "A wide monitor on a dark desk showing a dashboard of small cards around a raised amber gauge, with three status lights in mint, lilac and amber, a chain of linked boxes ending in amber, and small line and bar charts, with ribbons of mint and lilac light sweeping across the screen."
+    pt: "Um monitor largo numa mesa escura mostrando um painel de cartões pequenos em torno de um medidor âmbar em destaque, com três luzes de status verde-menta, lilás e âmbar, uma corrente de caixas ligadas terminando em âmbar, e pequenos gráficos de linha e de barras, com fitas de luz verde-menta e lilás cruzando a tela."
 figures:
   - image: {en: ./overview-status-en.png, pt: ./overview-status-pt.png}
     section: {en: "Today's budget", pt: "Orçamento de hoje"}

@@ -3,6 +3,11 @@
 subtitle:
   en: "How to read the evals page: the current run, its metrics, the live results, the trend and the failures."
   pt: "Como ler a página de evals: a rodada atual, as métricas, os resultados ao vivo, a tendência e as falhas."
+cover:
+  image: ./cover.webp
+  alt:
+    en: "A wide monitor on a dark desk showing a table of rows with mint, lilac and amber tags above a row of five small rising line charts, with ribbons of mint and lilac light sweeping across the screen."
+    pt: "Um monitor largo numa mesa escura mostrando uma tabela de linhas com etiquetas verde-menta, lilás e âmbar acima de uma fileira de cinco pequenos gráficos de linha subindo, com fitas de luz verde-menta e lilás cruzando a tela."
 figures:
   - image: {en: ./current-run-en.png, pt: ./current-run-pt.png}
     section: {en: "The current run", pt: "A rodada atual"}

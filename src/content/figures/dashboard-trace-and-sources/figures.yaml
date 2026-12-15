@@ -3,6 +3,11 @@
 subtitle:
   en: "Every question leaves a trace, the record of how its answer was made, and this is how to read one."
   pt: "Toda pergunta deixa um trace, o registro de como a resposta foi feita, e é assim que se lê um."
+cover:
+  image: ./cover.webp
+  alt:
+    en: "A wide monitor on a dark desk showing a timeline of mint, blue and lilac bars stepping down to the right, a list of rows with mint and amber tags beside it and two lists below, with ribbons of mint and lilac light sweeping across the screen."
+    pt: "Um monitor largo numa mesa escura mostrando uma linha do tempo de barras verde-menta, azuis e lilás descendo em degraus para a direita, uma lista de linhas com etiquetas verde-menta e âmbar ao lado e duas listas abaixo, com fitas de luz verde-menta e lilás cruzando a tela."
 figures:
   - image: {en: ./trace-header-claims-en.png, pt: ./trace-header-claims-pt.png}
     section: {en: "Claims", pt: "Claims"}

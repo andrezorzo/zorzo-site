@@ -6,8 +6,8 @@ subtitle:
 cover:
   image: ./cover.webp
   alt:
-    en: "A monitor in a dark room showing a glowing brain of mint and lilac points of light above a slim question box, with ribbons of light sweeping across the screen."
-    pt: "Um monitor numa sala escura mostrando um cérebro brilhante de pontos de luz verde-menta e lilás acima de uma caixa de pergunta fina, com fitas de luz cruzando a tela."
+    en: "A wide monitor on a dark desk showing a glowing brain of mint and lilac points of light above a slim question box, between dim side panels, with ribbons of mint and lilac light sweeping across the screen."
+    pt: "Um monitor largo numa mesa escura mostrando um cérebro brilhante de pontos de luz verde-menta e lilás acima de uma caixa de pergunta fina, entre painéis laterais apagados, com fitas de luz verde-menta e lilás cruzando a tela."
 figures:
   - image: {en: ./home-page-en.png, pt: ./home-page-pt.png}
     section: {en: "What the site is", pt: "O que é o site"}

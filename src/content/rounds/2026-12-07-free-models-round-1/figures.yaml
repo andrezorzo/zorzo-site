@@ -4,6 +4,11 @@
 subtitle:
   en: "Nine free models, three steps, one round: how each chain's order was measured, and the order chosen."
   pt: "Nove modelos gratuitos, três etapas, uma rodada: como a ordem de cada cadeia foi medida, e a ordem escolhida."
+cover:
+  image: ./cover.webp
+  alt:
+    en: "A wide monitor on a dark desk showing three rows of mint, lilac and white pills joined by lines, each row ending in an amber pill, above a dim table, with ribbons of mint and lilac light sweeping across the screen."
+    pt: "Um monitor largo numa mesa escura mostrando três fileiras de pílulas verde-menta, lilás e brancas ligadas por linhas, cada fileira terminando numa pílula âmbar, acima de uma tabela apagada, com fitas de luz verde-menta e lilás cruzando a tela."
 figures:
   - image: {en: ./round-run-en.svg, pt: ./round-run-pt.svg}
     section: {en: "What I measured", pt: "O que eu medi"}

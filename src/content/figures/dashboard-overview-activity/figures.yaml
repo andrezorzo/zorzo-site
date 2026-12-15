@@ -3,6 +3,11 @@
 subtitle:
   en: "The overview's activity figures: how much the agent is asked, how fast it answers and how often it succeeds."
   pt: "Os números de atividade da visão geral: quanto o agente recebe de perguntas, com que rapidez responde e com que frequência acerta."
+cover:
+  image: ./cover.webp
+  alt:
+    en: "A wide monitor on a dark desk showing a dashboard with a row of summary cards, a large chart of stacked mint, blue and lilac bars, a small 3D chart and a list of horizontal bars, with ribbons of mint and lilac light sweeping across the screen."
+    pt: "Um monitor largo numa mesa escura mostrando um painel com uma fileira de cartões de resumo, um gráfico grande de barras empilhadas verde-menta, azuis e lilás, um pequeno gráfico 3D e uma lista de barras horizontais, com fitas de luz verde-menta e lilás cruzando a tela."
 figures:
   - image: {en: ./overview-activity-en.png, pt: ./overview-activity-pt.png}
     section: {en: "Questions per day × outcome", pt: "Perguntas por dia × resultado"}

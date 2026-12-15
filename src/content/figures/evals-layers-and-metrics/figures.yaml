@@ -3,6 +3,11 @@
 subtitle:
   en: "Every metric belongs to one of three layers, so a drop shows where it comes from, and each is measured per language."
   pt: "Toda métrica pertence a uma de três camadas, para que uma queda mostre de onde vem, e cada uma é medida por língua."
+cover:
+  image: ./cover.webp
+  alt:
+    en: "A wide monitor on a dark desk showing three stacked bands of small gauges, rings and bars in mint, lilac and amber, with ribbons of mint and lilac light sweeping across the screen."
+    pt: "Um monitor largo numa mesa escura mostrando três faixas empilhadas de pequenos medidores, anéis e barras em verde-menta, lilás e âmbar, com fitas de luz verde-menta e lilás cruzando a tela."
 figures:
   - image: {en: ./three-layers-en.svg, pt: ./three-layers-pt.svg}
     section: {en: "Three layers", pt: "Três camadas"}

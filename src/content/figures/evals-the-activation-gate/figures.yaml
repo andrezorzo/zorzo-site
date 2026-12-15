@@ -3,6 +3,11 @@
 subtitle:
   en: "How a new corpus version goes from André's documents to the live site, and the one check it must pass to get there."
   pt: "Como uma versão nova do corpus vai dos documentos de André ao site no ar, e a única checagem que precisa passar para chegar lá."
+cover:
+  image: ./cover.webp
+  alt:
+    en: "A wide monitor on a dark desk showing a crowd of document cards flowing through a glowing lilac gate into a single mint card on the other side, with ribbons of mint and lilac light sweeping across the screen."
+    pt: "Um monitor largo numa mesa escura mostrando um grupo de cartões de documentos passando por um portão lilás brilhante até um único cartão verde-menta do outro lado, com fitas de luz verde-menta e lilás cruzando a tela."
 figures:
   - image: {en: ./activation-gate-en.svg, pt: ./activation-gate-pt.svg}
     section: {en: "Activation", pt: "Ativação"}
