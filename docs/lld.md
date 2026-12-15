@@ -28,7 +28,7 @@ Status labels used below: **existing**, **planned**, **to detail**.
 | `yaml` 2.9.1 | Reads `link_hosts` from zorzo-api's `domain.yaml` and each corpus file's `kind` at build (Astro's own YAML parser is not public API) |
 | Astro's image service (`astro:assets`, the default `sharp` service; `sharp` 0.35.6 is in the lockfile as Astro's optional dependency) | A corpus post's figures (section 7): `<Image>` writes the file under a hashed name with its `width` and `height`, so nothing is copied or measured by hand |
 | Three.js 0.170.0, vendored in `src/vendor/three/` (license in `public/assets/vendor/three/`) | The brain, bundled with the modules. Served from this site (zorzo-api ADR 0003, single origin): no request to a CDN on page load |
-| JetBrains Mono 400 and 500 (latin, latin-ext), vendored in `public/assets/fonts/` | The only typeface. From `@fontsource/jetbrains-mono` 5.3.0, OFL-1.1 |
+| JetBrains Mono 400, 500 and 600 (latin, latin-ext), vendored in `public/assets/fonts/` | The only typeface. From `@fontsource/jetbrains-mono` 5.3.0, OFL-1.1. The 600 face draws a blog page's title, `h2`s and bar logo (section 7); a face downloads only on a page that draws text in it, so the home page never loads it, and the preload stays the 400 face. No 700: the mock's bold is drawn in 600 |
 | Playwright and `node:test`, through npm, for tests only | Browser tests against the built site with recorded data and no backend (zorzo-api spec F01, seam 2); build tests that run `astro build` and `astro sync` on fixture content |
 | wrangler 4.167.0, through npm, for tests only | `wrangler pages dev`, Pages' local runtime, runs the edge function and applies `_routes.json` as production does, so the edge tests check the routing without a deploy (section 9). It pins workerd 1.20261123.1, whose date is `wrangler.toml`'s `compatibility_date` |
 | Cloudflare Turnstile, loaded from `challenges.cloudflare.com` | The bot check every question carries (zorzo-api LLD "Security"). Cloudflare forbids serving the script from anywhere else, so it is the one exception below |
@@ -60,6 +60,8 @@ src/
                      (section 6)
   lib/               zorzo-api.mjs (checkout, corpus folder, link_hosts, commit, section files, corpus post files),
                      blog.mjs (rounds and corpus posts for the pages, their series, the series' slugs, and figures),
+                     slug.mjs (`slugOf`, the slug rule a series' folder and a post heading's id share), toc.mjs
+                     (`withHeadingIds`: a post's h2 ids and its contents, section 7),
                      markdown-file.mjs (a Markdown file's front matter and body, for the checks), rendered.mjs (an
                      entry's HTML without heading ids), site.mjs (the site's origin and author), not-found.mjs
                      (moves the Portuguese 404 page to pt/404.html)
@@ -68,7 +70,9 @@ src/
   layouts/Base.astro head (the root's redirect when asked, fonts, alternates, the commit), the script that saves the
                      switch's choice
   components/        HomePage, BlogIndex, BlogPage (a round or a corpus post), BlogPost, Results (a round's
-                     tables), CorpusPost, SeriesNav, SeriesPage, BlogShell (a blog page's frame), PostRow (a dated
+                     tables), CorpusPost, PostHero (a post's hero band), PostBody (the contents and the article
+                     column), PostToc (the contents, wide and compact), SeriesLine (a post's series line), SeriesNav
+                     (its previous and next links), SeriesPage, BlogShell (a blog page's frame), PostRow (a dated
                      list row), PathHeading (a ~/andre/ heading), CorpusSection, LangSwitch, BlogBar, RootRedirect
   pages/             index.astro, blog/index.astro, blog/[slug].astro, blog/series/[series].astro, 404.astro,
                      and the same under pt/: each
@@ -394,9 +398,15 @@ Situation: existing.
   post pair, a series of two pairs and a `site_doc` pair) are copied into the checkout only by the tests that ask
   for them (`fixtureApi({ posts })`), so the other tests build without them: `site.test.mjs` checks the pages, the alternates, the sections, the tables and the Markdown
   rules; `content.test.mjs` changes one thing per case and expects the refusal naming the file. The browser tests
-  run against a build made with the fixture rounds (`npm run build:test`, into `dist-test/`, the sections from the
-  checkout at `ZORZO_API_DIR`), which `playwright.config.ts` builds and serves first, so a real post never breaks
-  them; CI also runs `npm run build` on the real rounds and zorzo-api `main` (`npm run fetch-api`), so the real site
+  run against a build made with the fixture rounds (`npm run build:test`, into `dist-test/`, the sections and the
+  corpus posts from the checkout at `ZORZO_API_DIR`), which `playwright.config.ts` builds and serves first, so a
+  real round never breaks them. `tools/build-test.mjs` makes that build: it copies the checkout's domain folder and
+  the figures (`src/content/figures`, or `SITE_FIGURES`) into a temporary folder in `.test-tmp/`, adds the fixture
+  post `notes-on-the-site` (both languages) and its figures folder, builds from the copy with the checkout's own
+  commit (`ZORZO_API_COMMIT`, which `apiCommit` records as given only for a checkout inside `.test-tmp/test-build-*`, so
+  a value set anywhere else never replaces the git reading) and removes the copy; it stops, naming the file,
+  when the checkout or the figures already hold that name, so a real post is never replaced (F05-T11, owner
+  2026-12-14). The checkout is never written; CI also runs `npm run build` on the real rounds and zorzo-api `main` (`npm run fetch-api`), so the real site
   must build.
 - **Browser tests:** Playwright answers `/data/` requests with `tests/fixtures/data/`, the published data of
   zorzo-api's fixture corpus produced by the real ingest with the fake embedder, and `/api/` requests by
@@ -440,7 +450,9 @@ data", "FAQ and career narrative on the site". How it does it:
   path: the four FAQ and narrative files, `sectionFiles()`, are sections, any other file a post, a corpus post
   included, so a file the build doesn't expect gets the stricter rules): `allowlist.mjs` keeps headings,
   paragraphs, lists, `strong`, `em`, tables and links, with no attributes but a checked `href` and an ordered
-  list's `start` when it is not 1; an image keeps its alt text, code its content as a paragraph, a blockquote its
+  list's `start` when it is not 1; a post also keeps inline code (`<code>`), code blocks (`<pre><code>`, their
+  language and meta cleared, so no highlighting and no `class`) and block quotes (the callout, section 7), while a
+  section keeps them as text, as below; an image keeps its alt text, code its content as a paragraph, a blockquote its
   inner blocks, GFM's strikethrough its text with its tildes, task boxes and footnotes their text, and a rule is dropped; raw HTML stays
   text, escaped when written. `links.mjs` keeps a link only when it is `http`/`https` to a `link_hosts` entry or a
   subdomain of one, and otherwise keeps its text; a bare URL or email in the text (a GFM autolink literal) stays
@@ -504,22 +516,38 @@ this code, are in zorzo-api `docs/lld.md`, "Published data", "Corpus posts on th
 - **Output:** `/blog/` and `/pt/blog/`, the posts newest first (rounds by folder name, so two rounds of one date
   list in reverse slug order), or "First post coming soon" / "Primeiro post em
   breve" when there is no round; `/blog/<round>/` and `/pt/blog/<round>/`, one page per round and language. Each
-  post page has the bar (the way back and the switch), the date, the title, the prose (the Markdown through the
-  post rules: `#` becomes `h2`, heading ids dropped) and, per stage in the order route, answer, judge, a table
+  post page (F05-T11, the owner's mock in the site's palette) has the bar (the way back and the switch), the hero
+  (`PostHero.astro`, `header.post-hero`: the kind pill, the index's group name in the page's language, "Model
+  rounds" / "Rodadas de modelos" or "How it works" / "Como funciona"; the date line; the title as `h1`; on a corpus
+  post in a series, the series line), the contents (below), the prose (the Markdown through the post rules: `#`
+  becomes `h2`, the pipeline's heading ids dropped and each `h2` given the page's own, below) and, per stage in the order route, answer, judge, a table
   (`Results.astro`) with one row per candidate (sorted by name): run date (UTC), the commit and the models config it ran on (each cut to 12 characters), probe verdict, each metric per language
   (value, target and verdict, or "reported"), requests and successes, p50 / p95 ms, failures by kind and
-  failed-to-measure cases. A corpus post's page, `/blog/<base>/` and `/pt/blog/<base>/` (`CorpusPost.astro`), has
-  the bar, "Updated {date}" / "Atualizado em {date}" from `updated`, the title as `h1`, the series line and links
-  when it has a series, and the prose from the corpus file through the post rules, with its figures; no results
-  table. Every string from a results file is escaped; numbers are rounded to three decimals
+  failed-to-measure cases; the measurements' `h2` has the id `results`. A corpus post's page, `/blog/<base>/` and
+  `/pt/blog/<base>/` (`CorpusPost.astro`), has the bar, the hero with "Updated {date}" / "Atualizado em {date}" from
+  `updated` and the series line when it has a series, the contents, the prose from the corpus file through the post
+  rules, with its figures, and then the series links; no results table.
+- **Contents and heading ids** (`src/lib/toc.mjs`, `withHeadingIds`): each prose `h2` gets an id, in order: the
+  slug of its text by the series slug's rule (`slugOf`, `src/lib/slug.mjs`: "O que eu medi" → `o-que-eu-medi`, so
+  a shared link has no percent-encoding); `section` for a text with no letter or digit; and an id already taken
+  on the page gets `-2`, `-3` …, the first free one, the page's own ids (`PAGE_IDS`: `results`, `series-nav`) and
+  the ids given before it counting as taken. The texts come from the entry's rendered heading list
+  (`entry.rendered.metadata.headings` at depth 2); the build fails, naming the file, when that list and the
+  rendered `<h2>` tags differ in count. The contents (`PostToc.astro`) list the page's `h2`s in order, each a link
+  to `#<id>`: the post's and, on a round post, "Measurements" / "Medições" last; an `h2` whose text is empty gets
+  its id but no entry, deeper headings neither, and with fewer than two entries the page writes no contents. From
+  64rem they are a sticky column (`nav.post-toc`, "In this post" / "Neste post", a numbered list); below, a closed
+  `<details class="post-toc-compact">` right after the hero, not sticky; the stylesheet shows one, the other is
+  `display: none`. No script: links to fragments, a native `<details>`, CSS `position: sticky`, no scroll-spy. A
+  renamed heading changes its anchor, and an old link opens the top of the post (no redirect for fragments). Every string from a results file is escaped; numbers are rounded to three decimals
   (an exact tie to the even digit), with the language's decimal mark, and a value that misses a different target
   gets more digits (up to six) until the two don't print the same. The provenance line above the tables shows the eval set's
   version and the corpus version, each once per post; no line lists the commits or the configs together. The results files are not deployed: the
   tables are built from them.
 - **Series:** the posts with one `series` in a language, in `part` order. Each page shows "{series} · part {n} of
-  {m}" / "{series} · parte {n} de {m}" and links the previous and next part ("Previous" / "Anterior", "Next" /
-  "Próximo", `rel="prev"` / `rel="next"`, `SeriesNav.astro`) in its own language; a post outside a series shows
-  neither. In the series line only `{series}` is a link, to the series page; the key's text stays as written.
+  {m}" / "{series} · parte {n} de {m}" in its hero (`SeriesLine.astro`) and links the previous and next part
+  ("Previous" / "Anterior", "Next" / "Próximo", `rel="prev"` / `rel="next"`, `SeriesNav.astro`, `nav#series-nav`)
+  after the prose, above a rule, in its own language; a post outside a series shows neither. In the series line only `{series}` is a link, to the series page; the key's text stays as written.
 - **Series pages:** `/blog/series/<slug>/` and `/pt/blog/series/<slug>/` (`SeriesPage.astro`, from
   `getStaticPaths` over `seriesList()` in `src/lib/blog.mjs`), one per series, so a new `series` in the corpus gets
   its page with no code change. The slug (`seriesSlug`) comes from the English name: lowercase, accents dropped,
@@ -532,7 +560,8 @@ this code, are in zorzo-api `docs/lld.md`, "Published data", "Corpus posts on th
   PNG, JPEG, WebP, AVIF or SVG), `section` and `alt` (`{en, pt}`, non-empty) and an optional `caption` (`{en, pt}`).
   The page splits the post's HTML before each `h2` (the post rules leave no raw HTML, so only a heading starts
   one) and writes each figure at the end of the section whose heading text it names in that language, through
-  `astro:assets` `<Image>` (`width`, `height`, `loading="lazy"`), with its `figcaption`. The sync fails, naming
+  `astro:assets` `<Image>` (`width`, `height`, `loading="lazy"`) in its card (`.figure-card`), with its
+  `figcaption` below the card. The sync fails, naming
   the figures file, when its folder names no corpus post, a figure's image is missing, its alt text is empty or
   its section is no top-level heading of the post in a language, so a renamed heading never moves a figure
   silently. The corpus file holds no image (the ingest refuses one, zorzo-api LLD "6.1 Corpus version").
@@ -551,9 +580,25 @@ this code, are in zorzo-api `docs/lld.md`, "Published data", "Corpus posts on th
   whenever the corpus has posts, and none when it has no post (the blog index then says the first post is coming).
 - **Styles:** `.blog`, `.blog-bar`, `.post`, `.post-results`, `.table-scroll`, `.results`, `.post-list`,
   `.corpus-list`, `.series`, `.series-nav`, `.series-parts` and `.post figure` (fits 360 px) in `src/styles/styles.css`. A table's cells don't wrap (the candidate's name does), so a wide table scrolls inside
-  its `.table-scroll` box and the page has no sideways scroll at 360 px.
-- **Tests:** `tests/build/` (section 5), with the corpus post and figures fixtures, and `tests/e2e/blog.spec.ts`,
-  against the fixture build.
+  its `.table-scroll` box and the page has no sideways scroll at 360 px. The post design (F05-T11; the values are
+  in zorzo-api's F05-T11 plan, "What the page takes from the mock"): the tokens `--band`, `--band-line`,
+  `--surface`, `--surface-line`, `--pill`, `--pill-line`, `--pill-mint`, `--pill-mint-line`, `--glass`,
+  `--glass-hi`; sizes in `rem`. The bar (`.blog-bar`, every blog page) and the hero (`.post-hero`) are bands
+  across the window (negative margins on `.content`'s `--gutter`); from 64rem `.post-grid` holds the contents
+  column (up to 16.375rem) and the article column (up to 44rem, the reading measure: 1rem text, line height
+  1.65), and the hero's text sits on the same grid; below 64rem, one column, still at most 44rem wide, so between
+  a phone and 64rem the prose keeps the measure instead of the gutter's whole width (owner, 2026-12-14; F05-T11's
+  plan had the gutter's width). The article ends with 10rem of room, so a link to the last section can bring its
+  heading to the top. In the article: `h2` with its `## `
+  marker in mint (`::before`, alt text empty), inline code in mint, code blocks that wrap instead of scrolling, the
+  block quote as a callout with a 3 px lilac left border. Glass, as zorzo-api's dashboard panels without the beam:
+  a fixed ambient glow layer behind a post page (`body::before`), and the contents column, the callout, the code
+  block and the figure card blurring it (`backdrop-filter`, the hero pill lighter); without `backdrop-filter`
+  support or under `prefers-reduced-transparency: reduce`, the opaque `--surface`. The prose never sits on glass.
+- **Tests:** `tests/build/` (section 5), with the corpus post and figures fixtures, `tests/build/toc.test.mjs` (the
+  id rules), and `tests/e2e/blog.spec.ts` and `tests/e2e/blog-post.spec.ts` (the post design), against the
+  browser tests' build, which adds the fixture post `notes-on-the-site` and its figure to the checkout's corpus
+  (section 5, "Two builds in the tests").
 
 ## 8. Assets and licenses
 

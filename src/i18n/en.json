@@ -72,6 +72,7 @@
     "previous": "Previous",
     "next": "Next",
     "empty": "First post coming soon.",
+    "contents": "In this post",
     "results": "Measurements",
     "stage": "Stage",
     "provenance": "Measured on eval set {eval_set} · corpus version {corpus}.",

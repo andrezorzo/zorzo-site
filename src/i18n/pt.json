@@ -72,6 +72,7 @@
     "previous": "Anterior",
     "next": "Próximo",
     "empty": "Primeiro post em breve.",
+    "contents": "Neste post",
     "results": "Medições",
     "stage": "Estágio",
     "provenance": "Medido no conjunto de avaliação {eval_set} · versão do corpus {corpus}.",

@@ -6,7 +6,8 @@ import { askQuestion, expect, test } from "./fixtures";
 // and each records the zorzo-api commit the build read.
 
 const FIRST = "2026-12-04-first-round";
-const PAGES = ["/", "/blog/", `/blog/${FIRST}/`, "/pt/", "/pt/blog/", `/pt/blog/${FIRST}/`];
+const NOTES = "notes-on-the-site";   // the fixture corpus post (F05-T11, AC3)
+const PAGES = ["/", "/blog/", `/blog/${FIRST}/`, `/blog/${NOTES}/`, "/pt/", "/pt/blog/", `/pt/blog/${FIRST}/`, `/pt/blog/${NOTES}/`];
 const DOMAIN = "domains/zorzo/src/domain_zorzo";
 
 /** The commit the test build read: the checkout at ZORZO_API_DIR (default ../zorzo-api), -dirty when its domain folder changed.
@@ -47,5 +48,27 @@ test("every page records the zorzo-api commit", async ({ page }) => {
   for (const urlPath of PAGES) {
     await page.goto(urlPath);
     await expect(page.locator('meta[name="zorzo-api-commit"]')).toHaveAttribute("content", commit);
+  }
+});
+
+// F05-T11, AC3: the blog post's 600 face is vendored and loads only on the pages that draw text in it, so the home
+// page's look and weight are unchanged
+test("the 600 face loads only where it is used", async ({ page, baseURL }) => {
+  const fonts: string[] = [];
+  page.on("request", (r) => { if (r.resourceType() === "font") fonts.push(r.url()); });
+  const face600 = () => fonts.filter((url) => /-600-normal\.woff2$/.test(url));
+  for (const urlPath of ["/", "/pt/"]) {
+    await page.goto(urlPath);
+    await page.waitForLoadState("networkidle");
+    await page.evaluate(() => document.fonts.ready);
+  }
+  expect(face600()).toEqual([]);
+  for (const urlPath of [`/blog/${FIRST}/`, `/pt/blog/${NOTES}/`]) {
+    fonts.length = 0;
+    await page.goto(urlPath);
+    await page.waitForLoadState("networkidle");
+    await page.evaluate(() => document.fonts.ready);
+    expect(face600().length, `${urlPath} loads the 600 face`).toBeGreaterThan(0);
+    for (const url of face600()) expect(url).toMatch(new RegExp(`^${new URL(baseURL!).origin}/assets/fonts/`));
   }
 });

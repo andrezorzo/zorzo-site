@@ -6,6 +6,7 @@
 // gets more digits, up to six, until the two don't print the same.
 import { strings } from "../i18n/index.mjs";
 import { byText } from "../lib/blog.mjs";
+import { RESULTS_ID } from "../lib/toc.mjs";
 import type { Locale } from "../i18n/locale";
 
 interface Props { results: any[]; locale: Locale }
@@ -84,7 +85,7 @@ const tables = STAGES.map((stage) => {
 }).filter(({ body }) => body.length);
 ---
 <section class="post-results">
-  <h2>{t.results}</h2>
+  <h2 id={RESULTS_ID}>{t.results}</h2>
   <p class="provenance">{provenance}</p>
   {tables.map(({ stage, head, body }) => (
     <Fragment>

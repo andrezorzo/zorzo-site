@@ -79,11 +79,26 @@ export function linkHosts() {
 }
 
 let commit = null;
+// ZORZO_API_COMMIT: the commit of the checkout a copied domain folder came from, read only for a copy the browser
+// tests' build made (tools/build-test.mjs, in .test-tmp/test-build-*); any other build reads its checkout's git
+const RECORDED = /^[0-9a-f]{40}(-dirty)?$/;
+// the project's .test-tmp/, from the folder the build runs in (the repository root, as ZORZO_API_DIR is read)
+const TEST_COPIES = path.resolve(".test-tmp");
+const isTestCopy = (dir) => {
+  const relative = path.relative(TEST_COPIES, dir);
+  return relative.startsWith("test-build-") && !relative.includes("..") && !path.isAbsolute(relative);
+};
 
 /** The checkout's commit, with "-dirty" when the domain folder has uncommitted changes; no commit, no build. */
 export function apiCommit() {
   if (commit) return commit;
   const dir = apiDir();
+  const given = process.env.ZORZO_API_COMMIT;
+  if (given !== undefined && isTestCopy(dir)) {
+    if (!RECORDED.test(given)) throw new Error(`zorzo-api: ZORZO_API_COMMIT is not a commit (40 hex characters, -dirty allowed)`);
+    commit = given;
+    return commit;
+  }
   const git = (...args) => execFileSync("git", ["-C", dir, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
   let head, status, top;
   try {

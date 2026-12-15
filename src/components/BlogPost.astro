@@ -1,23 +1,30 @@
 ---
-// A round's post in one language: the date, the title, the prose (the reviewed Markdown through the post rules,
-// src/markdown/) and the measurements from the results files. Heading ids, which the Markdown pipeline adds,
-// are dropped, as in the corpus sections.
+// A round's post in one language: the hero (its kind, date and title), the contents, the prose (the reviewed
+// Markdown through the post rules, src/markdown/) and the measurements from the results files. The Markdown
+// pipeline's heading ids are dropped and each h2 gets the page's own (src/lib/toc.mjs); the measurements' h2 is the
+// last contents entry.
 import BlogShell from "./BlogShell.astro";
+import PostBody from "./PostBody.astro";
+import PostHero from "./PostHero.astro";
 import Results from "./Results.astro";
+import { strings } from "../i18n/index.mjs";
 import type { Locale } from "../i18n/locale";
 import { renderedHtml } from "../lib/rendered.mjs";
+import { RESULTS_ID, withHeadingIds } from "../lib/toc.mjs";
 
 interface Props { round: any; locale: Locale }
 const { round, locale } = Astro.props;
+const t = strings[locale].blog;
 const post = round.posts[locale];
 const path = `/blog/${round.name}/`;
-const html = renderedHtml(post);
+const { html, toc } = withHeadingIds(renderedHtml(post), post.rendered.metadata.headings, `${post.id}.md`);
 ---
 <BlogShell locale={locale} path={path} title={post.data.title} description={post.data.title} ogType="article">
   <article class="post">
-    <p class="post-date"><time datetime={round.date}>{round.date}</time></p>
-    <h1>{post.data.title}</h1>
-    <div class="doc" set:html={html} />
-    <Results results={round.results} locale={locale} />
+    <PostHero kind={t.rounds} date={{ datetime: round.date, text: round.date }} title={post.data.title} />
+    <PostBody toc={[...toc, { id: RESULTS_ID, text: t.results }]} locale={locale}>
+      <div class="doc" set:html={html} />
+      <Results results={round.results} locale={locale} />
+    </PostBody>
   </article>
 </BlogShell>

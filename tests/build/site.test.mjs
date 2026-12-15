@@ -100,7 +100,7 @@ describe("the fixture site", () => {
     const text = textOf(html), all = cells(html);
     assert.match(html, /<h1>Which model routes the questions<\/h1>/);
     assert.ok(text.includes("What I measured") && text.includes("The chosen order"));
-    assert.match(html, /<h2>What I measured<\/h2>/);   // `#` sits under the post's h1
+    assert.match(html, /<h2 id="what-i-measured">What I measured<\/h2>/);   // `#` sits under the post's h1, with the page's id
     assert.ok(all.includes("google/gemini-3.5-flash-lite") && all.includes("meta/llama-5-70b"));
     assert.ok(all.includes("0.95 · target 0.9 · passed") && all.includes("0.9 · reported"));
     assert.ok(all.includes("not measured · target 0.85 · failed"));
@@ -265,7 +265,7 @@ describe("the Markdown rules", () => {
     ].join("\n\n")}\n`);
     const rounds = fixtureRounds([FIRST]);
     const postFile = path.join(rounds, FIRST, "post-en.md");
-    writeFileSync(postFile, `${readFileSync(postFile, "utf8")}\n> Quoted.\n\n\`\`\`\ncode block\n\`\`\`\n\n![alt words](https://github.com/x.png)\n\n| A | B |\n| --- | ---: |\n| 1 | 2 |\n\n##### five\n`);
+    writeFileSync(postFile, `${readFileSync(postFile, "utf8")}\n> Quoted.\n>\n> > Nested.\n\nSome \`inline <b>code</b>\` here.\n\n\`\`\`js title="x.js"\ncode <i>block</i>\n\`\`\`\n\n![alt words](https://github.com/x.png)\n\n| A | B |\n| --- | ---: |\n| 1 | 2 |\n\n##### five\n`);
     // a value that misses its target, for the results test below, so one build serves both
     editResults(path.join(rounds, FIRST, "route-flash-lite.json"), (d) => { d.metrics = [{ name: "abstention", lang: "en", value: 0.9996, target: 1.0, passed: false, n: 20 }]; });
     const result = astro("build", { rounds, api: api.dir });
@@ -311,11 +311,16 @@ describe("the Markdown rules", () => {
     assert.ok(cells(page(built, `/blog/${FIRST}/`)).includes("0.9996 · target 1 · failed"));
   });
 
+  // F05-T11: a post also keeps inline code, code blocks (no highlighting, no class) and block quotes, the callout
   test("a post keeps only the allowed tags, with the same text rules", () => {
     const tags = new Set(startTags(post).map(({ tag }) => tag));
-    assert.deepEqual([...tags].filter((t) => !new Set(["h2", "h3", "h4", "h5", "h6", "p", "ol", "ul", "li", "strong", "em", "table", "thead", "tbody", "tr", "th", "td", "a"]).has(t)), []);
-    assert.deepEqual([...new Set(startTags(post).flatMap(({ tag, attrs }) => Object.keys(attrs).map((a) => `${tag} ${a}`)))].filter((a) => a !== "a href"), []);
-    for (const kept of ["Quoted.", "code block", "alt words"]) assert.ok(textOf(post).includes(kept));
+    assert.deepEqual([...tags].filter((t) => !new Set(["h2", "h3", "h4", "h5", "h6", "p", "ol", "ul", "li", "strong", "em", "table", "thead", "tbody", "tr", "th", "td", "a", "code", "pre", "blockquote"]).has(t)), []);
+    // a heading id is the page's own (src/lib/toc.mjs), on an h2 only
+    assert.deepEqual([...new Set(startTags(post).flatMap(({ tag, attrs }) => Object.keys(attrs).map((a) => `${tag} ${a}`)))].filter((a) => a !== "a href" && a !== "h2 id"), []);
+    for (const kept of ["Quoted.", "code <i>block</i>", "alt words"]) assert.ok(textOf(post).includes(kept));
+    assert.match(post, /<blockquote>\s*<p>Quoted\.<\/p>\s*<blockquote>\s*<p>Nested\.<\/p>\s*<\/blockquote>\s*<\/blockquote>/);
+    assert.match(post, /<p>Some <code>inline &#x3C;b>code&#x3C;\/b><\/code> here\.<\/p>/);
+    assert.match(post, /<pre><code>code &#x3C;i>block&#x3C;\/i>\n<\/code><\/pre>/);
     assert.match(post, /<h6>five<\/h6>/);
   });
 });
@@ -324,9 +329,9 @@ describe("the Markdown rules", () => {
 describe("corpus posts", () => {
   const NOTES = "/blog/notes-on-the-site/";
   const POST = {
-    en: { title: "Notes on the site", updated: "Updated 2026-12-09", gate: "The gate", next: "The answer",
+    en: { title: "Notes on the site", updated: "Updated 2026-12-09", gate: "The gate", next: "The answer", gateId: "the-gate", nextId: "the-answer",
       sentence: "Every question passes the gate before it reaches a model.", alt: "The gate checks every question", caption: "The gate, drawn" },
-    pt: { title: "Notas sobre o site", updated: "Atualizado em 2026-12-09", gate: "O portão", next: "A resposta",
+    pt: { title: "Notas sobre o site", updated: "Atualizado em 2026-12-09", gate: "O portão", next: "A resposta", gateId: "o-portao", nextId: "a-resposta",
       sentence: "Toda pergunta passa pelo portão antes de chegar a um modelo.", alt: "O portão confere cada pergunta", caption: "O portão, desenhado" },
   };
   let out, api;
@@ -347,9 +352,9 @@ describe("corpus posts", () => {
       assert.ok(text.includes(want.updated), `${at(locale, NOTES)} says "${want.updated}"`);
       assert.ok(text.includes(want.sentence), `${at(locale, NOTES)} has the corpus file's prose`);
       assert.ok(!text.includes(POST[locale === "en" ? "pt" : "en"].sentence), "only its own language");
-      // `#` sits under the page's h1, with no heading id
-      assert.match(html, new RegExp(`<h2>${want.gate}</h2>`));
-      assert.doesNotMatch(html, /<h[1-6] id=/);
+      // `#` sits under the page's h1, with the id the page gives it (src/lib/toc.mjs) and no other heading id
+      assert.match(html, new RegExp(`<h2 id="${want.gateId}">${want.gate}</h2>`));
+      assert.doesNotMatch(html, /<h[13-6] id=/);
       const alternates = Object.fromEntries([...html.matchAll(/<link rel="alternate" hreflang="([^"]+)" href="([^"]+)">/g)].map(([, h, u]) => [h, u]));
       assert.deepEqual(alternates, { en: `${SITE}${NOTES}`, "pt-BR": `${SITE}/pt${NOTES}`, "x-default": `${SITE}${NOTES}` });
       assert.doesNotMatch(html, /post-results|class="results"/);
@@ -371,7 +376,7 @@ describe("corpus posts", () => {
       assert.equal(img.attrs.loading, "lazy");
       assert.ok(textOf(figures[0][0]).includes(want.caption));
       const at_ = figures[0].index;
-      const gate = html.indexOf(`<h2>${want.gate}</h2>`), next = html.indexOf(`<h2>${want.next}</h2>`);
+      const gate = html.indexOf(`<h2 id="${want.gateId}">${want.gate}</h2>`), next = html.indexOf(`<h2 id="${want.nextId}">${want.next}</h2>`);
       const lastParagraph = html.lastIndexOf("</p>", at_);
       assert.ok(gate < lastParagraph && lastParagraph < at_ && at_ < next, "after the section's last paragraph, before the next h2");
     }
@@ -395,6 +400,10 @@ describe("corpus posts", () => {
       assert.ok(textOf(byId(one, "series-nav")).includes(next) && !textOf(byId(one, "series-nav")).includes(previous));
       assert.ok(textOf(byId(two, "series-nav")).includes(previous) && !textOf(byId(two, "series-nav")).includes(next));
       assert.equal(byId(page(out, at(locale, NOTES)), "series-nav"), null);
+      // F05-T11: the only part of a series has its series line but no empty links box after the prose
+      const only = page(out, at(locale, "/blog/built-one/"));
+      assert.match(only, /<p class="series">/);
+      assert.equal(byId(only, "series-nav"), null);
     }
   });
 
@@ -450,13 +459,18 @@ describe("corpus posts", () => {
     assert.ok(textOf(byId(page(out, "/"), "narrative")).includes("André builds systems that have to stay up."));
   });
 
-  // src/lib/rendered.mjs drops the ids the Markdown pipeline gives headings, in the posts and the corpus sections:
-  // the Markdown's HTML runs from its <div class="doc"> to the end of its article or section
+  // src/lib/rendered.mjs drops the ids the Markdown pipeline gives headings, in the posts and the corpus sections;
+  // a post's h2s then take the page's own ids (src/lib/toc.mjs, F05-T11): the Markdown's HTML runs from its
+  // <div class="doc"> to the end of its article or section
   test("no page keeps a heading id from the Markdown", () => {
     const pages = readdirSync(out, { recursive: true }).filter((name) => name.endsWith(".html"));
     const docs = pages.flatMap((name) => [...readFileSync(path.join(out, name), "utf8").matchAll(/<div class="doc"[\s\S]*?<\/(?:article|section)>/g)].map(([doc]) => [name, doc]));
     assert.ok(docs.some(([name]) => name.startsWith("blog")) && docs.some(([name]) => name === "index.html"));
-    for (const [name, doc] of docs) assert.doesNotMatch(doc, /<h[1-6]\b[^>]*\sid=/, name);
+    for (const [name, doc] of docs) {
+      if (name.startsWith("blog") || name.startsWith("pt/blog")) assert.doesNotMatch(doc, /<h[13-6]\b[^>]*\sid=/, name);
+      else assert.doesNotMatch(doc, /<h[1-6]\b[^>]*\sid=/, name);
+    }
+    assert.match(page(out, NOTES), /<h2 id="what-i-measured">What I measured<\/h2>/);
   });
 
   test("the index lists the corpus posts apart from the rounds", () => {

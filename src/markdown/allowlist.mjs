@@ -1,6 +1,7 @@
 // The constructs a post or a section keeps (zorzo-api LLD "FAQ and career narrative on the site"; docs/lld.md,
 // "Blog"): headings, paragraphs, lists, tables, strong, em and links, with no attribute but a link's checked href
-// (links.mjs) and an ordered list's start. Any other construct keeps only its text: an image its alt text, code
+// (links.mjs) and an ordered list's start; a post also keeps inline code, code blocks (no language, so no class) and
+// block quotes (F05-T11). Any other construct keeps only its text: an image its alt text, code
 // its content as a paragraph, a blockquote its blocks, a strikethrough its text with its tildes; a rule goes. Raw HTML is text in a section and refuses a
 // post, whose text the owner reviews in this repository.
 
@@ -55,9 +56,12 @@ export default function allowlist({ sectionFiles } = {}) {
           if (post) throw new Error(`${fileName(file)}: raw HTML is not allowed in a post (line ${node.position?.start.line ?? "?"})`);
           return [inline ? text(node.value) : paragraph(node.value)];   // escaped when written, like any text
         case "code":
-          return [paragraph(node.value)];
+          if (!post) return [paragraph(node.value)];
+          node.lang = null;   // no highlighting and no language class
+          node.meta = null;
+          return undefined;
         case "inlineCode":
-          return [text(node.value)];
+          return post ? undefined : [text(node.value)];
         case "image":
         case "imageReference":
           return [text(altText(node))];
@@ -66,7 +70,7 @@ export default function allowlist({ sectionFiles } = {}) {
         case "thematicBreak":
           return [];
         case "blockquote":
-          return node.children;
+          return post ? undefined : node.children;
         case "delete": {   // strikethrough keeps its text as written, tildes included
           const start = node.position?.start.offset;
           const marker = start !== undefined && String(file.value ?? "").startsWith("~~", start) ? "~~" : "~";
