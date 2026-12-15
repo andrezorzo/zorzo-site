@@ -72,8 +72,10 @@ async function expectAuthorNamed(page: Page, path: string) {
   const column = (await page.locator(".post-main").boundingBox())!;
   const name = (await home.boundingBox())!;
   expect(Math.abs(name.x - column.x), `${path}: the name starts at the article column`).toBeLessThanOrEqual(EDGE_TOLERANCE_PX);
-  const end = (await byline.boundingBox())!;
-  expect(end.x + end.width, `${path}: the byline ends inside the article column`).toBeLessThanOrEqual(column.x + column.width + EDGE_TOLERANCE_PX);
+  // the byline's own box always spans the column, so measure what it draws: the farthest right edge of its content
+  const end = await byline.evaluate((footer) =>
+    Math.max(...[...footer.querySelectorAll("*")].map((el) => el.getBoundingClientRect().right)));
+  expect(end, `${path}: the byline ends inside the article column`).toBeLessThanOrEqual(column.x + column.width + EDGE_TOLERANCE_PX);
   for (const [label, href] of [[t.linkedin, LINKEDIN], [t.github, GITHUB]]) {
     const link = byline.getByRole("link", { name: label, exact: true });
     await expect(link, `${path}: ${label}`).toHaveAttribute("href", href);
