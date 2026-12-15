@@ -1,12 +1,13 @@
 #!/usr/bin/env node
 // Captures the site's figures of the blog posts (zorzo-api F05-T12, plan "Figures: kinds, and how each is made",
 // "Captures"), in one language per run, each written `<name>-<lang>.png`. A manual tool, not CI; it only reads the
-// pages. Phone layout: a 390 × 844 viewport at 3×, each crop at most PHONE_MAX_CSS wide, so a 360 px phone shows it
-// at 0.87 or more of its size (F02-T38's rule).
+// pages. Phone layout: a 390 × 844 viewport at 3× (380 px wide for the answer panel, below), each crop at most
+// PHONE_MAX_CSS wide, so a 360 px phone shows it at 0.87 or more of its size (F02-T38's rule).
 //
 // From the real build (`npm run serve`, at --site), with data/ copied from a local ingest of the real corpus
 // (AGENTS.md, "Use the API's published data"):
-// - home-page: the home page's first screen, the brain with its points of light, the intro and the question box;
+// - home-page: the home page's first screen down to the question box: the brain with its points of light, the intro
+//   and the question box;
 // - brain: the brain alone (the page's other layers hidden), cropped to make_poster.py's box around it.
 // Both draw the brain with WebGL in headless Chromium as make_poster.py does (SwiftShader, `?tier=2`, the shot taken
 // BRAIN_SETTLE_MS after the page started, before the idle sway begins), so they run with motion allowed: with
@@ -41,6 +42,9 @@ const LANGS = ["en", "pt"];
 const SITE = "http://127.0.0.1:4173"; // npm run serve
 const TEST_SITE = "http://127.0.0.1:4174"; // the browser tests' port (playwright.config.ts)
 const VIEWPORT = { width: 390, height: 844 };
+// The answer panel spans the viewport less 20 px, 370 px at 390: its figure takes a 380 px viewport so the panel is
+// PHONE_MAX_CSS wide.
+const ANSWER_VIEWPORT = { width: 380, height: 844 };
 const SCALE = 3;
 const PHONE_MAX_CSS = 360;
 const MARGIN = 6; // CSS px of the page around a panel, as the dashboard's figures
@@ -57,6 +61,7 @@ const BRAIN_U = { width: 0.46, height: 0.27 };
 const BRAIN_BOX = { top: 0.7, bottom: 1.34 };
 // The layers over the brain the `brain` figure hides: everything in the stage but the canvas and its labels.
 const BRAIN_ONLY = ".stage > *:not(.scene):not(.labels):not(.leader) { display: none !important; }";
+const HOME_ASK = "#ask"; // the home page's question box, where the home-page figure ends
 const DATA = path.join(ROOT, "tests", "fixtures", "data");
 const ANSWER_STREAM = path.join(ROOT, "tests", "fixtures", "streams", "answer.sse");
 const QUESTION = { en: "Which AWS services has he used?", pt: "Quais serviços da AWS ele já usou?" };
@@ -69,7 +74,7 @@ const TURNSTILE_STUB = `window.turnstile = { render(el, o) { this.o = o; return 
 const FIGURES = [
   { name: "home-page", server: "site", motion: true, shoot: homePage },
   { name: "brain", server: "site", motion: true, shoot: brain },
-  { name: "answer-panel", server: "test", motion: false, shoot: answerPanel },
+  { name: "answer-panel", server: "test", motion: false, viewport: ANSWER_VIEWPORT, shoot: answerPanel },
 ];
 
 function usage(message) {
@@ -139,7 +144,11 @@ function centred(top, height) {
 
 async function homePage(page) {
   await openWithBrain(page, servers.site);
-  return centred(0, VIEWPORT.height);
+  // The first screen down to the question box: the suggestions and the credit below it took the figure's WebP over
+  // FIGURE_MAX_BYTES (src/lib/figures.mjs).
+  const ask = await page.locator(HOME_ASK).boundingBox();
+  if (!ask) throw new Error("the question box isn't shown");
+  return centred(0, Math.min(VIEWPORT.height, ask.y + ask.height + MARGIN));
 }
 
 async function brain(page) {
@@ -181,7 +190,7 @@ try {
   for (const figure of FIGURES.filter((figure) => only.includes(figure.name))) {
     const file = `${figure.name}-${lang}.png`;
     const context = await browser.newContext({
-      viewport: VIEWPORT,
+      viewport: figure.viewport ?? VIEWPORT,
       deviceScaleFactor: SCALE,
       locale: lang === "pt" ? "pt-BR" : "en-US",
       reducedMotion: figure.motion ? "no-preference" : "reduce",
