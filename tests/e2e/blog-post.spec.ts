@@ -113,3 +113,20 @@ test.describe("on a phone", () => {
     }
   });
 });
+
+// owner, 2026-12-14 (docs/lld.md, "Blog", "Styles"): between a phone and 64rem the prose keeps the 44rem reading
+// measure, as on a wide screen, instead of the gutter's whole width
+test.describe("between a phone and the wide layout", () => {
+  test.use({ viewport: { width: 1000, height: 800 } });
+  const ARTICLE_PX = 704;
+
+  test("the prose keeps its reading measure", async ({ page }) => {
+    for (const path of [ROUND, NOTES]) {
+      await page.goto(path);
+      await expect(page.locator(".post-toc")).toBeHidden();
+      const width = await page.locator(".doc").evaluate((el) => el.getBoundingClientRect().width);
+      expect(width, path).toBeLessThanOrEqual(ARTICLE_PX);
+      expect(width, path).toBeGreaterThan(ARTICLE_PX - 1);
+    }
+  });
+});

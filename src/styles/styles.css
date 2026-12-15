@@ -553,7 +553,8 @@ body:has(.post-hero)::before {
     var(--ink-0);
 }
 .content > .post { max-width: none; }
-.post-grid { display: grid; grid-template-columns: minmax(0, 1fr); }
+/* below 64rem one column, still at the reading measure (owner, 2026-12-14) */
+.post-grid { display: grid; grid-template-columns: minmax(0, var(--article-w)); }
 @media (min-width: 64rem) {
   .post-grid { grid-template-columns: minmax(0, var(--toc-w)) minmax(0, var(--article-w)); column-gap: var(--post-gap); }
   .post-grid > :last-child { grid-column: 2; }
@@ -574,7 +575,8 @@ body:has(.post-hero)::before {
   text-wrap: balance;
 }
 
-.post-body { margin-top: 2.5rem; }
+/* the mock's room under the article, so a link to the last section can bring it to the top */
+.post-body { margin-top: 2.5rem; padding-bottom: 10rem; }
 @media (min-width: 64rem) { .post-body { margin-top: 4rem; } }
 .post-grid > * { min-width: 0; }
 .post-toc {
@@ -594,7 +596,7 @@ body:has(.post-hero)::before {
 @media (prefers-reduced-motion: reduce) { .content .toc-list a { transition: none; } .content .toc-list a:hover { transform: none; } }
 /* below 64rem the contents are the closed <details> after the hero; from 64rem, the sticky column */
 .post-side { display: none; }
-.post-toc-compact { margin-top: 1.5rem; padding: .75rem 1rem; border: 1px solid var(--surface-line); border-radius: 8px; background: var(--surface); }
+.post-toc-compact { max-width: var(--article-w); margin-top: 1.5rem; padding: .75rem 1rem; border: 1px solid var(--surface-line); border-radius: 8px; background: var(--surface); }
 .post-toc-compact > summary { font-weight: 500; font-size: .78rem; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
 .post-toc-compact > summary::before { content: "> "; content: "> " / ""; color: var(--mint); }
 .post-toc-compact[open] > summary::before { content: "v "; content: "v " / ""; }
