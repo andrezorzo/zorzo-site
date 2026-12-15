@@ -5,7 +5,7 @@
 import { defineCollection } from "astro:content";
 import { glob } from "astro/loaders";
 import { z } from "astro/zod";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, realpathSync } from "node:fs";
 import { imageMetadata } from "astro/assets/utils";
 import path from "node:path";
 import { isMap, isScalar, parseDocument } from "yaml";
@@ -360,10 +360,15 @@ const COVER_RASTER = /\.(png|jpe?g|webp)$/i;
 const FORMAT_OF: Record<string, string> = { png: "png", jpg: "jpg", jpeg: "jpg", webp: "webp", avif: "avif", svg: "svg" };
 const sameFormat = (format: string) => (format === "jpeg" ? "jpg" : format);
 
-/** Whether `where` lies inside the folder of the figures file `filePath` (no `../` out of it, no absolute path). */
+/**
+ * Whether `where` lies inside the folder of the figures file `filePath`: no `../` out of it, no absolute path, no
+ * symbolic link to a file outside (both sides compared as real paths); a name such as `..note-en.svg` is inside.
+ */
 function insideFolder(filePath: string, where: string) {
-  const relative = path.relative(path.dirname(filePath), where);
-  return relative !== "" && !relative.startsWith("..") && !path.isAbsolute(relative);
+  // a missing file (refused next, as no file) is read beside its folder's real path
+  const real = (p: string): string => (existsSync(p) ? realpathSync(p) : path.join(real(path.dirname(p)), path.basename(p)));
+  const relative = path.relative(real(path.dirname(filePath)), real(where));
+  return relative !== "" && relative !== ".." && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative);
 }
 
 /**

@@ -1,6 +1,8 @@
 // A post's covers and figures (F05-T12; docs/lld.md, "Blog", "Figures"): the limits the build and the browser tests
 // hold them to, the scan that refuses an SVG the page can't safely inline or show, and the inlining itself.
 
+import { defaultTreeAdapter, html, parseFragment, serializeOuter } from "parse5";
+
 /** The most a delivered raster cover file may weigh (each width the build writes). */
 export const COVER_MAX_BYTES = 256_000;
 /** The most a delivered raster figure file may weigh. */
@@ -44,66 +46,57 @@ export function widthsFor(widths, width) {
   return fit.length ? fit : [width];
 }
 
-// names compared lower-cased, as the HTML parser reads an inlined SVG (it lower-cases them, then adjusts the case)
+const { NS } = html;
+/** The element the page inlines a figure in: PostFigure.astro's card, a <div> in the body (set:html). */
+const inlineContext = () => defaultTreeAdapter.createElement("div", NS.HTML, []);
+
+/**
+ * What tools/draw_figures.mjs writes, and so all a figure may hold: each element (SVG namespace) and its attributes.
+ * `svg` is the root only; the animations are the ones the motion rules below check.
+ */
+const ELEMENTS = new Map(Object.entries({
+  svg: ["xmlns", "viewBox", "class"],
+  defs: [],
+  linearGradient: ["id", "x1", "y1", "x2", "y2"],
+  stop: ["offset", "class"],
+  filter: ["id", "x", "y", "width", "height"],
+  feGaussianBlur: ["stdDeviation"],
+  rect: ["class", "x", "y", "width", "height", "rx", "fill"],
+  g: ["class", "id"],
+  path: ["class", "d", "fill", "stroke-width", "stroke-dasharray", "filter"],
+  text: ["class", "x", "y", "font-size", "text-anchor"],
+  circle: ["id", "class", "cx", "cy", "r", "opacity"],
+  animateMotion: ["id", "href", "begin", "dur", "fill", "path"],
+  animate: ["href", "attributeName", "values", "keyTimes", "calcMode", "begin", "dur", "fill"],
+}).map(([name, attrs]) => [name, new Set(attrs)]));
+
+const NUMBER = /^-?\d+(\.\d+)?%?$/;
+const NUMBERS = /^-?\d+(\.\d+)?([;\s]+-?\d+(\.\d+)?)*$/;
+const PATH_DATA = /^[MmLlHhVvCcSsQqZz\d\s.,eE+-]+$/;
+const ID = /^\w[\w.-]*$/;   // an id may start with a digit: a round's prefix is its date
+const OWN_FRAGMENT = /^#(\w[\w.-]*)$/;
+const OWN_URL = /^url\(#(\w[\w.-]*)\)$/;
+/** The form of each allowed attribute's value, as the generator writes it (id, href, begin and attributeName below). */
+const VALUES = new Map([
+  ["xmlns", /^http:\/\/www\.w3\.org\/2000\/svg$/],
+  ["viewBox", NUMBERS],
+  ["class", /^dg(-[a-z0-9]+)*( dg(-[a-z0-9]+)*)*$/],
+  ...["x", "y", "width", "height", "rx", "cx", "cy", "r", "x1", "y1", "x2", "y2", "offset", "stdDeviation",
+    "stroke-width", "font-size", "opacity"].map((key) => [key, NUMBER]),
+  ["d", PATH_DATA], ["path", PATH_DATA],
+  ["stroke-dasharray", NUMBERS],
+  ["text-anchor", /^(start|middle|end)$/],
+  ["fill", /^(none|freeze|url\(#\w[\w.-]*\))$/],
+  ["filter", OWN_URL],
+  ["values", NUMBERS], ["keyTimes", NUMBERS],
+  ["calcMode", /^(discrete|linear|paced)$/],
+]);
+// animation names compared lower-cased: the parser keeps a name's case only for the SVG names it knows
 const ANIMATION = /^(animate|animatemotion|animatetransform|animatecolor|set)$/;
 /** The attributes an animation may change: the ones tools/draw_figures.mjs animates. */
 const ANIMATED = new Set(["opacity"]);
-const OWN_FRAGMENT = /^#(\w[\w.-]*)$/;   // an id may start with a digit: a round's prefix is its date
-const URL_REF = /url\(\s*(['"]?)(.*?)\1\s*\)/gi;
-/** CSS that loads a file without url(), and CSS escapes, which could spell url( another way. */
-const CSS_LOAD = /image-set\(|src\(|@import|expression\(|\\/i;
-/** A character reference other than the five plain ones: the parser would decode it, the scan reads it as written. */
-const CHAR_REF = /&(?!(amp|lt|gt|quot|apos);)/;
-/** A second line under the tag scan, over the raw text: what no figure may hold anywhere, even in a comment. */
-const RAW_DENY = [/<\s*script/i, /foreignobject/i, /<\s*style/i, /[\s"'/]on\w+\s*=/i];
 const CLOCK = /^(\d+(?:\.\d+)?)(ms|s|min|h)?$/;
 const CLOCK_UNITS = { ms: 0.001, s: 1, min: 60, h: 3600 };
-
-/**
- * The start tags of an SVG text, read as the HTML tokenizer reads them: [{ name, attrs: Map, duplicates }], names
- * lower-cased, attributes separated by white space or `/` (or nothing after a quoted value), the first of a
- * duplicate attribute kept and the others' names in `duplicates`; comments and CDATA dropped.
- */
-function startTags(text) {
-  const plain = text.replace(/<!--[\s\S]*?-->/g, "").replace(/<!\[CDATA\[[\s\S]*?\]\]>/g, "");
-  const tags = [];
-  const TAG = /<([A-Za-z][^\s/>]*)/g;
-  const at = (i, re) => i < plain.length && re.test(plain[i]);
-  for (let m; (m = TAG.exec(plain));) {
-    const attrs = new Map(), duplicates = [];
-    let i = TAG.lastIndex;
-    for (;;) {
-      while (at(i, /[\s/]/)) i++;
-      if (i >= plain.length || plain[i] === ">") break;
-      let j = i + 1;   // a name's first character may be "="
-      while (j < plain.length && !/[\s/>=]/.test(plain[j])) j++;
-      const key = plain.slice(i, j).toLowerCase();
-      i = j;
-      while (at(i, /\s/)) i++;
-      let value = "";
-      if (plain[i] === "=") {
-        i++;
-        while (at(i, /\s/)) i++;
-        const quote = plain[i];
-        if (quote === '"' || quote === "'") {
-          const close = plain.indexOf(quote, i + 1), stop = close < 0 ? plain.length : close;
-          value = plain.slice(i + 1, stop);
-          i = stop + 1;
-        } else {
-          j = i;
-          while (j < plain.length && !/[\s>]/.test(plain[j])) j++;
-          value = plain.slice(i, j);
-          i = j;
-        }
-      }
-      if (attrs.has(key)) duplicates.push(key);
-      else attrs.set(key, value);
-    }
-    TAG.lastIndex = i;
-    tags.push({ name: m[1].toLowerCase(), attrs, duplicates });
-  }
-  return tags;
-}
 
 /** A clock value in seconds ("1.5s", "300ms", "2"), or NaN. */
 function seconds(value) {
@@ -111,92 +104,154 @@ function seconds(value) {
   return m ? Number(m[1]) * CLOCK_UNITS[m[2] ?? "s"] : NaN;
 }
 
+/** Every node under `node`, in document order. */
+function* descendants(node) {
+  for (const child of node.childNodes ?? []) {
+    yield child;
+    yield* descendants(child);
+  }
+}
+
+/**
+ * What the parser read and dropped without a word, such as a doctype or an end tag with nothing to close: each stretch
+ * of `text` that no node of the fragment came from.
+ */
+function dropped(fragment, text) {
+  const gaps = [];
+  const walk = (parent, from, to) => {
+    let at = from;
+    for (const child of parent.childNodes) {
+      const loc = child.sourceCodeLocation;
+      if (!loc) continue;
+      if (loc.startOffset > at) gaps.push(text.slice(at, loc.startOffset));
+      if (loc.startTag && loc.endTag) walk(child, loc.startTag.endOffset, loc.endTag.startOffset);
+      at = Math.max(at, loc.endOffset);
+    }
+    if (to > at) gaps.push(text.slice(at, to));
+  };
+  walk(fragment, 0, text.length);
+  return gaps;
+}
+
+/** An attribute's name as written: `xlink:href`, `xml:base`, `xmlns`. */
+const attrName = (a) => (a.prefix ? `${a.prefix}:${a.name}` : a.name);
+/** An element's attribute value, or undefined. */
+const attr = (node, name) => node.attrs.find((a) => attrName(a) === name)?.value;
+const article = (word) => (/^[aeiou]/i.test(word) ? "an" : "a");
+
+/**
+ * An SVG text parsed as the page reads it, inlined in PostFigure.astro's <div> (parse5, the HTML parser's algorithm):
+ * the fragment, the parser's errors, and its root, the one <svg> element at the top (null if there is none).
+ */
+function parseSvg(text) {
+  const errors = [];
+  const fragment = parseFragment(inlineContext(), text, { sourceCodeLocationInfo: true, onParseError: (e) => errors.push(e) });
+  const top = fragment.childNodes.filter((n) => n.tagName);
+  const root = top.length === 1 && top[0].tagName === "svg" && top[0].namespaceURI === NS.SVG ? top[0] : null;
+  return { fragment, errors, root };
+}
+
 /**
  * What breaks the SVG rules in `text`, the file `file` (docs/lld.md, "Blog", "Figures"), as messages naming it; []
- * when it keeps them: no `<script>`, `<foreignObject>`, `<style>` or `<a>`, no `on…` attribute, no `href` or `url(`
- * that isn't a fragment of its own ids, no other CSS that loads a file, no duplicate attribute or character
- * reference the parser would decode, every id starting with `prefix`, a viewBox at most DIAGRAM_MAX_WIDTH wide, no
- * font size under DIAGRAM_MIN_FONT, animations that change only an attribute in ANIMATED, never start on their own
- * and end within MOTION_MAX_SECONDS, at most FIGURE_SVG_MAX_BYTES. A small tag-and-attribute scan that reads tags as
- * the HTML parser does (the SVG is inlined in the page), with a raw-text deny pass under it, enough for files the
- * repository's own tool writes and its review reads.
+ * when it keeps them. The text is parsed as the page will read it (parseSvg), and must parse with no error into one
+ * <svg> root, holding only the elements and attributes in ELEMENTS (all in the SVG namespace), each value of the
+ * form the generator writes (VALUES), text only in <text>, no comment, CDATA section or markup the parser drops; every `href` and `url()` a
+ * fragment of its own ids, every id starting with `prefix`, a viewBox at most DIAGRAM_MAX_WIDTH wide, no font size
+ * under DIAGRAM_MIN_FONT, animations under the motion rules (motionFindings), at most FIGURE_SVG_MAX_BYTES. The
+ * page inlines this same tree (inlineSvg).
  */
 export function svgFindings(text, file, { prefix = "" } = {}) {
+  return checkSvg(text, file, { prefix }).findings;
+}
+
+/** svgFindings' check: { findings, root }, the root the page inlines. */
+function checkSvg(text, file, { prefix = "" } = {}) {
   const findings = [];
   const say = (message) => findings.push(`${file}: ${message}`);
   const bytes = Buffer.byteLength(text, "utf8");
   if (bytes > FIGURE_SVG_MAX_BYTES) say(`the SVG is ${bytes} bytes, over ${FIGURE_SVG_MAX_BYTES}`);
 
-  for (const deny of RAW_DENY) {
-    const hit = deny.exec(text);
-    if (hit) say(`the text ${JSON.stringify(hit[0].trim())}, which no figure may hold`);
+  const { fragment, errors, root } = parseSvg(text);
+  for (const e of errors) say(`the HTML parser's error ${e.code} at line ${e.startLine}, column ${e.startCol}`);
+  if (!root) say("no single <svg> element at the top");
+  for (const gap of dropped(fragment, text)) say(`markup the parser drops: ${JSON.stringify(gap.slice(0, 40))}`);
+  const ids = new Set();
+  for (const node of descendants(fragment)) {
+    if (node.tagName) for (const a of node.attrs) if (attrName(a) === "id") ids.add(a.value);
   }
-  const tags = startTags(text);
-  const root = tags.find((t) => t.name === "svg");
-  if (!root) {
-    say("no <svg> element");
-    return findings;
-  }
-  const ids = new Set(tags.map((t) => t.attrs.get("id")).filter(Boolean));
-  for (const { name, attrs, duplicates } of tags) {
-    if (/^(script|foreignobject|style|a)$/.test(name)) say(`a <${name}> element`);
-    for (const key of duplicates) say(`a duplicate ${key} attribute on <${name}>`);
-    for (const [key, value] of attrs) {
-      if (key.startsWith("on")) say(`an ${key} attribute on <${name}>`);
-      if (CHAR_REF.test(value)) say(`a character reference in the ${key} attribute on <${name}>`);
-      if (CSS_LOAD.test(value)) say(`a ${key} value on <${name}> that could load a file or hide one`);
+  for (const node of descendants(fragment)) {
+    if (node.nodeName === "#comment") say(`a comment, or <? or <! markup the parser reads as one: <!--${node.data.slice(0, 40)}-->`);
+    if (node.nodeName === "#text") {
+      const { startOffset, endOffset } = node.sourceCodeLocation ?? {};
+      if (text.slice(startOffset, endOffset).includes("<![CDATA[")) say("a CDATA section");
+      const inText = node.parentNode.tagName === "text" && node.parentNode.namespaceURI === NS.SVG;
+      if (!inText && node.value.trim()) say(`the text ${JSON.stringify(node.value.trim().slice(0, 40))} outside a <text> element`);
+    }
+    if (!node.tagName) continue;
+    const name = node.tagName;
+    if (node.namespaceURI !== NS.SVG) say(`an HTML <${name}> element`);
+    else if (!ELEMENTS.has(name) || (name === "svg" && node.parentNode !== fragment)) say(`${article(name)} <${name}> element, which no figure may hold`);
+    if (node.parentNode === fragment && root && node !== root) say(`an element <${name}> beside the <svg> root`);
+    const allowed = node.namespaceURI === NS.SVG ? ELEMENTS.get(name) : undefined;
+    for (const a of node.attrs) {
+      const key = attrName(a), value = a.value;
+      const ok = allowed?.has(key) && a.namespace === (key === "xmlns" ? NS.XMLNS : undefined);
+      if (!ok) say(`${article(key)} ${key} attribute on <${name}>`);
+      else if (VALUES.has(key) && !VALUES.get(key).test(value)) say(`a ${key} value ${JSON.stringify(value)} on <${name}> of no form the figures use`);
+      if (key === "id" && !ID.test(value)) say(`an id ${JSON.stringify(value)} of no form the figures use`);
       if (/^(xlink:)?href$/.test(key)) {
         const own = OWN_FRAGMENT.exec(value.trim());
         if (!own || !ids.has(own[1])) say(`a reference ${value} that is no fragment of its own`);
       }
-      for (const [, , ref] of String(value).matchAll(URL_REF)) {
+      for (const [, ref] of value.matchAll(/url\(([^)]*)\)?/gi)) {
         const own = OWN_FRAGMENT.exec(ref.trim());
         if (!own || !ids.has(own[1])) say(`a url(${ref}) that is no fragment of its own`);
       }
     }
   }
   for (const id of ids) if (!id.startsWith(prefix)) say(`the id ${id} doesn't start with ${prefix}`);
-  const viewBox = root.attrs.get("viewbox")?.trim().split(/[\s,]+/).map(Number);
-  if (!viewBox || viewBox.length !== 4 || viewBox.some(Number.isNaN)) say("no viewBox");
-  else if (viewBox[2] > DIAGRAM_MAX_WIDTH) say(`a viewBox ${viewBox[2]} wide, over ${DIAGRAM_MAX_WIDTH}`);
-  for (const { name, attrs } of tags) {
-    const sizes = [attrs.get("font-size"), /font-size\s*:\s*([^;]+)/.exec(attrs.get("style") ?? "")?.[1]].filter((s) => s !== undefined);
-    for (const size of sizes) {
-      const n = parseFloat(size);
-      if (!(n >= DIAGRAM_MIN_FONT)) say(`a font size ${size} on <${name}>, under ${DIAGRAM_MIN_FONT}`);
-    }
+  if (root) {
+    const viewBox = attr(root, "viewBox")?.trim().split(/[\s,]+/).map(Number);
+    if (!viewBox || viewBox.length !== 4 || viewBox.some(Number.isNaN)) say("no viewBox");
+    else if (viewBox[2] > DIAGRAM_MAX_WIDTH) say(`a viewBox ${viewBox[2]} wide, over ${DIAGRAM_MAX_WIDTH}`);
   }
-  findings.push(...motionFindings(tags).map((m) => `${file}: ${m}`));
-  return findings;
+  for (const node of descendants(fragment)) {
+    const size = node.tagName ? attr(node, "font-size") : undefined;
+    if (size !== undefined && !(parseFloat(size) >= DIAGRAM_MIN_FONT)) say(`a font size ${size} on <${node.tagName}>, under ${DIAGRAM_MIN_FONT}`);
+  }
+  findings.push(...motionFindings(fragment).map((m) => `${file}: ${m}`));
+  return { findings, root };
 }
 
 /**
- * The rules of a figure's animations: each changes only an attribute in ANIMATED (SMIL could rewrite an href or an
- * `on…`), begins exactly `indefinite` (a script starts it; a syncbase begin
- * is refused too, as Chromium reads the first `-` of a prefixed id as an offset), has no `repeatDur` or `end`, repeats
- * a positive number of times, and ends within MOTION_MAX_SECONDS of its start.
+ * The rules of a figure's animations: each but <animateMotion> names the attribute it changes, one in ANIMATED (SMIL
+ * could rewrite an href or an `on…`), begins exactly `indefinite` (a script starts it; a syncbase begin is refused
+ * too, as Chromium reads the first `-` of a prefixed id as an offset), has no `repeatDur` or `end`, repeats a
+ * positive number of times, and ends within MOTION_MAX_SECONDS of its start.
  */
-function motionFindings(tags) {
+function motionFindings(fragment) {
   const findings = [];
-  for (const a of tags.filter((t) => ANIMATION.test(t.name))) {
-    const target = a.attrs.get("attributename");
-    if (target !== undefined && !ANIMATED.has(target.trim())) {
-      findings.push(`an <${a.name}> that changes ${target}; an animation may change only ${[...ANIMATED].join(", ")}`);
+  for (const a of [...descendants(fragment)].filter((n) => n.tagName && ANIMATION.test(n.tagName.toLowerCase()))) {
+    const name = a.tagName;
+    const target = attr(a, "attributeName");
+    if (name !== "animateMotion" && (target === undefined || !ANIMATED.has(target.trim()))) {
+      const changes = target === undefined ? "names no attributeName" : `changes ${target}`;
+      findings.push(`an <${name}> that ${changes}; an animation may change only ${[...ANIMATED].join(", ")}`);
     }
-    const begin = a.attrs.get("begin");
+    const begin = attr(a, "begin");
     if (begin !== "indefinite") {
       const written = begin === undefined ? "no begin" : `begin="${begin}"`;
-      findings.push(`an <${a.name}> whose begin isn't "indefinite" (${written}): only the motion script may start it`);
+      findings.push(`an <${name}> whose begin isn't "indefinite" (${written}): only the motion script may start it`);
       continue;
     }
     // the active duration is dur × repeatCount: repeatDur and end, which would change it, are refused
-    const counted = [["repeatdur", "repeatDur"], ["end", "end"]].filter(([key]) => a.attrs.has(key));
-    for (const [key, shown] of counted) findings.push(`an animation with ${shown}="${a.attrs.get(key)}", which the duration check doesn't count`);
-    const repeatText = (a.attrs.get("repeatcount") ?? "1").trim();
+    const counted = ["repeatDur", "end"].filter((key) => attr(a, key) !== undefined);
+    for (const key of counted) findings.push(`an animation with ${key}="${attr(a, key)}", which the duration check doesn't count`);
+    const repeatText = (attr(a, "repeatCount") ?? "1").trim();
     const repeat = repeatText === "" ? NaN : Number(repeatText);
     if (repeatText === "indefinite") findings.push("an animation that repeats forever");
     else if (!(repeat > 0 && Number.isFinite(repeat))) findings.push(`a repeatCount that is no positive number (repeatCount="${repeatText}")`);
-    const durText = a.attrs.get("dur");
+    const durText = attr(a, "dur");
     const dur = durText === undefined ? 0 : seconds(durText);
     if (Number.isNaN(dur)) findings.push(`an animation duration that is no clock value (dur="${durText}")`);
     const end = dur * repeat;
@@ -208,16 +263,26 @@ function motionFindings(tags) {
 }
 
 /** Whether an SVG text holds an animation, and so needs the motion script and its replay button. */
-export const moves = (text) => startTags(text).some((t) => ANIMATION.test(t.name));
-
+export const moves = (text) => [...descendants(parseSvg(text).fragment)].some((n) => n.tagName && ANIMATION.test(n.tagName.toLowerCase()));
 /** A text escaped for an XML attribute or text node. */
 export const escapeAttr = (s) => String(s).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
 /**
- * The SVG of `text` ready to inline: any XML declaration, doctype and comment dropped, the root given `role="img"`
- * and `aria-label` (the alt text), so a screen reader reads the alt once and not each label.
+ * The SVG of `text` ready to inline: the tree svgFindings checked (refused here too if it breaks a rule), its root
+ * given `role="img"` and `aria-label` (the alt text), so a screen reader reads the alt once and not each label,
+ * serialized by parse5. Re-parsed in the page's <div>, it is the same tree.
  */
 export function inlineSvg(text, { alt }) {
-  const body = text.replace(/<\?xml[\s\S]*?\?>/g, "").replace(/<!DOCTYPE[\s\S]*?>/gi, "").replace(/<!--[\s\S]*?-->/g, "").trim();
-  return body.replace(/<svg\b/, `<svg role="img" aria-label="${escapeAttr(alt)}"`);
+  const { findings, root } = checkSvg(text, "an inlined SVG figure");
+  if (findings.length) throw new Error(findings.join("\n"));
+  root.attrs.unshift({ name: "role", value: "img" }, { name: "aria-label", value: String(alt) });
+  return serializeOuter(root);
+}
+
+/** The tree an SVG text parses to in the page's <div>, as plain data a test can compare (parseSvg). */
+export function svgTree(text) {
+  const plain = (n) => (n.tagName
+    ? { tag: n.tagName, ns: n.namespaceURI, attrs: n.attrs.map((a) => [a.namespace ?? null, attrName(a), a.value]), children: n.childNodes.map(plain) }
+    : { node: n.nodeName, value: n.value ?? n.data });
+  return parseSvg(text).fragment.childNodes.map(plain);
 }

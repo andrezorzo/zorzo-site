@@ -26,6 +26,7 @@ Status labels used below: **existing**, **planned**, **to detail**.
 | One page file per locale, no Astro i18n routing | English at `/`, Portuguese under `/pt/`, one language per page (zorzo-api LLD "Interface language"): each page under `src/pages/pt/` is its English page's twin, and `localePath` in `src/i18n/index.mjs` gives a page's path per locale. Astro's i18n config wrote nothing in this static output, so it is left out: the layout writes the alternates, and the root's script does the redirect (section 2) |
 | `@astrojs/markdown-remark` 7.3.10 (`markdown.processor: unified(...)`) | Astro's default Markdown processor runs no remark plugin; this one runs ours (`src/markdown/`). GFM on for tables, smart punctuation and syntax highlighting off, so the text stays as written |
 | `yaml` 2.9.1 | Reads `link_hosts` from zorzo-api's `domain.yaml` and each corpus file's `kind` at build (Astro's own YAML parser is not public API) |
+| parse5 8.1.1 (MIT), through npm, dev only (already in the lockfile through Astro) | The figure SVG rules' scan (section 7, "Figures"): it parses each SVG with the HTML parser's algorithm, as the page reads it inlined, and serializes the checked tree the page inlines; a regex scan of tags kept missing markup the parser reads otherwise |
 | roughjs 4.6.6 (MIT), through npm, dev only | The diagrams' hand-drawn strokes (section 7, "Figures"), at authoring time: `tools/draw_figures.mjs` uses its generator (no DOM) and commits the SVG, so nothing of it reaches the page |
 | Astro's image service (`astro:assets`, the default `sharp` service; `sharp` 0.35.6 is in the lockfile as Astro's optional dependency) | A post's covers, its og:image and its raster figures (section 7), and `tools/import_cover.mjs`'s crop. A corpus post's figures (section 7): `<Image>` writes the file under a hashed name with its `width` and `height`, so nothing is copied or measured by hand |
 | Three.js 0.170.0, vendored in `src/vendor/three/` (license in `public/assets/vendor/three/`) | The brain, bundled with the modules. Served from this site (zorzo-api ADR 0003, single origin): no request to a CDN on page load |
@@ -643,17 +644,22 @@ this code, are in zorzo-api `docs/lld.md`, "Published data", "Corpus posts on th
   or missing in a language, an image is missing, not of its name's type or of another type, a per-language image
   lacks a language, a section is no top-level heading of the post in a language (a round's: of its
   `post-<lang>.md`), a corpus figures folder names no corpus post, an image path resolves outside its post folder
-  (`../` or absolute), or the file has none of the three keys. An SVG figure is refused for a `<script>`,
-  `<foreignObject>`, `<style>` or `<a>`, an `on…` attribute, an `href` or `url(` that isn't a fragment of its own
-  ids, other CSS that loads a file (`image-set(`, `src(`, `@import`, `expression(`) or a backslash escape in an
-  attribute value, a character reference other than `&amp;` `&lt;` `&gt;` `&quot;` `&apos;` in one, or a duplicate
-  attribute (`svgFindings`, `src/lib/figures.mjs`). The scan reads tags as the HTML parser reads the inlined SVG:
-  attributes separated by white space or `/` (or nothing after a quoted value), tag and attribute names compared
-  lower-cased; under it, a pass over the raw text refuses `<script`, `foreignObject`, `<style` and an `on…=`
-  anywhere, comments included. Inlined in the page, it is also refused for an id without the prefix
+  (`../`, absolute, or a symbolic link to a file outside: both sides compared as real paths; a name such as
+  `..note-en.svg` is inside), or the file has none of the three keys. An SVG figure is parsed as the page reads it
+  inlined, in a `<div>` in the body (parse5, `svgFindings`, `src/lib/figures.mjs`), and refused for any parse error
+  (a duplicate attribute, a misplaced comment end…), markup the parser drops without a word (a doctype, an end tag
+  with nothing to close), anything at the top but one `<svg>` root and white space, an element in the HTML
+  namespace (markup that breaks out of the SVG, or an HTML child of `<title>` / `<desc>`), and any element or
+  attribute outside the allow-list of what `tools/draw_figures.mjs` writes (`ELEMENTS`: `svg`, `defs`,
+  `linearGradient`, `stop`, `filter`, `feGaussianBlur`, `rect`, `g`, `path`, `text`, `circle`, `animateMotion`,
+  `animate`, each with its own attributes; so no `<script>`, `<style>`, `<a>`, `<image>`, `on…`, `style`,
+  `xml:base` or `xlink:href`), naming it; an allowed attribute's value must have the form the generator writes
+  (numbers, path data, `dg`/`dg-*` classes, `fill` `none`, `freeze` or `url(#…)`). Also refused: a comment (`<?`
+  and `<!` markup read as one included) or CDATA section, text outside a `<text>` element, an `href` or `url(` that
+  isn't a fragment of its own ids. It is also refused for an id without the prefix
   `<folder>-<name>-` (`<name>` the file's name without `-en` / `-pt`), no `viewBox` or one wider than
   `DIAGRAM_MAX_WIDTH`, a `font-size` under `DIAGRAM_MIN_FONT`, an animation (`animate`, `animateMotion`,
-  `animateTransform`, `animateColor`, `set`, any case) whose `attributeName` isn't `opacity` (the only one
+  `animateTransform`, `animateColor`, `set`, any case) other than `animateMotion` that names no `attributeName` or one that isn't `opacity` (the only one
   `tools/draw_figures.mjs` animates; SMIL could otherwise rewrite an `href` or an `on…`), whose `begin` isn't exactly
   `indefinite` (a syncbase begin, `<id>.begin` / `<id>.end` with an offset or not, included), has a `repeatDur` or an `end` (the active duration counted is `dur` ×
   `repeatCount`), a `repeatCount` that is `indefinite` or no finite positive number, ends after
@@ -665,7 +671,8 @@ this code, are in zorzo-api `docs/lld.md`, "Published data", "Corpus posts on th
   only a heading starts one) and writes each figure (`PostFigure.astro`) at the end of the section whose heading
   text it names in that language, in its card (`.figure-card`) with its `figcaption` below. A raster figure is
   `astro:assets` `<Image>` at `FIGURE_WIDTHS` (those over the source dropped), `sizes` `FIGURE_SIZES`, quality
-  `FIGURE_QUALITY`, WebP, `loading="lazy"`, `decoding="async"`. An SVG figure is inlined (`inlineSvg`): its labels
+  `FIGURE_QUALITY`, WebP, `loading="lazy"`, `decoding="async"`. An SVG figure is inlined (`inlineSvg`): the tree the scan checked (refused again if it breaks a rule), serialized
+  by parse5, so the page holds exactly what was checked; its labels
   are text in the site's font, the stylesheet's `.dg-*` classes colour it, and its root gets `role="img"` and
   `aria-label` from the alt text. Every figure is at most 30rem wide, centred in the article column.
 
@@ -754,7 +761,7 @@ this code, are in zorzo-api `docs/lld.md`, "Published data", "Corpus posts on th
   (section 5, "Two builds in the tests"). F05-T12: `tests/build/content.test.mjs` ("a post's figures", one case per
   refusal, and "a post with no figures file builds"), `tests/build/site.test.mjs` (the figures in their sections,
   the inline SVG and its label, a round's figure, the cover as og:image), `tests/build/diagrams.test.mjs` (each
-  committed diagram is its spec drawn), `tests/build/real-content.test.mjs` (the 20 posts' covers and subtitles,
+  committed diagram is its spec drawn, keeps the SVG rules, and re-parses from `inlineSvg` as the tree checked), `tests/build/real-content.test.mjs` (the 20 posts' covers and subtitles,
   and every post's figures with alt text and captions, on the repository's YAML), `tests/e2e/post-cover.spec.ts`
   (every post opens with its cover and its text over it, at 1440 × 900 and 390 × 844; the default art) and
   `tests/e2e/figures.spec.ts` (the moving figure plays once in view and stays still under reduced motion or

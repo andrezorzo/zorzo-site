@@ -7,7 +7,7 @@
 // Run with: npm run test:build
 
 import assert from "node:assert/strict";
-import { copyFileSync, cpSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, cpSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { after, before, describe, test } from "node:test";
 import { svgFindings } from "../../src/lib/figures.mjs";
@@ -390,21 +390,26 @@ describe("a post's figures", () => {
     ["an SVG figure wider than DIAGRAM_MAX_WIDTH", (f) => edit(svg(f, DIAGRAM), 'viewBox="0 0 400 150"', 'viewBox="0 0 401 150"'), "figure 2"],
     ["an SVG figure with a font size under DIAGRAM_MIN_FONT", (f) => edit(svg(f, DIAGRAM), 'font-size="14"', 'font-size="13"'), "figure 2"],
     ["an SVG figure over FIGURE_SVG_MAX_BYTES", (f) => edit(svg(f, DIAGRAM), "</svg>", `<!-- ${"x".repeat(41_000)} --></svg>`), "figure 2"],
-    // the scan reads tags as the HTML parser reads the inlined SVG: "/" separates attributes, names are lower-cased,
-    // the first of a duplicate attribute wins
+    // the scan parses the SVG as the page's HTML parser reads it inlined (parse5): "/" separates attributes, names are
+    // lower-cased, and any parse error, such as a duplicate attribute, is refused
     // (no XML parser reads it, so the image read refuses it before the scan, which svgFindings would refuse too)
     ["an SVG root with an on… attribute after a slash", (f) => edit(svg(f, DIAGRAM), "<svg ", "<svg/onload=alert(1) "), "figure 2"],
     ["a script element with a slash after its name", (f) => edit(svg(f, DIAGRAM), "</svg>", "<script/x>alert(1)</script></svg>"), ["figure 2", "a <script> element"]],
     ["an element with an on… attribute after a slash", (f) => edit(svg(f, DIAGRAM), '<g class="dg-arrow', '<g/onclick=alert(1) class="dg-arrow'), ["figure 2", "an onclick attribute on <g>"]],
     ["a lower-case repeatdur", (f) => edit(svg(f, MOVING), 'begin="indefinite"', 'begin="indefinite" repeatdur="indefinite"'), ["figure 3", 'with repeatDur="indefinite"']],
-    ["a duplicate begin", (f) => edit(svg(f, MOVING), 'begin="indefinite"', 'begin="indefinite" begin="0s"'), ["figure 3", "a duplicate begin attribute on <animate"]],
+    ["a duplicate begin", (f) => edit(svg(f, MOVING), 'begin="indefinite"', 'begin="indefinite" begin="0s"'), ["figure 3", "duplicate-attribute"]],
     ["an <Animate> that starts on its own", (f) => edit(svg(f, MOVING), "</svg>", '<Animate href="#notes-on-the-site-path-of-a-question-dot" attributeName="opacity" to="1" begin="0s" dur="1s"/></svg>'), ["figure 3", 'begin="0s"']],
-    ["an animation that rewrites a link", (f) => edit(svg(f, MOVING), "</svg>", '<a><set attributeName="href" to="javascript:alert(1)" begin="indefinite" dur="1s"/></a></svg>'), ["figure 3", "a <a> element", "changes href"]],
-    ["CSS that loads a file without url(", (f) => edit(svg(f, DIAGRAM), "<svg ", `<svg style="fill:image-set('https://x/p.png' 1x)" `), ["figure 2", "could load a file"]],
+    ["an animation that rewrites a link", (f) => edit(svg(f, MOVING), "</svg>", '<a><set attributeName="href" to="javascript:alert(1)" begin="indefinite" dur="1s"/></a></svg>'), ["figure 3", "an <a> element", "changes href"]],
+    ["CSS that loads a file without url(", (f) => edit(svg(f, DIAGRAM), "<svg ", `<svg style="fill:image-set('https://x/p.png' 1x)" `), ["figure 2", "a style attribute on <svg>"]],
     ["a figure path out of its post folder", (f) => {
       copyFileSync(svg(f, DIAGRAM), path.join(f, DIAGRAM));
       edit(figuresFile(f), "./answer-flow-en.svg", "../answer-flow-en.svg");
     }, ["figure 2", "../answer-flow-en.svg is outside its post folder"]],
+    ["a figure that is a symbolic link out of its post folder", (f) => {
+      copyFileSync(svg(f, DIAGRAM), path.join(f, DIAGRAM));
+      rmSync(svg(f, DIAGRAM));
+      symlinkSync(path.join(f, DIAGRAM), svg(f, DIAGRAM));
+    }, ["figure 2", "./answer-flow-en.svg is outside its post folder"]],
     ["an animation that starts on its own", (f) => edit(svg(f, MOVING), 'begin="indefinite"', 'begin="0s"'), ["figure 3", 'begin="0s"']],
     ["an animation with no begin", (f) => edit(svg(f, MOVING), ' begin="indefinite"', ""), ["figure 3", "(no begin)"]],
     ["an animation with a syncbase begin, even on its own ids", (f) => edit(svg(f, MOVING), 'calcMode="discrete" begin="indefinite"', 'calcMode="discrete" begin="notes-on-the-site-path-of-a-question-run.begin+1s"'), ["figure 3", "<animate> whose begin isn't \"indefinite\""]],
@@ -439,6 +444,51 @@ describe("a post's figures", () => {
   test("the scan itself refuses <svg/onload=…>, which the image read refuses first", () => {
     const findings = svgFindings('<svg/onload=alert(1) viewBox="0 0 10 10"></svg>', "x.svg");
     assert.ok(findings.includes("x.svg: an onload attribute on <svg>"), findings.join("\n"));
+  });
+
+  // markup that breaks out of the SVG, or hides a tag or attribute from a scan that doesn't parse as the page does,
+  // each added to the fixture diagram; svgFindings directly, as the image read refuses some of them first
+  const clean = readFileSync(path.join(ROOT, "tests/fixtures/figures/notes-on-the-site", DIAGRAM), "utf8");
+  for (const [payload, why] of [
+    ["<scr<?xml?>ipt>alert(1)</scr<?xml?>ipt>", "a <scr<?xml?> element"],
+    ["<?xml <!-- ?><image href=//evil/><!-- -->", "an <image> element"],
+    ["<p/><iframe src=javascript:alert(1)>", "an HTML <iframe> element"],
+    ["<title><iframe src=javascript:alert(1)></title>", "an HTML <iframe> element"],
+    ['<desc><iframe srcdoc="&lt;script&gt;alert(1)&lt;/script&gt;"></desc>', "an HTML <iframe> element"],
+    ["<span/><meta http-equiv=refresh content=0;url=https://evil/>", "an HTML <meta> element"],
+    ["<image b=\u00a0' href=https://evil/p.png '/>", "a reference https://evil/p.png"],
+    [`</g a="<b c='"><image href="https://evil/p.png"/><g d="'"/>`, "a reference https://evil/p.png"],
+    ["<!-->", "abrupt-closing-of-empty-comment"],
+    ["<!-- x --!>", "incorrectly-closed-comment"],
+    ["<title><![CDATA[><iframe src=javascript:alert(1)>]]></title>", "an HTML <iframe> element"],
+    ['<text class="dg-s" x="1" y="20" font-size="14"><![CDATA[<b>]]></text>', "a CDATA section"],
+    ['<g style="animation: blink 1s infinite"/>', "a style attribute on <g>"],
+    ['<animate to="javascript:1" begin="indefinite"/>', "names no attributeName"],
+    ['<svg:animate attributeName="opacity" begin="indefinite" dur="1s"/>', "a <svg:animate> element"],
+    ['<g xml:base="https://evil/"/>', "a xml:base attribute on <g>"],
+    ['<set attributeName="opacity" to="1" begin="indefinite" dur="1s"/>', "a <set> element"],
+    ['<svg viewBox="0 0 10 10"/>', "a <svg> element"],
+  ]) {
+    test(`the scan refuses ${JSON.stringify(payload)}`, () => {
+      const findings = svgFindings(clean.replace("</svg>", `${payload}</svg>`), "x.svg");
+      assert.ok(findings.some((f) => f.includes(why)), `expected "${why}":\n${findings.join("\n")}`);
+    });
+  }
+  test("the scan refuses text before the <svg> root and a second root", () => {
+    for (const [text, why] of [[`hi${clean}`, "outside a <text> element"], [`${clean}${clean}`, "no single <svg> element"], [`<!DOCTYPE html>${clean}`, "markup the parser drops"],
+      [clean.replace("</svg>", "<g><!DOCTYPE x></g></svg>"), "markup the parser drops"], [clean.replace("</svg>", "</p></svg>"), "markup the parser drops"]]) {
+      const findings = svgFindings(text, "x.svg");
+      assert.ok(findings.some((f) => f.includes(why)), `expected "${why}":\n${findings.join("\n")}`);
+    }
+  });
+
+  test("a figure named like ..answer-flow-en.svg is inside its post folder", () => {
+    const figures = fixtureFigures();
+    const named = (s) => s.replaceAll("notes-on-the-site-answer-flow-", "notes-on-the-site-..answer-flow-");
+    writeFileSync(path.join(dir(figures), `..${DIAGRAM}`), named(readFileSync(svg(figures, DIAGRAM), "utf8")));
+    edit(figuresFile(figures), "./answer-flow-en.svg", `./..${DIAGRAM}`);
+    const result = astro("sync", { rounds: fixtureRounds(), api: fixtureApi({ posts: true }).dir, figures });
+    assert.equal(result.status, 0, result.output);
   });
 
   test("refuses a round's figure whose section is no heading of its post", () => {
