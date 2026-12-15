@@ -27,6 +27,9 @@ const TEXT = {
 const AVATAR_PX = 40;
 const EDGE_TOLERANCE_PX = 0.5;
 const PHOTO_MAX_BYTES = 4 * 1024;
+// each test walks every post, so its time budget grows with the post count (CI passed the 30 s default with ~44)
+const BASE_TIMEOUT_MS = 30_000;
+const PER_POST_TIMEOUT_MS = 3_000;
 const FIXTURE_POSTS = ["/blog/2026-12-04-first-round/", "/blog/2026-12-18-second-round/", "/blog/notes-on-the-site/"];
 
 const textOf = (path: string) => (path.startsWith("/pt/") ? TEXT.pt : TEXT.en);
@@ -34,6 +37,7 @@ const textOf = (path: string) => (path.startsWith("/pt/") ? TEXT.pt : TEXT.en);
 /** Every post the indexes link, checked to hold the fixture posts in each language, so an empty list can't pass. */
 async function everyPost(page: Page) {
   const posts = await indexedPostPaths(page);
+  test.setTimeout(BASE_TIMEOUT_MS + posts.length * PER_POST_TIMEOUT_MS);
   for (const path of FIXTURE_POSTS) {
     for (const at of [path, `/pt${path}`]) expect(posts, `the index links ${at}`).toContain(at);
   }
@@ -126,8 +130,6 @@ async function expectPhotoFromTheSite(page: Page, path: string, checkedFiles: Se
 for (const [width, height] of [[1440, 900], [360, 740]]) {
   test.describe(`at ${width} px`, () => {
     test.use({ viewport: { width, height }, deviceScaleFactor: 1 });
-    // each test walks every post in both languages: on CI's shared runners that passes the 30 s default
-    test.slow();
 
     test(`every post names its author in its hero and at its end at ${width} px`, async ({ page }) => {
       for (const path of await everyPost(page)) await expectAuthorNamed(page, path);
