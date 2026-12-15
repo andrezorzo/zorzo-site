@@ -642,12 +642,19 @@ this code, are in zorzo-api `docs/lld.md`, "Published data", "Corpus posts on th
   **Refusals:** the sync fails, naming the figures file and, for a figure, its number, when a key above is empty
   or missing in a language, an image is missing, not of its name's type or of another type, a per-language image
   lacks a language, a section is no top-level heading of the post in a language (a round's: of its
-  `post-<lang>.md`), a corpus figures folder names no corpus post, or the file has none of the three keys. An SVG
-  figure is refused for a `<script>`, `<foreignObject>` or `<style>`, an `on…` attribute, or an `href`
-  or `url(` that isn't a fragment of its own ids (`svgFindings`, `src/lib/figures.mjs`, a tag-and-attribute scan);
-  inlined in the page, it is also refused for an id without the prefix
+  `post-<lang>.md`), a corpus figures folder names no corpus post, an image path resolves outside its post folder
+  (`../` or absolute), or the file has none of the three keys. An SVG figure is refused for a `<script>`,
+  `<foreignObject>`, `<style>` or `<a>`, an `on…` attribute, an `href` or `url(` that isn't a fragment of its own
+  ids, other CSS that loads a file (`image-set(`, `src(`, `@import`, `expression(`) or a backslash escape in an
+  attribute value, a character reference other than `&amp;` `&lt;` `&gt;` `&quot;` `&apos;` in one, or a duplicate
+  attribute (`svgFindings`, `src/lib/figures.mjs`). The scan reads tags as the HTML parser reads the inlined SVG:
+  attributes separated by white space or `/` (or nothing after a quoted value), tag and attribute names compared
+  lower-cased; under it, a pass over the raw text refuses `<script`, `foreignObject`, `<style` and an `on…=`
+  anywhere, comments included. Inlined in the page, it is also refused for an id without the prefix
   `<folder>-<name>-` (`<name>` the file's name without `-en` / `-pt`), no `viewBox` or one wider than
-  `DIAGRAM_MAX_WIDTH`, a `font-size` under `DIAGRAM_MIN_FONT`, an animation whose `begin` isn't exactly
+  `DIAGRAM_MAX_WIDTH`, a `font-size` under `DIAGRAM_MIN_FONT`, an animation (`animate`, `animateMotion`,
+  `animateTransform`, `animateColor`, `set`, any case) whose `attributeName` isn't `opacity` (the only one
+  `tools/draw_figures.mjs` animates; SMIL could otherwise rewrite an `href` or an `on…`), whose `begin` isn't exactly
   `indefinite` (a syncbase begin, `<id>.begin` / `<id>.end` with an offset or not, included), has a `repeatDur` or an `end` (the active duration counted is `dur` ×
   `repeatCount`), a `repeatCount` that is `indefinite` or no finite positive number, ends after
   `MOTION_MAX_SECONDS`, or a file over

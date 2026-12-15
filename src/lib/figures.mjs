@@ -44,19 +44,65 @@ export function widthsFor(widths, width) {
   return fit.length ? fit : [width];
 }
 
-const ANIMATION = /^(animate|animateMotion|animateTransform|set)$/;
+// names compared lower-cased, as the HTML parser reads an inlined SVG (it lower-cases them, then adjusts the case)
+const ANIMATION = /^(animate|animatemotion|animatetransform|animatecolor|set)$/;
+/** The attributes an animation may change: the ones tools/draw_figures.mjs animates. */
+const ANIMATED = new Set(["opacity"]);
 const OWN_FRAGMENT = /^#(\w[\w.-]*)$/;   // an id may start with a digit: a round's prefix is its date
-const URL_REF = /url\(\s*(['"]?)(.*?)\1\s*\)/g;
+const URL_REF = /url\(\s*(['"]?)(.*?)\1\s*\)/gi;
+/** CSS that loads a file without url(), and CSS escapes, which could spell url( another way. */
+const CSS_LOAD = /image-set\(|src\(|@import|expression\(|\\/i;
+/** A character reference other than the five plain ones: the parser would decode it, the scan reads it as written. */
+const CHAR_REF = /&(?!(amp|lt|gt|quot|apos);)/;
+/** A second line under the tag scan, over the raw text: what no figure may hold anywhere, even in a comment. */
+const RAW_DENY = [/<\s*script/i, /foreignobject/i, /<\s*style/i, /[\s"'/]on\w+\s*=/i];
 const CLOCK = /^(\d+(?:\.\d+)?)(ms|s|min|h)?$/;
 const CLOCK_UNITS = { ms: 0.001, s: 1, min: 60, h: 3600 };
 
-/** The start tags of an SVG text: [{ name, attrs: Map }], comments and CDATA dropped. */
+/**
+ * The start tags of an SVG text, read as the HTML tokenizer reads them: [{ name, attrs: Map, duplicates }], names
+ * lower-cased, attributes separated by white space or `/` (or nothing after a quoted value), the first of a
+ * duplicate attribute kept and the others' names in `duplicates`; comments and CDATA dropped.
+ */
 function startTags(text) {
   const plain = text.replace(/<!--[\s\S]*?-->/g, "").replace(/<!\[CDATA\[[\s\S]*?\]\]>/g, "");
-  return [...plain.matchAll(/<([A-Za-z][\w:.-]*)((?:\s+[^\s=/>]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+))?)*)\s*\/?>/g)].map(([, name, rest]) => ({
-    name,
-    attrs: new Map([...rest.matchAll(/([^\s=/>]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?/g)].map(([, k, a, b, c]) => [k, a ?? b ?? c ?? ""])),
-  }));
+  const tags = [];
+  const TAG = /<([A-Za-z][^\s/>]*)/g;
+  const at = (i, re) => i < plain.length && re.test(plain[i]);
+  for (let m; (m = TAG.exec(plain));) {
+    const attrs = new Map(), duplicates = [];
+    let i = TAG.lastIndex;
+    for (;;) {
+      while (at(i, /[\s/]/)) i++;
+      if (i >= plain.length || plain[i] === ">") break;
+      let j = i + 1;   // a name's first character may be "="
+      while (j < plain.length && !/[\s/>=]/.test(plain[j])) j++;
+      const key = plain.slice(i, j).toLowerCase();
+      i = j;
+      while (at(i, /\s/)) i++;
+      let value = "";
+      if (plain[i] === "=") {
+        i++;
+        while (at(i, /\s/)) i++;
+        const quote = plain[i];
+        if (quote === '"' || quote === "'") {
+          const close = plain.indexOf(quote, i + 1), stop = close < 0 ? plain.length : close;
+          value = plain.slice(i + 1, stop);
+          i = stop + 1;
+        } else {
+          j = i;
+          while (j < plain.length && !/[\s>]/.test(plain[j])) j++;
+          value = plain.slice(i, j);
+          i = j;
+        }
+      }
+      if (attrs.has(key)) duplicates.push(key);
+      else attrs.set(key, value);
+    }
+    TAG.lastIndex = i;
+    tags.push({ name: m[1].toLowerCase(), attrs, duplicates });
+  }
+  return tags;
 }
 
 /** A clock value in seconds ("1.5s", "300ms", "2"), or NaN. */
@@ -67,11 +113,13 @@ function seconds(value) {
 
 /**
  * What breaks the SVG rules in `text`, the file `file` (docs/lld.md, "Blog", "Figures"), as messages naming it; []
- * when it keeps them: no `<script>`, `<foreignObject>` or `<style>`, no `on…` attribute, no `href` or `url(` that
- * isn't a fragment of its own ids, every id starting with `prefix`, a viewBox at most DIAGRAM_MAX_WIDTH wide, no font
- * size under DIAGRAM_MIN_FONT, animations that never start on their own and end within MOTION_MAX_SECONDS, at most
- * FIGURE_SVG_MAX_BYTES. A small tag-and-attribute scan, enough for files the repository's own tool writes and its
- * review reads.
+ * when it keeps them: no `<script>`, `<foreignObject>`, `<style>` or `<a>`, no `on…` attribute, no `href` or `url(`
+ * that isn't a fragment of its own ids, no other CSS that loads a file, no duplicate attribute or character
+ * reference the parser would decode, every id starting with `prefix`, a viewBox at most DIAGRAM_MAX_WIDTH wide, no
+ * font size under DIAGRAM_MIN_FONT, animations that change only an attribute in ANIMATED, never start on their own
+ * and end within MOTION_MAX_SECONDS, at most FIGURE_SVG_MAX_BYTES. A small tag-and-attribute scan that reads tags as
+ * the HTML parser does (the SVG is inlined in the page), with a raw-text deny pass under it, enough for files the
+ * repository's own tool writes and its review reads.
  */
 export function svgFindings(text, file, { prefix = "" } = {}) {
   const findings = [];
@@ -79,6 +127,10 @@ export function svgFindings(text, file, { prefix = "" } = {}) {
   const bytes = Buffer.byteLength(text, "utf8");
   if (bytes > FIGURE_SVG_MAX_BYTES) say(`the SVG is ${bytes} bytes, over ${FIGURE_SVG_MAX_BYTES}`);
 
+  for (const deny of RAW_DENY) {
+    const hit = deny.exec(text);
+    if (hit) say(`the text ${JSON.stringify(hit[0].trim())}, which no figure may hold`);
+  }
   const tags = startTags(text);
   const root = tags.find((t) => t.name === "svg");
   if (!root) {
@@ -86,11 +138,14 @@ export function svgFindings(text, file, { prefix = "" } = {}) {
     return findings;
   }
   const ids = new Set(tags.map((t) => t.attrs.get("id")).filter(Boolean));
-  for (const { name, attrs } of tags) {
-    if (/^(script|foreignObject|style)$/i.test(name)) say(`a <${name}> element`);
+  for (const { name, attrs, duplicates } of tags) {
+    if (/^(script|foreignobject|style|a)$/.test(name)) say(`a <${name}> element`);
+    for (const key of duplicates) say(`a duplicate ${key} attribute on <${name}>`);
     for (const [key, value] of attrs) {
-      if (/^on/i.test(key)) say(`an ${key} attribute on <${name}>`);
-      if (/^(xlink:)?href$/i.test(key)) {
+      if (key.startsWith("on")) say(`an ${key} attribute on <${name}>`);
+      if (CHAR_REF.test(value)) say(`a character reference in the ${key} attribute on <${name}>`);
+      if (CSS_LOAD.test(value)) say(`a ${key} value on <${name}> that could load a file or hide one`);
+      if (/^(xlink:)?href$/.test(key)) {
         const own = OWN_FRAGMENT.exec(value.trim());
         if (!own || !ids.has(own[1])) say(`a reference ${value} that is no fragment of its own`);
       }
@@ -101,7 +156,7 @@ export function svgFindings(text, file, { prefix = "" } = {}) {
     }
   }
   for (const id of ids) if (!id.startsWith(prefix)) say(`the id ${id} doesn't start with ${prefix}`);
-  const viewBox = root.attrs.get("viewBox")?.trim().split(/[\s,]+/).map(Number);
+  const viewBox = root.attrs.get("viewbox")?.trim().split(/[\s,]+/).map(Number);
   if (!viewBox || viewBox.length !== 4 || viewBox.some(Number.isNaN)) say("no viewBox");
   else if (viewBox[2] > DIAGRAM_MAX_WIDTH) say(`a viewBox ${viewBox[2]} wide, over ${DIAGRAM_MAX_WIDTH}`);
   for (const { name, attrs } of tags) {
@@ -116,13 +171,18 @@ export function svgFindings(text, file, { prefix = "" } = {}) {
 }
 
 /**
- * The timing rules of a figure's animations: each begins exactly `indefinite` (a script starts it; a syncbase begin
+ * The rules of a figure's animations: each changes only an attribute in ANIMATED (SMIL could rewrite an href or an
+ * `on…`), begins exactly `indefinite` (a script starts it; a syncbase begin
  * is refused too, as Chromium reads the first `-` of a prefixed id as an offset), has no `repeatDur` or `end`, repeats
  * a positive number of times, and ends within MOTION_MAX_SECONDS of its start.
  */
 function motionFindings(tags) {
   const findings = [];
   for (const a of tags.filter((t) => ANIMATION.test(t.name))) {
+    const target = a.attrs.get("attributename");
+    if (target !== undefined && !ANIMATED.has(target.trim())) {
+      findings.push(`an <${a.name}> that changes ${target}; an animation may change only ${[...ANIMATED].join(", ")}`);
+    }
     const begin = a.attrs.get("begin");
     if (begin !== "indefinite") {
       const written = begin === undefined ? "no begin" : `begin="${begin}"`;
@@ -130,9 +190,9 @@ function motionFindings(tags) {
       continue;
     }
     // the active duration is dur × repeatCount: repeatDur and end, which would change it, are refused
-    const counted = ["repeatDur", "end"].filter((key) => a.attrs.has(key));
-    for (const key of counted) findings.push(`an animation with ${key}="${a.attrs.get(key)}", which the duration check doesn't count`);
-    const repeatText = (a.attrs.get("repeatCount") ?? "1").trim();
+    const counted = [["repeatdur", "repeatDur"], ["end", "end"]].filter(([key]) => a.attrs.has(key));
+    for (const [key, shown] of counted) findings.push(`an animation with ${shown}="${a.attrs.get(key)}", which the duration check doesn't count`);
+    const repeatText = (a.attrs.get("repeatcount") ?? "1").trim();
     const repeat = repeatText === "" ? NaN : Number(repeatText);
     if (repeatText === "indefinite") findings.push("an animation that repeats forever");
     else if (!(repeat > 0 && Number.isFinite(repeat))) findings.push(`a repeatCount that is no positive number (repeatCount="${repeatText}")`);

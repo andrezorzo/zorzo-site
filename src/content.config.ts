@@ -360,6 +360,12 @@ const COVER_RASTER = /\.(png|jpe?g|webp)$/i;
 const FORMAT_OF: Record<string, string> = { png: "png", jpg: "jpg", jpeg: "jpg", webp: "webp", avif: "avif", svg: "svg" };
 const sameFormat = (format: string) => (format === "jpeg" ? "jpg" : format);
 
+/** Whether `where` lies inside the folder of the figures file `filePath` (no `../` out of it, no absolute path). */
+function insideFolder(filePath: string, where: string) {
+  const relative = path.relative(path.dirname(filePath), where);
+  return relative !== "" && !relative.startsWith("..") && !path.isAbsolute(relative);
+}
+
 /**
  * One image as written in a figures file (`written`, relative to it), checked before the schema: a file of an
  * allowed type beside the file, its bytes of that type; an SVG under the SVG rules (svgFindings) with the id prefix
@@ -370,6 +376,7 @@ const sameFormat = (format: string) => (format === "jpeg" ? "jpg" : format);
 async function checkImage(file: string, filePath: string, written: unknown, what: string, { cover = false } = {}) {
   const name = String(written);
   const where = path.resolve(path.dirname(filePath), name);
+  if (!insideFolder(filePath, where)) throw new Error(`${file}: ${what} ${name} is outside its post folder`);
   if (cover && SVG.test(name)) throw new Error(`${file}: ${what} ${name} is an SVG; a cover is a PNG, JPEG or WebP`);
   const allowed = cover ? COVER_RASTER : /\.(png|jpe?g|webp|avif|svg)$/i;
   const kinds = cover ? "PNG, JPEG or WebP" : "PNG, JPEG, WebP, AVIF or SVG";
@@ -451,8 +458,11 @@ const svgPath = z.string().regex(SVG);
 function resolveSvgs(filePath: string, data: any) {
   const dir = path.dirname(filePath);
   const resolve = (image: any): any => {
-    if (typeof image === "string") return SVG.test(image) && !RASTER.test(image) ? path.resolve(dir, image) : image;
-    return image && typeof image === "object" ? { en: resolve(image.en), pt: resolve(image.pt) } : image;
+    if (typeof image !== "string") return image && typeof image === "object" ? { en: resolve(image.en), pt: resolve(image.pt) } : image;
+    const where = path.resolve(dir, image);
+    // checkImage refused it first; kept here too, as the page reads and inlines this path
+    if (!insideFolder(filePath, where)) throw new Error(`${filePath}: the image ${image} is outside its post folder`);
+    return SVG.test(image) && !RASTER.test(image) ? where : image;
   };
   return {
     ...data,

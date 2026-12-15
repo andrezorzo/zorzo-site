@@ -10,6 +10,7 @@ import assert from "node:assert/strict";
 import { copyFileSync, cpSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { after, before, describe, test } from "node:test";
+import { svgFindings } from "../../src/lib/figures.mjs";
 import { astro, cleanUp, dds, DOMAIN, edit, editResults, FIRST, fixtureApi, fixtureFigures, fixtureRounds, page, ROOT, tempDir } from "./helpers.mjs";
 
 after(() => cleanUp());
@@ -382,13 +383,28 @@ describe("a post's figures", () => {
     ["an SVG figure with a foreignObject", (f) => edit(svg(f, DIAGRAM), "</svg>", "<foreignObject><p>x</p></foreignObject></svg>"), "figure 2"],
     ["an SVG figure with a style element", (f) => edit(svg(f, DIAGRAM), "</svg>", "<style>text{fill:red}</style></svg>"), "figure 2"],
     ["an SVG figure with an on… attribute", (f) => edit(svg(f, DIAGRAM), "<svg ", '<svg onload="go()" '), "figure 2"],
-    ["an SVG figure with an outside href", (f) => edit(svg(f, DIAGRAM), "</svg>", '<a href="https://evil.example/"><text font-size="14">x</text></a></svg>'), "figure 2"],
+    ["an SVG figure with an outside href", (f) => edit(svg(f, DIAGRAM), "</svg>", '<use href="https://evil.example/a.svg#x"/></svg>'), ["figure 2", "a reference https://evil.example/a.svg#x"]],
     ["an SVG figure with an outside url(", (f) => edit(svg(f, DIAGRAM), 'fill="url(#notes-on-the-site-answer-flow-bg)"', 'fill="url(https://evil.example/a.svg#bg)"'), "figure 2"],
     ["an SVG figure with an id without the file's prefix", (f) => edit(svg(f, DIAGRAM), "</svg>", '<g id="other"/></svg>'), "figure 2"],
     ["an SVG figure with no viewBox", (f) => edit(svg(f, DIAGRAM), ' viewBox="0 0 400 150"', ""), "figure 2"],
     ["an SVG figure wider than DIAGRAM_MAX_WIDTH", (f) => edit(svg(f, DIAGRAM), 'viewBox="0 0 400 150"', 'viewBox="0 0 401 150"'), "figure 2"],
     ["an SVG figure with a font size under DIAGRAM_MIN_FONT", (f) => edit(svg(f, DIAGRAM), 'font-size="14"', 'font-size="13"'), "figure 2"],
     ["an SVG figure over FIGURE_SVG_MAX_BYTES", (f) => edit(svg(f, DIAGRAM), "</svg>", `<!-- ${"x".repeat(41_000)} --></svg>`), "figure 2"],
+    // the scan reads tags as the HTML parser reads the inlined SVG: "/" separates attributes, names are lower-cased,
+    // the first of a duplicate attribute wins
+    // (no XML parser reads it, so the image read refuses it before the scan, which svgFindings would refuse too)
+    ["an SVG root with an on… attribute after a slash", (f) => edit(svg(f, DIAGRAM), "<svg ", "<svg/onload=alert(1) "), "figure 2"],
+    ["a script element with a slash after its name", (f) => edit(svg(f, DIAGRAM), "</svg>", "<script/x>alert(1)</script></svg>"), ["figure 2", "a <script> element"]],
+    ["an element with an on… attribute after a slash", (f) => edit(svg(f, DIAGRAM), '<g class="dg-arrow', '<g/onclick=alert(1) class="dg-arrow'), ["figure 2", "an onclick attribute on <g>"]],
+    ["a lower-case repeatdur", (f) => edit(svg(f, MOVING), 'begin="indefinite"', 'begin="indefinite" repeatdur="indefinite"'), ["figure 3", 'with repeatDur="indefinite"']],
+    ["a duplicate begin", (f) => edit(svg(f, MOVING), 'begin="indefinite"', 'begin="indefinite" begin="0s"'), ["figure 3", "a duplicate begin attribute on <animate"]],
+    ["an <Animate> that starts on its own", (f) => edit(svg(f, MOVING), "</svg>", '<Animate href="#notes-on-the-site-path-of-a-question-dot" attributeName="opacity" to="1" begin="0s" dur="1s"/></svg>'), ["figure 3", 'begin="0s"']],
+    ["an animation that rewrites a link", (f) => edit(svg(f, MOVING), "</svg>", '<a><set attributeName="href" to="javascript:alert(1)" begin="indefinite" dur="1s"/></a></svg>'), ["figure 3", "a <a> element", "changes href"]],
+    ["CSS that loads a file without url(", (f) => edit(svg(f, DIAGRAM), "<svg ", `<svg style="fill:image-set('https://x/p.png' 1x)" `), ["figure 2", "could load a file"]],
+    ["a figure path out of its post folder", (f) => {
+      copyFileSync(svg(f, DIAGRAM), path.join(f, DIAGRAM));
+      edit(figuresFile(f), "./answer-flow-en.svg", "../answer-flow-en.svg");
+    }, ["figure 2", "../answer-flow-en.svg is outside its post folder"]],
     ["an animation that starts on its own", (f) => edit(svg(f, MOVING), 'begin="indefinite"', 'begin="0s"'), ["figure 3", 'begin="0s"']],
     ["an animation with no begin", (f) => edit(svg(f, MOVING), ' begin="indefinite"', ""), ["figure 3", "(no begin)"]],
     ["an animation with a syncbase begin, even on its own ids", (f) => edit(svg(f, MOVING), 'calcMode="discrete" begin="indefinite"', 'calcMode="discrete" begin="notes-on-the-site-path-of-a-question-run.begin+1s"'), ["figure 3", "<animate> whose begin isn't \"indefinite\""]],
@@ -419,6 +435,11 @@ describe("a post's figures", () => {
       for (const text of [name, figure].flat()) assert.ok(result.output.includes(text), `the error names ${text}:\n${result.output}`);
     });
   }
+
+  test("the scan itself refuses <svg/onload=…>, which the image read refuses first", () => {
+    const findings = svgFindings('<svg/onload=alert(1) viewBox="0 0 10 10"></svg>', "x.svg");
+    assert.ok(findings.includes("x.svg: an onload attribute on <svg>"), findings.join("\n"));
+  });
 
   test("refuses a round's figure whose section is no heading of its post", () => {
     const rounds = fixtureRounds();

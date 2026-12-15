@@ -13,6 +13,9 @@ const MOVING = 'figure[data-motion]';
 const REPLAY = { en: "Play again", pt: "Reproduzir de novo" };
 // how long a still check watches for motion: the dot moves several units a frame while it plays
 const SETTLE_MS = 300;
+// the gap between the two reads of a steady dot: longer than the last 2 % of its pass (about 84 ms of 4.2 s), when
+// it is already hidden but still travels
+const STEADY_MS = 120;
 const END_MARGIN_MS = 1_000;
 // Chromium starts a lazy image up to this far below the window (its widest load-in distance, for a connection of
 // unknown type), so only a figure farther down is surely not requested before the scroll
@@ -32,6 +35,17 @@ const dotInFigure = (figure: Locator) => figure.evaluate((el) => {
   const svg = el.querySelector("svg")!.getBoundingClientRect(), d = el.querySelector(".dg-dot")!.getBoundingClientRect();
   return `${Math.round(d.x - svg.x)},${Math.round(d.y - svg.y)}`;
 });
+
+/**
+ * Whether the moving figure has ended: at rest, and its dot in the same place across two reads STEADY_MS apart. The
+ * dot hides at keyTimes 0.98 of its pass and keeps moving until the pass ends, so opacity alone ends too early.
+ */
+async function ended(page: Page, figure: Locator) {
+  if (!(await atRest(figure))) return false;
+  const before = await dotInFigure(figure);
+  await page.waitForTimeout(STEADY_MS);
+  return (await dotInFigure(figure)) === before && atRest(figure);
+}
 
 /** The dot stays where it is for SETTLE_MS. */
 async function expectNoMotion(page: Page, figure: Locator, message: string) {
@@ -68,7 +82,7 @@ test.describe("the path of a question", () => {
       await expect(replay).toBeVisible();
       // it ends within MOTION_MAX_SECONDS on its rest state: the whole diagram lit, the dot gone
       const left = MOTION_MAX_SECONDS * 1000 + END_MARGIN_MS - (Date.now() - started);
-      await expect.poll(() => atRest(figure), { message: "it ends lit, the dot gone", timeout: Math.max(1, left) }).toBe(true);
+      await expect.poll(() => ended(page, figure), { message: "it ends lit, the dot gone", timeout: Math.max(1, left) }).toBe(true);
       await expectNoMotion(page, figure, "it played once and stopped");
       // scrolled away and back, it doesn't start again by itself
       const end = await dotInFigure(figure);
