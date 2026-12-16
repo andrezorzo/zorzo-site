@@ -54,6 +54,9 @@ test("the test build drops a related post it lacks from every figures file", () 
   const figures = fixtureFigures({ empty: true });
   mkdirSync(path.join(figures, "built-one"));
   writeFileSync(path.join(figures, "built-one", "figures.yaml"), "subtitle: {en: A hub post, pt: Um post do hub}\nrelated: [2026-12-07-a-round-this-build-lacks]\n");
+  // a file left with nothing once pruned is dropped, as a post without a figures file
+  mkdirSync(path.join(figures, "evaluated-one"));
+  writeFileSync(path.join(figures, "evaluated-one", "figures.yaml"), "related: [2026-12-07-a-round-this-build-lacks]\n");
   const { status, output, out } = buildTest(api.dir, { SITE_FIGURES: figures });
   assert.equal(status, 0, output);
   assert.match(page(out, NOTES), /<figure>/);

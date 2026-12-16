@@ -2,8 +2,8 @@
 // slugs the content sync accepts, and the pruning of a file's list to the posts a build has, which the test builds
 // use when they leave some posts out.
 
-import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { isScalar, isSeq, parseDocument } from "yaml";
+import { existsSync, readdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
+import { isMap, isScalar, isSeq, parseDocument } from "yaml";
 import { corpusDir, corpusPostFiles } from "./zorzo-api.mjs";
 
 const CORPUS_POST = /^(.+)-(?:en|pt)\.md$/;
@@ -17,8 +17,9 @@ export function postSlugs(roundsDir, corpus = corpusDir()) {
 
 /**
  * Keeps, in the figures file `file`, only the related posts `keep(slug)` accepts, the `related` key dropped when none
- * is left. The file is read as YAML, so a block or a flow list is pruned alike; a file with nothing to drop is left as
- * it is.
+ * is left, and the file removed when nothing at all is left (a post without a figures file builds; an empty one is
+ * refused). The file is read as YAML, so a block or a flow list is pruned alike; a file with nothing to drop is left
+ * as it is.
  */
 export function keepRelated(file, keep) {
   const doc = parseDocument(readFileSync(file, "utf8"));
@@ -28,5 +29,6 @@ export function keepRelated(file, keep) {
   if (kept.length === related.items.length) return;
   if (kept.length) related.items = kept;
   else doc.delete("related");
-  writeFileSync(file, doc.toString({ lineWidth: 0, flowCollectionPadding: false }));
+  if (isMap(doc.contents) && doc.contents.items.length === 0) unlinkSync(file);
+  else writeFileSync(file, doc.toString({ lineWidth: 0, flowCollectionPadding: false }));
 }
