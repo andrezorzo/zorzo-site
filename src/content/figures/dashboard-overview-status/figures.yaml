@@ -1,8 +1,15 @@
 # The figure of the corpus post dashboard-overview-status (zorzo-api F04-T12, recaptured in F02-T38), and its
 # subtitle (F05-T12). The existing captures are retaken per language in F05-T12's capture run.
 subtitle:
-  en: "The overview's right column: whether the agent can answer right now, with which models, and what it is spending."
-  pt: "A coluna da direita da visão geral: se o agente consegue responder agora, com quais modelos, e quanto está gastando."
+  en: "LLM cost tracking in public: whether the agent can answer now, with which models, and its paid spend against a daily cap of US$0.10."
+  pt: "O custo de LLM à vista: se o agente consegue responder agora, com quais modelos, e o gasto pago diante de um teto diário de US$0,10."
+searchTitle:
+  en: "LLM cost tracking: status, model chain and daily budget"
+  pt: "Custo de LLM: status, cadeia de modelos e orçamento diário"
+keyword:
+  en: "llm cost tracking"
+  pt: "custo de llm"
+related: [2026-12-07-free-models-round-1, evals-model-rounds]
 cover:
   image: ./cover.webp
   alt:

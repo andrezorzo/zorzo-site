@@ -1,8 +1,15 @@
 # The figures of the corpus post dashboard-trace-and-sources (zorzo-api F04-T12, recaptured in F02-T38), and its
 # subtitle (F05-T12). The existing captures are retaken per language in F05-T12's capture run.
 subtitle:
-  en: "Every question leaves a trace, the record of how its answer was made, and this is how to read one."
-  pt: "Toda pergunta deixa um trace, o registro de como a resposta foi feita, e é assim que se lê um."
+  en: "Every question leaves a trace; this LLM trace viewer shows its claims and verdicts, each step's time and cost, and the sources the search found."
+  pt: "Tracing LLM em público: toda pergunta deixa um trace, com as afirmações e seus vereditos, o tempo e o custo de cada etapa e as fontes que a busca achou."
+searchTitle:
+  en: "An LLM trace viewer: claims, timeline and sources"
+  pt: "Tracing LLM de uma resposta: afirmações, etapas e fontes"
+keyword:
+  en: "llm trace viewer"
+  pt: "tracing llm"
+related: [how-the-site-works, understanding-the-code-request]
 cover:
   image: ./cover.webp
   alt:

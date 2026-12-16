@@ -2,8 +2,15 @@
 # tools/draw_figures.mjs: round-run from tools/figures/evals-model-rounds/ (shared with that post), chosen-order from
 # tools/figures/2026-12-07-free-models-round-1/. Names only: the measurements' tables carry every number.
 subtitle:
-  en: "Nine free models, three steps, one round: how each chain's order was measured, and the order chosen."
-  pt: "Nove modelos gratuitos, três etapas, uma rodada: como a ordem de cada cadeia foi medida, e a ordem escolhida."
+  en: "A free LLM API comparison on real eval questions: nine models from Groq, Google AI Studio and OpenRouter, and Groq's gpt-oss models lead every chain."
+  pt: "Uma API de IA gratuita dá conta? Nove modelos do Groq, do Google AI Studio e do OpenRouter medidos nas evals; os gpt-oss do Groq abrem cada cadeia."
+searchTitle:
+  en: "Free LLM API comparison: nine models, three steps, round 1"
+  pt: "Qual API de IA gratuita responde às perguntas: rodada 1"
+keyword:
+  en: "free llm api comparison"
+  pt: "api de ia gratuita"
+related: [evals-model-rounds, dashboard-overview-status, how-the-site-works]
 cover:
   image: ./cover.webp
   alt:

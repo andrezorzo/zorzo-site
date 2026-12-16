@@ -1,8 +1,15 @@
 # The subtitle and figure of the corpus post evals-model-rounds (F05-T12). The diagram is drawn by
 # tools/draw_figures.mjs from tools/figures/evals-model-rounds/ (the same spec draws the round post's).
 subtitle:
-  en: "The order of each step's free models decides who answers most visitors, so a model round measures it instead of guessing."
-  pt: "A ordem dos modelos gratuitos de cada etapa decide quem responde à maioria dos visitantes, então uma rodada de modelos a mede em vez de chutar."
+  en: "Each step's LLM fallback chain runs free models first and a paid one last; a model round measures their order instead of guessing, one candidate at a time."
+  pt: "No fallback LLM de cada etapa, os modelos gratuitos vêm primeiro e um pago por último; uma rodada de modelos mede essa ordem em vez de chutar."
+searchTitle:
+  en: "Model rounds: measuring the order of an LLM fallback chain"
+  pt: "Rodadas de modelos: a ordem do fallback LLM, medida"
+keyword:
+  en: "llm fallback chain"
+  pt: "fallback llm"
+related: [2026-12-07-free-models-round-1, dashboard-overview-status, understanding-the-code-request]
 cover:
   image: ./cover.webp
   alt:

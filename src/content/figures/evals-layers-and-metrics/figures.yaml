@@ -1,8 +1,15 @@
 # The subtitle and figure of the corpus post evals-layers-and-metrics (F05-T12). The diagram is drawn by
 # tools/draw_figures.mjs from tools/figures/evals-layers-and-metrics/.
 subtitle:
-  en: "Every metric belongs to one of three layers, so a drop shows where it comes from, and each is measured per language."
-  pt: "Toda métrica pertence a uma de três camadas, para que uma queda mostre de onde vem, e cada uma é medida por língua."
+  en: "RAG evaluation metrics in three layers, retrieval, generation and end to end, so a drop shows where it comes from; each one measured per language."
+  pt: "Métricas de avaliação em três camadas, busca, geração e ponta a ponta, para que uma queda mostre de onde vem; cada uma medida por língua."
+searchTitle:
+  en: "RAG evaluation metrics in three layers, gated or reported"
+  pt: "Métricas de avaliação de um RAG em três camadas"
+keyword:
+  en: "rag evaluation metrics"
+  pt: "métricas de avaliação"
+related: [evals-reading-the-evals-page, how-the-site-works]
 cover:
   image: ./cover.webp
   alt:

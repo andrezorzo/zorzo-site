@@ -1,8 +1,15 @@
 # The subtitle and figures of the corpus post understanding-the-code-request (F05-T12): four diagrams drawn by
 # tools/draw_figures.mjs from tools/figures/understanding-the-code-request/, each closing the section it names.
 subtitle:
-  en: "A question's path through zorzo-api: the workspace, the API, the agent graph, retrieval, the model gateway and the checks."
-  pt: "O caminho de uma pergunta pelo zorzo-api: o workspace, a API, o grafo do agente, a retrieval, o model gateway e as checagens."
+  en: "A question's path through a RAG agent's code: LangGraph FastAPI streaming over SSE, hybrid search on pgvector, the model gateway and the claim checks."
+  pt: "Uma pergunta pelo código de um RAG com pgvector: o streaming no FastAPI, o grafo do LangGraph, a busca híbrida numa só consulta SQL e a checagem das afirmações."
+searchTitle:
+  en: "LangGraph FastAPI streaming: the path of a question"
+  pt: "O caminho de uma pergunta: RAG com pgvector e LangGraph"
+keyword:
+  en: "langgraph fastapi streaming"
+  pt: "rag com pgvector"
+related: [how-the-site-works, dashboard-trace-and-sources, evals-model-rounds]
 cover:
   image: ./cover.webp
   alt:

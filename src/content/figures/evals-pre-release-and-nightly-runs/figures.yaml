@@ -1,8 +1,15 @@
 # The subtitle and figures of the corpus post evals-pre-release-and-nightly-runs (F05-T12). The diagrams are drawn by
 # tools/draw_figures.mjs from tools/figures/evals-pre-release-and-nightly-runs/.
 subtitle:
-  en: "Two kinds of run: one before a version goes live, which decides its activation, and one every night on the live site, which can alert André."
-  pt: "Dois tipos de rodada: uma antes de uma versão ir ao ar, que decide a ativação, e uma toda noite no site no ar, que pode alertar André."
+  en: "LLM regression testing in two runs: a pre-release run that decides whether a version goes live, and a nightly run on the live site that can alert André."
+  pt: "Dois tipos de teste de regressão: uma rodada antes do lançamento, que decide se a versão vai ao ar, e uma toda noite no site no ar, que pode alertar o André."
+searchTitle:
+  en: "LLM regression testing: a pre-release and a nightly run"
+  pt: "Teste de regressão de LLM: antes do lançamento e toda noite"
+keyword:
+  en: "llm regression testing"
+  pt: "teste de regressão"
+related: [understanding-the-code-backend, dashboard-overview-status]
 cover:
   image: ./cover.webp
   alt:

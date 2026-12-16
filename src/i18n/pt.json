@@ -2,12 +2,13 @@
   "lang": "pt-BR",
   "name": "Português",
   "head": {
-    "title": "André de Castro Zorzo",
-    "description": "Engenheiro backend sênior. Python, AWS, sistemas distribuídos e integração com IA (MCP). Remoto para times dos EUA desde 2006.",
+    "title": "André de Castro Zorzo · Engenheiro Backend Sênior (Python)",
+    "description": "André de Castro Zorzo, desenvolvedor backend sênior: Python, AWS, sistemas distribuídos, integração com LLMs e MCP. Remoto para times dos EUA desde 2006.",
+    "keyword": "andré de castro zorzo",
     "ogTitle": "André de Castro Zorzo — Engenheiro Backend",
     "ogDescription": "Python, AWS, sistemas distribuídos e integração com IA. Remoto para times dos EUA desde 2006.",
     "jobTitle": "Engenheiro Backend Sênior",
-    "knowsAbout": ["Python", "AWS", "Sistemas distribuídos", "APIs serverless", "Agentes de IA", "Geração aumentada por recuperação (RAG)", "Model Context Protocol (MCP)"],
+    "knowsAbout": ["Python", "AWS", "Sistemas distribuídos", "APIs serverless", "Agentes de IA", "Integração com LLMs", "Geração aumentada por recuperação (RAG)", "Model Context Protocol (MCP)"],
     "ogImageAlt": "André de Castro Zorzo e zorzo.dev.br sobre fitas de luz num fundo escuro"
   },
   "hero": {
@@ -105,13 +106,18 @@
     "decimal": ",",
     "cover": { "defaultAlt": "Fitas de luz verde-menta e lilás sobre um fundo escuro" },
     "figure": { "replay": "Reproduzir de novo" },
-    "head": { "title": "Blog · André de Castro Zorzo", "description": "Notas de construção: o que eu medi, o que errei, o que mudou." },
-    "seriesHead": {},
+    "head": { "title": "RAG na prática: notas de construção · André de Castro Zorzo", "description": "RAG na prática: como foi feito, avaliado e monitorado um agente de IA que responde perguntas sobre o meu trabalho, com o código explicado.", "keyword": "rag na prática" },
+    "seriesHead": {
+      "how-this-was-built": { "title": "Como este site foi feito: spec driven development", "description": "Spec driven development com Claude Code num projeto real: do product brief e da spec às tarefas, aos planos, aos testes, à revisão e ao merge.", "keyword": "spec driven development" },
+      "how-the-site-is-evaluated": { "title": "Avaliação de LLM num agente com RAG: como o site é avaliado", "description": "Avaliação de LLM num site no ar: o eval set, métricas em três camadas, um juiz conferido com rótulos humanos, o gate de cada versão e as rodadas noturnas.", "keyword": "avaliação de llm" },
+      "reading-the-dashboard": { "title": "Lendo o painel: observabilidade de agentes de IA em público", "description": "Observabilidade de agentes de IA num painel público: perguntas, tempo de resposta, gastos, traces e defesas de um agente real, e de onde vem cada número.", "keyword": "observabilidade de agentes de ia" },
+      "understanding-the-code": { "title": "Entendendo o código: RAG com LangGraph, arquivo por arquivo", "description": "RAG com LangGraph em dois repositórios públicos: FastAPI, busca híbrida no pgvector, o ingest, as evals e uma frente em Astro, com arquivo e linha citados.", "keyword": "rag com langgraph" }
+    },
     "seriesFallback": "{series}: uma série de {n} posts de André de Castro Zorzo.",
     "related": "Posts relacionados",
     "crumbs": { "home": "Início", "blog": "Blog" }
   },
   "llms": {
-    "summary": "Engenheiro backend sênior (Python, AWS, sistemas distribuídos, integração com IA). O site dele responde perguntas sobre o trabalho dele com um agente de IA baseado em fontes revisadas; o blog conta como o site foi feito e como é avaliado."
+    "summary": "André de Castro Zorzo é engenheiro backend sênior (Python, AWS, sistemas distribuídos, integração com LLMs, MCP), remoto para times dos EUA desde 2006. O site dele responde perguntas sobre o trabalho dele com um agente de RAG que cita uma fonte revisada para cada afirmação; o blog conta como o site foi feito, avaliado e monitorado, com o código explicado."
   }
 }

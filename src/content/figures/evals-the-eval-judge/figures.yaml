@@ -1,8 +1,15 @@
 # The subtitle and figures of the corpus post evals-the-eval-judge (F05-T12). The diagrams are drawn by
 # tools/draw_figures.mjs from tools/figures/evals-the-eval-judge/.
 subtitle:
-  en: "The eval judge scores the eval runs: one pinned model, checked against André's own labels, and never changed together with the models."
-  pt: "O juiz das evals pontua as rodadas de avaliação: um modelo fixo, conferido com os rótulos do próprio André, e nunca trocado junto com os modelos."
+  en: "LLM judge calibration in practice: one pinned eval judge, adopted only if it agrees with at least 90% of André's own labels, never changed with the models."
+  pt: "LLM as a judge na prática: um juiz das evals fixo, adotado só se concordar com 90% ou mais dos rótulos do próprio André, e nunca trocado junto com os modelos."
+searchTitle:
+  en: "LLM judge calibration: can the eval judge be trusted?"
+  pt: "LLM as a judge: dá para confiar no juiz das evals?"
+keyword:
+  en: "llm judge calibration"
+  pt: "llm as a judge"
+related: [how-the-site-works, dashboard-trace-and-sources]
 cover:
   image: ./cover.webp
   alt:

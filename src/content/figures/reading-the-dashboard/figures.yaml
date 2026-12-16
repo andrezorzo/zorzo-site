@@ -1,8 +1,15 @@
 # The subtitle and figures of the corpus post reading-the-dashboard (F05-T12). The diagram is drawn by
 # tools/draw_figures.mjs from tools/figures/reading-the-dashboard/.
 subtitle:
-  en: "The site's public dashboard: its five pages, what each one shows, and where every figure on them comes from."
-  pt: "O painel público do site: suas cinco páginas, o que cada uma mostra e de onde vem cada número nelas."
+  en: "A public AI agent monitoring dashboard: its five pages, what each one shows, and why every figure is a row the API, the evals or the ingest wrote."
+  pt: "Monitoramento de agentes de IA em público: as cinco páginas do painel, o que cada uma mostra e de onde vem cada número, gravado pela API, evals ou ingest."
+searchTitle:
+  en: "An AI agent monitoring dashboard in public: its five pages"
+  pt: "O monitoramento de agentes de IA num painel público"
+keyword:
+  en: "ai agent monitoring dashboard"
+  pt: "monitoramento de agentes de ia"
+related: [evals-reading-the-evals-page, how-the-site-works, understanding-the-code-backend]
 cover:
   image: ./cover.webp
   alt:
