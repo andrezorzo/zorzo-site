@@ -34,9 +34,13 @@ const KINDS = {
 };
 const PERSON = ["@id", "name", "url", "sameAs"];
 
-/** A page's kind from its URL path, the same under /pt/: home, blog, series or post, or undefined. */
-function kindOf(urlPath) {
-  const own = urlPath.startsWith(`${PT_PREFIX}/`) ? urlPath.slice(PT_PREFIX.length) : urlPath;
+/** A page's locale and its own path (its English one) from its URL path: { locale, own }. */
+function localeOf(urlPath) {
+  return urlPath.startsWith(`${PT_PREFIX}/`) ? { locale: "pt", own: urlPath.slice(PT_PREFIX.length) } : { locale: "en", own: urlPath };
+}
+
+/** A page's kind from its own (English) path: home, blog, series or post, or undefined. */
+function kindOf(own) {
   if (own === "/") return "home";
   if (own === "/blog/") return "blog";
   if (/^\/blog\/series\/[^/]+\/$/.test(own)) return "series";
@@ -148,7 +152,7 @@ export function checkSite(dir) {
   const files = readdirSync(dir, { recursive: true }).map(String).filter((f) => f.endsWith(".html") && !f.startsWith(`${BUILT_ASSETS}${path.sep}`)).sort();
   const sitemap = sitemapOf(dir, findings);
   const indexed = new Set();
-  const seen = { en: { title: new Map(), description: new Map() }, pt: { title: new Map(), description: new Map() } };
+  const seen = new Map();   // "<locale>\0<key>\0<value>" → the first file with it
   for (const file of files) {
     const head = headOf(readFileSync(path.join(dir, file), "utf8"));
     const notFound = NOT_FOUND_PAGES.includes(file);
@@ -164,7 +168,8 @@ export function checkSite(dir) {
     }
     if (path.basename(file) !== PAGE_FILE) continue;
     const urlPath = `/${path.dirname(file).split(path.sep).join("/")}/`.replace(/^\/\.\/$/, "/");
-    const url = `${SITE}${urlPath}`, kind = kindOf(urlPath);
+    const { locale, own } = localeOf(urlPath);
+    const url = `${SITE}${urlPath}`, kind = kindOf(own);
     indexed.add(url);
     if (!kind) {
       findings.push(`${file}: an indexed page of no kind the check knows (home, blog, series or post)`);
@@ -174,16 +179,15 @@ export function checkSite(dir) {
     else if (head.canonical[0] !== url) findings.push(`${file}: the canonical ${head.canonical[0]} is not its own URL, ${url}`);
     else if (head.ogUrl.length !== 1 || head.ogUrl[0] !== url) findings.push(`${file}: the canonical is not its og:url`);
     findings.push(...jsonLdFindings(file, head.jsonLd, kind, url));
-    const locale = urlPath.startsWith(`${PT_PREFIX}/`) ? "pt" : "en";
     for (const [key, values] of [["title", head.title], ["description", head.description]]) {
       const value = values.length === 1 ? values[0].trim() : "";
       if (!value) {
         findings.push(`${file}: ${values.length > 1 ? `${values.length} ${key}s` : `an empty ${key}`}`);
         continue;
       }
-      const other = seen[locale][key].get(value);
+      const seenKey = `${locale}\0${key}\0${value}`, other = seen.get(seenKey);
       if (other) findings.push(`${file}: its ${key} "${value}" is also ${other}'s`);
-      else seen[locale][key].set(value, file);
+      else seen.set(seenKey, file);
     }
     if (sitemap) {
       if (!sitemap[url]) findings.push(`${file}: not in the sitemap`);

@@ -7,6 +7,7 @@ import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { keepRelated } from "../../src/lib/post-slugs.mjs";
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const FIXTURES = path.join(ROOT, "tests", "fixtures");
@@ -96,7 +97,7 @@ export function fixtureFigures({ empty = false } = {}) {
 
 /**
  * A copy of tests/fixtures/rounds, with only the named rounds when `names` is given ([] for none). A kept round's
- * `related:` line that names a round left out is dropped with it, since the content sync refuses a related post that
+ * related post that is a round left out is dropped with it (the key too when none is left), since the content sync refuses a related post that
  * is no post (F05-T16).
  */
 export function fixtureRounds(names) {
@@ -107,9 +108,7 @@ export function fixtureRounds(names) {
   for (const name of removed) rmSync(path.join(dir, name), { recursive: true });
   for (const name of readdirSync(dir)) {
     const file = path.join(dir, name, "figures.yaml");
-    if (!existsSync(file)) continue;
-    const lines = readFileSync(file, "utf8").split("\n");
-    writeFileSync(file, lines.filter((line) => !(line.startsWith("related:") && removed.some((r) => line.includes(r)))).join("\n"));
+    if (existsSync(file)) keepRelated(file, (slug) => !removed.includes(slug));
   }
   return dir;
 }

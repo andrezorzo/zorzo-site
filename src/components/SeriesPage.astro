@@ -15,7 +15,7 @@ const path = `/blog/series/${series.slug}/`;
 const name = series.name[locale];
 const head = seriesHead(locale, series);
 ---
-<BlogShell locale={locale} path={path} title={head.title} description={head.description} ogType="website" jsonLd={seriesGraph(locale, series)}>
+<BlogShell locale={locale} path={path} title={head.title} description={head.description} ogType="website" jsonLd={seriesGraph(locale, series, head.description)}>
   <h1>{name}</h1>
   <ol class="series-parts">
     {series.parts.map((post: any) => <PostRow date={post.dates[locale]} href={localePath(locale, `/blog/${post.slug}/`)} title={post.posts[locale].data.title} />)}

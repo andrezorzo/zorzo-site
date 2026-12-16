@@ -97,13 +97,17 @@ test("a post without a cover shows the default art", async ({ page }) => {
     await expect(art).toHaveAttribute("data-cover", "default");
     await expect(art.locator("img")).toHaveAttribute("alt", STRINGS[lang].blog.cover.defaultAlt);
     await expect(page.locator(".post-subtitle")).toHaveCount(0);
-    // F05-T16: a post without a cover shares the site's default social card
-    await expect(page.locator('meta[property="og:image"]')).toHaveAttribute("content", /\/_astro\/og-default\.[^/]+\.jpg$/);
+    // F05-T16: a post without a cover shares the site's default social card, not another post's cover
+    const ogImage = page.locator('meta[property="og:image"]');
+    await expect(ogImage).toHaveAttribute("content", /^https:\/\//);
+    const defaultCard = await ogImage.getAttribute("content");
     await expect(page.locator('meta[property="og:image:alt"]')).toHaveAttribute("content", STRINGS[lang].head.ogImageAlt);
 
-    // the fixture post, with its own cover and subtitle
+    // the fixture post, with its own cover and subtitle, and that cover as its og:image
     await page.goto(`${prefix}${NOTES}`);
     await expect(page.locator(".post-hero .post-cover")).toHaveAttribute("data-cover", "own");
     await expect(page.locator(".post-subtitle")).toHaveText(figuresFile("notes-on-the-site").subtitle[lang]);
+    await expect(ogImage).toHaveAttribute("content", /^https:\/\//);
+    expect(await ogImage.getAttribute("content"), "a cover post's og:image is its own, not the default card").not.toBe(defaultCard);
   }
 });

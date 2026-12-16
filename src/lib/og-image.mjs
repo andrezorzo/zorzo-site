@@ -20,5 +20,10 @@ export async function ogImageOf(cover) {
   return cover ? ogImage(cover.image, cover.alt) : undefined;
 }
 
+const defaultCards = new Map();   // locale → its default card; made once per build, on each call in dev
+
 /** The default social card (src/assets/og-default.png, one image for both languages), its alt text in `locale`. */
-export const defaultOgImage = (locale) => ogImage(defaultCard, strings[locale].head.ogImageAlt);
+export function defaultOgImage(locale) {
+  if (!defaultCards.has(locale) || import.meta.env.DEV) defaultCards.set(locale, ogImage(defaultCard, strings[locale].head.ogImageAlt));
+  return defaultCards.get(locale);
+}

@@ -12,9 +12,7 @@ import Results from "./Results.astro";
 import { strings } from "../i18n/index.mjs";
 import type { Locale } from "../i18n/locale";
 import PostRelated from "./PostRelated.astro";
-import { figuresOf, postHead } from "../lib/blog.mjs";
-import { defaultOgImage, ogImageOf } from "../lib/og-image.mjs";
-import { postGraph } from "../lib/structured-data.mjs";
+import { postPage } from "../lib/blog.mjs";
 import { renderedHtml } from "../lib/rendered.mjs";
 import { RESULTS_ID, withHeadingIds } from "../lib/toc.mjs";
 
@@ -24,13 +22,8 @@ const t = strings[locale].blog;
 const post = round.posts[locale];
 const path = `/blog/${round.name}/`;
 const { html, toc } = withHeadingIds(renderedHtml(post), post.rendered.metadata.headings, `${post.id}.md`);
-const own = await figuresOf(round.name, locale);
-const { subtitle, cover, figures, related } = own;
-const ogImage = (await ogImageOf(cover)) ?? (await defaultOgImage(locale));
-const head = postHead(post.data.title, own);
-const jsonLd = postGraph(locale, {
-  slug: round.name, headline: post.data.title, description: head.description, image: new URL(ogImage.url, Astro.site).href,
-  dateModified: round.date, datePublished: round.date, series: null,
+const { subtitle, cover, figures, related, head, ogImage, jsonLd } = await postPage(locale, {
+  slug: round.name, title: post.data.title, dateModified: round.date, datePublished: round.date, series: null,
 });
 ---
 <BlogShell locale={locale} path={path} title={head.title} description={head.description} ogType="article" ogImage={ogImage} jsonLd={jsonLd} footer={false}>

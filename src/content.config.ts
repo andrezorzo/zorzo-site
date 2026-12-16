@@ -9,13 +9,14 @@ import { existsSync, readdirSync, readFileSync, realpathSync } from "node:fs";
 import { imageMetadata } from "astro/assets/utils";
 import path from "node:path";
 import { isMap, isScalar, parseDocument } from "yaml";
-import { localePath, otherLocale } from "./i18n/index.mjs";
-import { seriesSlug } from "./lib/blog.mjs";
+import { otherLocale } from "./i18n/index.mjs";
+import { slugOf as seriesSlug } from "./lib/slug.mjs";
 import { HUB_SERIES } from "./scripts/hub-series.js";
 import { markdownFile } from "./lib/markdown-file.mjs";
 import { COVER_MIN_HEIGHT, COVER_MIN_WIDTH, COVER_RATIO, COVER_RATIO_TOLERANCE, SUBTITLE_MAX_CHARS, svgFindings } from "./lib/figures.mjs";
 import { RELATED_MAX, SEARCH_TITLE_MAX_CHARS } from "./lib/search-check.mjs";
-import { SITE } from "./lib/site.mjs";
+import { pageUrl } from "./lib/site.mjs";
+import { postSlugs } from "./lib/post-slugs.mjs";
 import { corpusDir, corpusPostFiles, domainDir, SECTION_NAMES } from "./lib/zorzo-api.mjs";
 
 const LANGS = ["en", "pt"] as const;
@@ -231,7 +232,7 @@ const sections = defineCollection({
 // "Published data", "Corpus posts on the blog"; docs/lld.md, "Blog"), and the ingest's other keys pass.
 const CORPUS_POST = /^(.+)-(en|pt)\.md$/;
 const SERIES_FOLDER = "series";   // /blog/series/<slug>/ holds the series pages
-const pageUrl = (base: string, lang: string) => `${SITE}${localePath(lang, `/blog/${base}/`)}`;
+const postUrl = (base: string, lang: string) => pageUrl(lang, `/blog/${base}/`);
 /** The id of a corpus post's other language: notes-en ↔ notes-pt. */
 const twinId = (id: string) => id.replace(/-(en|pt)$/, (_, lang) => `-${otherLocale(lang)}`);
 
@@ -290,7 +291,7 @@ function checkCorpusPost(filePath: string, data: z.infer<typeof corpusPostSchema
   expectLang(file, lang, data);
   if (data.doc_key !== `${base}-${lang}`) throw new Error(`${file}: doc_key must be the file's name (${base}-${lang})`);
   if (!isDate(data.updated)) throw new Error(`${file}: updated must be a real date written YYYY-MM-DD`);
-  if (data.source_url !== pageUrl(base, lang)) throw new Error(`${file}: source_url must be the post's page, ${pageUrl(base, lang)}`);
+  if (data.source_url !== postUrl(base, lang)) throw new Error(`${file}: source_url must be the post's page, ${postUrl(base, lang)}`);
   const { body } = markdownFile(filePath);
   if (headingsOf(body, 6).includes(data.title)) throw new Error(`${file}: a heading repeats the title; the page writes the title, and the post's sections start at #`);
   // the page writes each figure after the section of this heading, the i-th `#` being the i-th <h2>
@@ -427,13 +428,6 @@ const LOCALE_TAG = { en: "en", pt: "pt-BR" } as const;
 /** Whether `text` contains `term`, compared after toLocaleLowerCase in the text's language, accents as written. */
 const holds = (text: string, term: string, lang: "en" | "pt") => text.toLocaleLowerCase(LOCALE_TAG[lang]).includes(term.trim().toLocaleLowerCase(LOCALE_TAG[lang]));
 
-/** The slugs a related post may name: each corpus post's base and each round folder's name. */
-function postSlugs() {
-  const bases = corpusPostFiles().map((name) => CORPUS_POST.exec(path.basename(name))?.[1]).filter(Boolean);
-  const rounds = existsSync(roundsDir) ? readdirSync(roundsDir, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name) : [];
-  return new Set([...bases, ...rounds]);
-}
-
 /**
  * A figures file's search keys (F05-T16; docs/lld.md, "Blog", "Figures, cover and subtitle"): `searchTitle` non-empty
  * and at most SEARCH_TITLE_MAX_CHARS in each language; `keyword` only with `searchTitle` and `subtitle`, each holding
@@ -465,7 +459,7 @@ function searchChecks(file: string, raw: any, slug: string): (() => unknown)[] {
       if (related.length > RELATED_MAX) throw new Error(`${file}: related names ${related.length} posts, more than ${RELATED_MAX}`);
       if (related.includes(slug)) throw new Error(`${file}: related names the post itself, ${slug}`);
       if (hasDuplicates(related)) throw new Error(`${file}: related names a post twice`);
-      const slugs = postSlugs();
+      const slugs = postSlugs(roundsDir);
       const unknown = related.filter((s: string) => !slugs.has(s));
       if (unknown.length) throw new Error(`${file}: related names ${unknown.join(", ")}, which is neither a corpus post nor a round`);
     });

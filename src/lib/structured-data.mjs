@@ -3,9 +3,8 @@
 // page's own node's url its canonical. The person is one entity across both languages, written in full on the home
 // pages and referenced elsewhere by its @id.
 
-import { localePath, strings } from "../i18n/index.mjs";
-import { seriesHead } from "./blog.mjs";
-import { AUTHOR, PROFILES, SITE } from "./site.mjs";
+import { strings } from "../i18n/index.mjs";
+import { AUTHOR, pageUrl, PROFILES, SITE } from "./site.mjs";
 
 const CONTEXT = "https://schema.org";
 const HOME = `${SITE}/`;
@@ -14,13 +13,11 @@ const WEBSITE_ID = `${SITE}/#website`;
 const HOST = new URL(SITE).host;
 const ALTERNATE_NAME = "André Zorzo";
 
-/** A page's absolute URL in a locale, from its English path ("/blog/"). */
-export const pageUrl = (locale, path) => `${SITE}${localePath(locale, path)}`;
 /** The language a page declares: en / pt-BR. */
 const languageOf = (locale) => strings[locale].lang;
 
 /** The person, by reference: its @id with its name and URL. */
-export const person = () => ({ "@type": "Person", "@id": PERSON_ID, name: AUTHOR, url: HOME });
+const PERSON = { "@type": "Person", "@id": PERSON_ID, name: AUTHOR, url: HOME };
 
 /** The graph of a home page: the WebSite and the ProfilePage whose main entity is the person, in full. */
 export function homeGraph(locale, { photo }) {
@@ -32,7 +29,7 @@ export function homeGraph(locale, { photo }) {
       url: pageUrl(locale, "/"),
       inLanguage: languageOf(locale),
       mainEntity: {
-        ...person(),
+        ...PERSON,
         alternateName: ALTERNATE_NAME,
         image: new URL(photo, SITE).href,
         jobTitle: t.jobTitle,
@@ -61,15 +58,14 @@ export function breadcrumbs(locale, trail) {
 export function blogGraph(locale) {
   const { title: name, description } = strings[locale].blog.head;
   return [
-    { "@type": "Blog", url: pageUrl(locale, "/blog/"), name, description, inLanguage: languageOf(locale), author: person() },
+    { "@type": "Blog", url: pageUrl(locale, "/blog/"), name, description, inLanguage: languageOf(locale), author: PERSON },
     breadcrumbs(locale, []),
   ];
 }
 
-/** The graph of a series page: the series with its parts in order, its description the page's (seriesHead). */
-export function seriesGraph(locale, series) {
+/** The graph of a series page: the series with its parts in order, `description` the page's (seriesHead). */
+export function seriesGraph(locale, series, description) {
   const path = `/blog/series/${series.slug}/`, name = series.name[locale];
-  const { description } = seriesHead(locale, series);
   return [
     {
       "@type": "CreativeWorkSeries",
@@ -77,7 +73,7 @@ export function seriesGraph(locale, series) {
       name,
       description,
       inLanguage: languageOf(locale),
-      author: person(),
+      author: PERSON,
       hasPart: series.parts.map((post) => ({ "@type": "BlogPosting", url: pageUrl(locale, `/blog/${post.slug}/`), headline: post.posts[locale].data.title })),
     },
     breadcrumbs(locale, [{ name, path }]),
@@ -103,7 +99,7 @@ export function postGraph(locale, { slug, headline, description, image, dateModi
       inLanguage: languageOf(locale),
       dateModified,
       ...(datePublished && { datePublished }),
-      author: person(),
+      author: PERSON,
       isPartOf: series
         ? { "@type": "CreativeWorkSeries", name: series.name[locale], url: pageUrl(locale, seriesPath) }
         : { "@type": "Blog", url: pageUrl(locale, "/blog/") },

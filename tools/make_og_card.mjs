@@ -10,11 +10,12 @@ import { chromium } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { OG_IMAGE } from "../src/lib/figures.mjs";
 import { AUTHOR, SITE } from "../src/lib/site.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const OUT = path.join(ROOT, "src", "assets", "og-default.png");
-const WIDTH = 1200, HEIGHT = 630;   // Open Graph's large image, as OG_IMAGE (src/lib/figures.mjs)
+const { width: WIDTH, height: HEIGHT } = OG_IMAGE;   // Open Graph's large image
 const ART = readFileSync(path.join(ROOT, "src", "assets", "cover-default.svg"), "utf8");
 const FONT = readFileSync(path.join(ROOT, "public", "assets", "fonts", "jetbrains-mono-latin-600-normal.woff2")).toString("base64");
 const FONT_EXT = readFileSync(path.join(ROOT, "public", "assets", "fonts", "jetbrains-mono-latin-ext-600-normal.woff2")).toString("base64");

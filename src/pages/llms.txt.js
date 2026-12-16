@@ -3,11 +3,11 @@
 // the résumé, the profiles and the repositories, every post of each language (`- [title](url): description`, a
 // series' parts together in order, lone posts after) and the series pages. Plain text: a bracket in a title is
 // escaped, and every text is one line.
-import { localePath, strings } from "../i18n/index.mjs";
+import { strings } from "../i18n/index.mjs";
 import { feedPosts, seriesHead, seriesList } from "../lib/blog.mjs";
-import { AUTHOR, PROFILES, SITE } from "../lib/site.mjs";
+import { AUTHOR, pageUrl, PROFILES, SITE } from "../lib/site.mjs";
 
-const LOCALES = ["en", "pt"];
+const LOCALES = Object.keys(strings);   // en, pt: the strings files' order
 const RESUME = `${SITE}/andre-zorzo-resume.pdf`;
 const REPOSITORIES = ["https://github.com/andrezorzo/zorzo-api", "https://github.com/andrezorzo/zorzo-site"];
 const POSTS_HEADING = { en: "## Posts", pt: "## Posts em português" };
@@ -34,7 +34,7 @@ export async function GET() {
     "",
     "## About",
     "",
-    ...LOCALES.map((locale) => entry(`${AUTHOR} (${strings[locale].name})`, `${SITE}${localePath(locale, "/")}`, strings[locale].head.description)),
+    ...LOCALES.map((locale) => entry(`${AUTHOR} (${strings[locale].name})`, pageUrl(locale, "/"), strings[locale].head.description)),
     entry(`${AUTHOR}: ${strings.en.hero.resume}`, RESUME),
     entry("LinkedIn", PROFILES.linkedin),
     entry("GitHub", PROFILES.github),
@@ -43,7 +43,7 @@ export async function GET() {
   for (const locale of LOCALES) lines.push("", POSTS_HEADING[locale], "", ...(await postLines(locale)));
   lines.push("", "## Series", "");
   for (const locale of LOCALES) {
-    for (const one of series) lines.push(entry(one.name[locale], `${SITE}${localePath(locale, `/blog/series/${one.slug}/`)}`, seriesHead(locale, one).description));
+    for (const one of series) lines.push(entry(one.name[locale], pageUrl(locale, `/blog/series/${one.slug}/`), seriesHead(locale, one).description));
   }
   return new Response(`${lines.join("\n")}\n`, { headers: { "Content-Type": "text/plain; charset=utf-8" } });
 }
