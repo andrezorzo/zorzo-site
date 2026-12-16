@@ -4,6 +4,11 @@
 subtitle:
   en: "zorzo-site, the front: a static Astro build, the blog, the 3D brain, the interface and the edge."
   pt: "O zorzo-site, a frente: um build estático do Astro, o blog, o cérebro 3D, a interface e a borda."
+cover:
+  image: ./cover.webp
+  alt:
+    en: "A wide monitor on a dark desk showing a browser window with a glowing brain of points of light on the left and, on the right, file icons flowing through a funnel into finished pages, with ribbons of mint and lilac light sweeping across the screen."
+    pt: "Um monitor largo numa mesa escura mostrando uma janela de navegador com um cérebro brilhante de pontos de luz à esquerda e, à direita, ícones de arquivo passando por um funil e saindo como páginas prontas, com fitas de luz verde-menta e lilás cruzando a tela."
 figures:
   - image: {en: ./static-build-en.svg, pt: ./static-build-pt.svg}
     section: {en: "A static build", pt: "Um build estático"}

@@ -3,6 +3,11 @@
 subtitle:
   en: "How AI coding agents build the site along one path, and the documents that come before any feature."
   pt: "Como agentes de código com IA constroem o site por um caminho só, e os documentos que vêm antes de qualquer funcionalidade."
+cover:
+  image: ./cover.webp
+  alt:
+    en: "A wide monitor on a dark desk showing a vertical path of five cards joined by thin arrows, the first small and the last wide, outlined in mint with the middle one in lilac, with ribbons of mint and lilac light sweeping across the screen."
+    pt: "Um monitor largo numa mesa escura mostrando um caminho vertical de cinco cartões ligados por setas finas, o primeiro pequeno e o último largo, contornados em verde-menta e o do meio em lilás, com fitas de luz verde-menta e lilás cruzando a tela."
 figures:
   - image: {en: ./path-in-one-view-en.svg, pt: ./path-in-one-view-pt.svg}
     section: {en: "The path in one view", pt: "O caminho numa visão"}

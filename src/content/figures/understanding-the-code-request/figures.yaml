@@ -3,6 +3,11 @@
 subtitle:
   en: "A question's path through zorzo-api: the workspace, the API, the agent graph, retrieval, the model gateway and the checks."
   pt: "O caminho de uma pergunta pelo zorzo-api: o workspace, a API, o grafo do agente, a retrieval, o model gateway e as checagens."
+cover:
+  image: ./cover.webp
+  alt:
+    en: "A wide monitor on a dark desk showing a flow graph of rounded nodes joined by arrows, a bright mint path running from the first node to the last and a few side exits in lilac, with ribbons of mint and lilac light sweeping across the screen."
+    pt: "Um monitor largo numa mesa escura mostrando um grafo de fluxo de nós arredondados ligados por setas, um caminho verde-menta brilhante do primeiro nó ao último e algumas saídas laterais em lilás, com fitas de luz verde-menta e lilás cruzando a tela."
 figures:
   - image: {en: ./workspace-en.svg, pt: ./workspace-pt.svg}
     section: {en: "Two repositories, one workspace", pt: "Dois repositórios, um workspace"}

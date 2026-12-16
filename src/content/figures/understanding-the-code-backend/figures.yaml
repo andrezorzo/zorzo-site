@@ -3,6 +3,11 @@
 subtitle:
   en: "The rest of zorzo-api: the tool loop, the ingest, the evals, the dashboard, the domain package and the tests."
   pt: "O resto do zorzo-api: o laço de ferramentas, o ingest, os evals, o dashboard, o pacote de domínio e os testes."
+cover:
+  image: ./cover.webp
+  alt:
+    en: "A wide monitor on a dark desk showing a row of tool cards, a stack of documents turning into a cloud of points, a small bar chart and a grid of stacked blocks like modules, with ribbons of mint and lilac light sweeping across the screen."
+    pt: "Um monitor largo numa mesa escura mostrando uma fileira de cartões de ferramentas, uma pilha de documentos virando uma nuvem de pontos, um pequeno gráfico de barras e uma grade de blocos empilhados como módulos, com fitas de luz verde-menta e lilás cruzando a tela."
 figures:
   - image: {en: ./tool-loop-en.svg, pt: ./tool-loop-pt.svg}
     section: {en: "Tools", pt: "Ferramentas"}

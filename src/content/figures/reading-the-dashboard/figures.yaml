@@ -3,6 +3,11 @@
 subtitle:
   en: "The site's public dashboard: its five pages, what each one shows, and where every figure on them comes from."
   pt: "O painel público do site: suas cinco páginas, o que cada uma mostra e de onde vem cada número nelas."
+cover:
+  image: ./cover.webp
+  alt:
+    en: "A wide monitor on a dark desk showing a monitoring dashboard: stacked bar charts, a timeline of horizontal bars, an area chart, a semicircular amber gauge, a small chain of nodes and a table, with ribbons of mint and lilac light sweeping across the screen."
+    pt: "Um monitor largo numa mesa escura mostrando um painel de monitoramento: gráficos de barras empilhadas, uma linha do tempo de barras horizontais, um gráfico de área, um medidor semicircular âmbar, uma pequena cadeia de nós e uma tabela, com fitas de luz verde-menta e lilás cruzando a tela."
 figures:
   - image: {en: ./dashboard-pages-en.png, pt: ./dashboard-pages-pt.png}
     section: {en: "The pages", pt: "As páginas"}

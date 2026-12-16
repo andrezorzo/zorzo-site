@@ -3,6 +3,11 @@
 subtitle:
   en: "From a feature's spec to tasks cut as tracer bullets, planned in waves, each with a plan André approves before any code."
   pt: "Da spec de uma funcionalidade a tarefas cortadas como tracer bullets, planejadas em ondas, cada uma com um plano que o André aprova antes do código."
+cover:
+  image: ./cover.webp
+  alt:
+    en: "A wide monitor on a dark desk showing three columns of small task cards linked by thin lines into groups, some outlined in mint, beside a long document with a column of check marks, with ribbons of mint and lilac light sweeping across the screen."
+    pt: "Um monitor largo numa mesa escura mostrando três colunas de pequenos cartões de tarefa ligados por linhas finas em grupos, alguns contornados em verde-menta, ao lado de um documento longo com uma coluna de marcas de conferido, com fitas de luz verde-menta e lilás cruzando a tela."
 figures:
   - image: {en: ./tracer-bullet-en.svg, pt: ./tracer-bullet-pt.svg}
     section: {en: "Tasks: to-tasks", pt: "Tarefas: to-tasks"}
