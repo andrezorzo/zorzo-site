@@ -1,6 +1,6 @@
 # LLD — zorzo.dev.br (zorzo-site)
 
-2026-12-15 · André de Castro Zorzo · Status: draft
+2026-12-16 · André de Castro Zorzo · Status: draft
 
 Scope: how the static front is built and how it renders, including the 3D brain. What the system does, the
 API contract and how the front behaves against the API live in zorzo-api: `docs/lld.md`, section "8. Client",
@@ -25,6 +25,8 @@ Status labels used below: **existing**, **planned**, **to detail**.
 | Astro 7.4.13, static output only (no server adapter), from npm | The pages, the blog and the corpus sections become static files in `dist/` (zorzo-api ADR 0021): content collections whose schemas refuse a bad post, our Markdown rules as remark plugins, one layout per page kind in both languages, and the ES modules bundled into hashed files. `build.format: "directory"` and `trailingSlash: "always"`, so each page is a folder's `index.html` at a slash URL; `site: https://zorzo.dev.br` for the absolute `hreflang` alternates |
 | One page file per locale, no Astro i18n routing | English at `/`, Portuguese under `/pt/`, one language per page (zorzo-api LLD "Interface language"): each page under `src/pages/pt/` is its English page's twin, and `localePath` in `src/i18n/index.mjs` gives a page's path per locale. Astro's i18n config wrote nothing in this static output, so it is left out: the layout writes the alternates, and the root's script does the redirect (section 2) |
 | `@astrojs/markdown-remark` 7.3.10 (`markdown.processor: unified(...)`) | Astro's default Markdown processor runs no remark plugin; this one runs ours (`src/markdown/`). GFM on for tables, smart punctuation and syntax highlighting off, so the text stays as written |
+| `@astrojs/sitemap` 3.7.7 (MIT), through npm, at build (planned, F05-T16) | The sitemap (section 2, "Search and previews"): it lists the built pages with Astro's routes, drops the 404 pages, follows `trailingSlash` and the directory format, and with its own `i18n` option (`en` → `en`, `pt` → `pt-BR`; not Astro's i18n routing) writes each page's `xhtml:link` alternates. It names its files `sitemap-index.xml` and `sitemap-0.xml` |
+| `@astrojs/rss` 4.0.20 (MIT), through npm, at build (planned, F05-T16) | The two feeds (section 2, "Search and previews"): RSS 2.0, escaped by its XML builder |
 | `yaml` 2.9.1 | Reads `link_hosts` from zorzo-api's `domain.yaml` and each corpus file's `kind` at build (Astro's own YAML parser is not public API) |
 | parse5 8.1.1 (MIT), through npm, dev only (already in the lockfile through Astro) | The figure SVG rules' scan (section 7, "Figures"): it parses each SVG with the HTML parser's algorithm, as the page reads it inlined, and serializes the checked tree the page inlines; a regex scan of tags kept missing markup the parser reads otherwise |
 | roughjs 4.6.6 (MIT), through npm, dev only | The diagrams' hand-drawn strokes (section 7, "Figures"), at authoring time: `tools/draw_figures.mjs` uses its generator (no DOM) and commits the SVG, so nothing of it reaches the page |
@@ -69,11 +71,14 @@ src/
                      markdown-file.mjs (a Markdown file's front matter and body, for the checks), rendered.mjs (an
                      entry's HTML without heading ids), site.mjs (the site's origin, author and profiles: `PROFILES`,
                      the LinkedIn and GitHub links the home page and a post's byline share), not-found.mjs
-                     (moves the Portuguese 404 page to pt/404.html), figures.mjs (the covers' and figures' values,
+                     (moves the Portuguese 404 page to pt/404.html), structured-data.mjs (each page's JSON-LD, section
+                     2, "Search and previews"), search-check.mjs (the build's check of every page's search tags, the
+                     sitemap and the crawl files, and its values), figures.mjs (the covers' and figures' values,
                      `svgFindings`, the SVG rules' scan, and `inlineSvg`, section 7), og-image.mjs (a cover as the
-                     page's og:image)
+                     page's og:image, or the default social card)
   assets/            author-photo.jpeg (the author's photo, through astro:assets; its terms in LICENSE, section 8),
-                     cover-default.svg (the blog's default cover art, section 7)
+                     cover-default.svg (the blog's default cover art, section 7), og-default.png (the default social
+                     card, section 2, "Search and previews")
   i18n/              en.json, pt.json: the page text at build; index.mjs: each page's path per locale; locale.ts:
                      the Locale type
   layouts/Base.astro head (the root's redirect when asked, fonts, alternates, the commit), the script that saves the
@@ -84,12 +89,13 @@ src/
                      page with a moving figure), PostAuthor (the author's photo, name
                      and role in the hero), PostBody (the contents and the article column), PostByline (the end of a
                      post: the author's name and profile links), PostToc (the contents, wide and compact), SeriesLine (a post's series line), SeriesNav
-                     (its previous and next links), SeriesPage, BlogShell (a blog page's frame, its footer optional),
+                     (its previous and next links), PostRelated (a post's related posts), SeriesPage, BlogShell (a blog page's frame, its footer optional),
                      PostRow (a dated
                      list row), PathHeading (a ~/andre/ heading), CorpusSection, LangSwitch, BlogBar, RootRedirect
   pages/             index.astro, blog/index.astro, blog/[slug].astro, blog/series/[series].astro, 404.astro,
                      and the same under pt/: each
-                     a page kind in one locale
+                     a page kind in one locale; rss.xml.js (and pt/rss.xml.js), robots.txt.js, llms.txt.js: the
+                     crawl files (section 2, "Search and previews")
   styles/styles.css  the site's styles, bundled
   scripts/           the browser modules, bundled into /_astro/ with hashed names:
     main.js          boot: intro, the parts, the career strip and the entrance of the sections below the hero,
@@ -111,7 +117,8 @@ functions/           Pages Functions: one catch-all entry per edge prefix (secti
 edge/                the edge function's logic, imported by functions/
 wrangler.toml        the Function's runtime config (section 9)
 tools/               dev tools; among them draw_figures.mjs (the diagrams from the specs in figures/<base>/) and
-                     import_cover.mjs (a generated cover into its post's folder), section 7
+                     import_cover.mjs (a generated cover into its post's folder), section 7; make_og_card.mjs (the default social
+                     card, section 2)
 ```
 
 **Routes, one language per page.** `/`, `/blog/`, `/blog/<slug>/` in English and `/pt/`, `/pt/blog/`,
@@ -134,6 +141,74 @@ page's `lang` once: nothing is redrawn in place, since switching loads the other
   `navigator.languages` entry starts with `pt` → `/pt/`. The hash goes along and `location.replace` keeps Back
   working. `/pt/` never redirects. The `?lang=` branch keeps the corpus's `source_url`s
   (`https://zorzo.dev.br/?lang=pt#faq`) working.
+
+**Search and previews** (Situation: planned, F05-T16). What each page tells search engines, social previews and AI
+answer engines; which texts are corpus text is in zorzo-api's LLD, "Corpus posts on the blog", "Search and
+previews". "Indexed pages" are every page but the two 404 pages.
+
+- **Head** (`Base.astro`): an indexed page has `<link rel="canonical">` to its own absolute slash URL, the same
+  string as its `og:url` and its sitemap `loc` (a query string or the `*.pages.dev` alias serves the same file and
+  names the clean URL); `og:site_name` (`AUTHOR`), `og:locale` (`en_US` / `pt_BR`) and `og:locale:alternate`; a
+  `<link rel="alternate" type="application/rss+xml">` to its language's feed; one JSON-LD script (below). Every page,
+  the 404 pages included, has `twitter:card` `summary_large_image`, `twitter:image:alt`, and an `og:image`: a post's
+  own cover (section 7, "Social preview"), else the **default social card**, `src/assets/og-default.png` (1200 × 630:
+  the default cover art's ribbons with "André de Castro Zorzo" and "zorzo.dev.br" in JetBrains Mono 600, no other
+  text, one image for both languages; made once by `tools/make_og_card.mjs`, Playwright screenshotting an HTML card),
+  made into a JPEG by `getImage` as a cover's (`OG_IMAGE`, at most `OG_IMAGE_MAX_BYTES`), alt text `head.ogImageAlt`.
+  The 404 pages have no canonical, feed link or JSON-LD.
+- **Head texts:** the home page's `<title>`, description and primary term are `head.title`, `head.description`,
+  `head.keyword` (`og:title` and `og:description` stay `head.ogTitle`, `head.ogDescription`); the blog index's
+  `blog.head`; a series page's `blog.seriesHead.<slug>`, and for a series with no entry today's title (`<name> · Blog
+  · André de Castro Zorzo`) with `blog.seriesFallback` as its description, so a new series builds; a post's,
+  section 7, "Output". The primary term is data only, never written into the page; the page's title and description
+  contain it (compared after `toLocaleLowerCase` in the page's language, accents as written).
+- **Structured data** (`src/lib/structured-data.mjs`): one `<script type="application/ld+json">` per indexed page,
+  `{"@context": "https://schema.org", "@graph": […]}`, serialized with every `<` as `<` and U+2028/U+2029
+  escaped, so no text can end the element. Every URL is absolute on `SITE`; a page's own node's `url` is its
+  canonical. The person is `@id` `https://zorzo.dev.br/#person`, written in full on the home pages and referenced
+  elsewhere with `name` and `url`. Per page kind (read from the path):
+  - home (`/`, `/pt/`): `WebSite` (`@id` `https://zorzo.dev.br/#website`, `name` `AUTHOR`, `alternateName`
+    `zorzo.dev.br`, `url`, `inLanguage` `["en", "pt-BR"]`) and `ProfilePage` (`url`, `inLanguage`, `mainEntity` the
+    `Person`: `name`, `alternateName` "André Zorzo", `url` the site's root, `image` the author photo's 80 px file,
+    `jobTitle` `head.jobTitle`, `description` `head.description`, `knowsAbout` `head.knowsAbout`, `sameAs` the
+    `PROFILES` URLs);
+  - blog index: `Blog` (`url`, `name`, `description`, `inLanguage`, `author`) and a `BreadcrumbList`;
+  - series page: `CreativeWorkSeries` (`url`, `name`, `description`, `inLanguage`, `author`, `hasPart`: each part
+    `{"@type": "BlogPosting", url, headline}` in order) and a `BreadcrumbList`;
+  - post: `BlogPosting` (`url`, `mainEntityOfPage`, `headline` the `h1`'s title, `description`, `image` the page's
+    `og:image`, `inLanguage` `en` / `pt-BR`, `dateModified` (`updated`, or a round's date), `author`, `isPartOf` its
+    series (`CreativeWorkSeries`, `name`, `url`) or the `Blog`; a round also `datePublished`, its date; a corpus post
+    none, its only date being `updated`) and a `BreadcrumbList`.
+
+  Breadcrumbs (JSON-LD only, nothing drawn): home ("Home" / "Início", `blog.crumbs`) → "Blog" → the series, for a
+  series page or a post in one → the post; positions from 1, each `item` absolute, the last the page's own.
+- **Sitemap** (`@astrojs/sitemap`, section 1): `sitemap-index.xml` naming `sitemap-0.xml`, which lists every indexed
+  page in both languages, each with its `en` and `pt-BR` alternates; a filter keeps only slash URLs (no endpoint); no
+  `lastmod`, `changefreq` or `priority`.
+- **`robots.txt`** (`src/pages/robots.txt.js`): `User-agent: *`, `Disallow: /api/`, `Disallow: /dash/`, `Disallow:
+  /data/`, and `Sitemap:` the index on `SITE`. Every crawler, the AI answer engines' included, may read the pages;
+  `/dash/` is the backend's (each crawl a request to the VPS) and holds visitors' expiring traces.
+- **Feeds** (`src/pages/rss.xml.js`, `src/pages/pt/rss.xml.js`, `@astrojs/rss`): RSS 2.0 per language, at `/rss.xml`
+  and `/pt/rss.xml`: channel title "André de Castro Zorzo · Blog", description `blog.head.description`, link the
+  language's blog index, `<language>` `en` / `pt-BR`, an `atom:link rel="self"`; one item per post of the language
+  (`feedPosts(locale)`, `src/lib/blog.mjs`), newest first by `updated` or the round's date (00:00 UTC): `title`,
+  `link` and `guid` (the page, a permalink), `pubDate`, `description` (the post's summary, else its title),
+  `category` (its series' name, when in one). No full text. An empty blog makes a feed with no item.
+- **`llms.txt`** (`src/pages/llms.txt.js`): one file in the llmstxt.org form, both languages, each line in one:
+  `# André de Castro Zorzo`, a `>` line (`llms.summary`), `## About` (the two home pages, the résumé, the profiles,
+  the two repositories), `## Posts` (each English post `- [title](url): description`, by series in part order, lone
+  posts after), `## Posts em português` (the same), `## Series` (each series page in both languages). A `[` or `]`
+  in a title is written `\[` / `\]`; each entry is one line. No `llms-full.txt`.
+- **The build's check** (`src/lib/search-check.mjs`): an integration after the sitemap's runs `checkSite(dir)` on the
+  output at `astro:build:done` and fails the build, listing each finding by file and rule, when an indexed page
+  lacks exactly one canonical equal to its `og:url` and own URL; lacks exactly one JSON-LD script that parses, with
+  `@context` `https://schema.org` and its kind's `@graph` types and properties (above); has an empty `<title>` or
+  description, or one another page of its language has; is missing from the sitemap or has other alternates there
+  than its `hreflang` ones; when any page lacks `twitter:card` or an `og:image` whose file is in `dist`; when the
+  sitemap lists a URL that is no indexed page; when a 404 page has a canonical, JSON-LD or a sitemap entry; or when
+  `robots.txt`, a feed or `llms.txt` is missing. It runs on every build: the tests', CI's and Pages'. The lengths and
+  terms of the texts are checked where the texts live (section 7, "Figures, cover and subtitle"; the content tests,
+  section 5), so a new corpus post never fails Pages' build for its wording.
 
 **Dependencies between modules**
 
@@ -413,11 +488,16 @@ Situation: existing.
   figures file of `notes-on-the-site`, with a cover, a subtitle, a PNG figure, a diagram pair and the moving diagram
   pair, the diagrams drawn from `tests/fixtures/figure-specs/`, the moving one a copy of the real "path of a
   question"; F05-T12). The fixture round `2026-12-04-first-round` has a figures file (a subtitle and one PNG
-  figure), `2026-12-18-second-round` none (the default art). The corpus post fixtures (`tests/fixtures/corpus-posts/`: a
+  figure; from F05-T16 also a search title, a primary term and `2026-12-18-second-round` as related, a round naming only
+  a round, since the rounds build without the corpus posts; the fixture post's file names `built-one` and the first
+  round), `2026-12-18-second-round` none (the default art). The corpus post fixtures (`tests/fixtures/corpus-posts/`: a
   post pair, a series of two pairs and a `site_doc` pair) are copied into the checkout only by the tests that ask
   for them (`fixtureApi({ posts })`), so the other tests build without them: `site.test.mjs` checks the pages, the alternates, the sections, the measurements and the Markdown
   rules; `content.test.mjs` changes one thing per case and expects the refusal naming the file;
-  `results.test.mjs` checks `resultsView`'s grouping on results written in the test. The fixture round
+  `results.test.mjs` checks `resultsView`'s grouping on results written in the test;
+  `search.test.mjs` (planned, F05-T16) checks the search tags, the structured data, the sitemap, `robots.txt`, the
+  feeds, `llms.txt` and the related posts on the fixture site, and `checkSite`'s findings on a copy of its output
+  with a canonical, a JSON-LD script or a sitemap entry removed. The fixture round
   `2026-12-18-second-round` holds, besides its judge file, the nine route results files of the real round
   `2026-12-07-free-models-round-1`, as the eval wrote them but for `eval_set`, set to the fixture's, so its post
   keeps one provenance line: the widest stage a real round has had (nine candidates, four with eight metrics in two
@@ -567,6 +647,13 @@ this code, are in zorzo-api `docs/lld.md`, "Published data", "Corpus posts on th
   `updated` and the series line when it has a series, the contents, the prose from the corpus file through the post
   rules, with its figures, and then the series links; no measurements.
 
+  **Title, description and related posts** (planned, F05-T16): a post's `<title>` and `og:title` are its figures
+  file's `searchTitle` in the page's language, else `<title> · André de Castro Zorzo` as before; its description and
+  `og:description` are its `subtitle`, the summary under its title, else its title. After the series links (or the
+  measurements, on a round), `PostRelated.astro` writes `nav.post-related`: an `h2` "Related posts" / "Posts
+  relacionados" (`blog.related`; no contents entry, its id in `PAGE_IDS`), and a list linking each related post, in
+  the file's order, by its title in the page's language; a post without `related` writes none. The byline follows.
+
   **The end of a post** (F05-T15): `PostBody.astro` writes `PostByline.astro` last in the article column
   (`.post-main`), after the measurements or the series links, so it starts at the prose's left edge at every
   width: `footer.post-byline` with the author's name, a link to the home page of the page's language, then
@@ -591,7 +678,9 @@ this code, are in zorzo-api `docs/lld.md`, "Published data", "Corpus posts on th
   **Social preview:** a post with its own cover has `og:image` (`OG_IMAGE`: the cover cut to 1200 × 630 by
   `getImage`, `fit: "cover"`, JPEG at quality 80, at most `OG_IMAGE_MAX_BYTES`), absolute on the site's origin,
   with `og:image:width`, `og:image:height`, `og:image:type` and `og:image:alt` (the cover's alt text in the page's
-  language), through `Base.astro`'s `ogImage`. A page without its own cover has no `og:image`.
+  language), through `Base.astro`'s `ogImage`. A page without its own cover has no `og:image`. Alteration planned (F05-T16):
+  every other page, a post without a cover included, takes the default social card (section 2, "Search and
+  previews").
 
   **The author's photo:** `src/assets/author-photo.jpeg` (400 × 400) through `astro:assets` `<Image>` at
   `width={40} height={40}` with `densities={[1, 2]}` and `loading="eager"` (the hero is above the fold): the build
@@ -625,7 +714,8 @@ this code, are in zorzo-api `docs/lld.md`, "Published data", "Corpus posts on th
   every run of other characters a hyphen, none at the ends ("How this was built" → `how-this-was-built`). The page
   has the bar, the series name as `h1` and its parts in order (`.series-parts`), each its `updated` date and its
   title linking to its post; title `<series> · Blog · André de Castro Zorzo`, description the series name. There
-  is no index of all series: the blog index lists them.
+  is no index of all series: the blog index lists them. Alteration planned (F05-T16): its title, description and
+  JSON-LD follow section 2, "Search and previews".
 - **Figures, cover and subtitle** (F05-T12; zorzo-api LLD "Corpus posts on the blog", "Covers and figures"): a
   corpus post's `src/content/figures/<base>/figures.yaml` (or the folder `SITE_FIGURES` names, for the tests), as the
   `figures` collection, and a round's `src/content/rounds/<round>/figures.yaml`, as the `roundFigures` collection,
@@ -636,6 +726,14 @@ this code, are in zorzo-api `docs/lld.md`, "Published data", "Corpus posts on th
     `alt` (`{en, pt}`). A cover is at least `COVER_MIN_WIDTH` × `COVER_MIN_HEIGHT` and 16:9 within
     `COVER_RATIO_TOLERANCE`. An SVG cover is refused, naming the file: the cover is the page's og:image, which
     `getImage` makes from a raster (the covers are generated art, owner, F05-T12).
+  - `searchTitle` (`{en, pt}`, planned, F05-T16): the post's `<title>`, `og:title` and `twitter` title as written,
+    at most `SEARCH_TITLE_MAX_CHARS` characters; not corpus text.
+  - `keyword` (`{en, pt}`, planned, F05-T16): the post's primary term; it needs `searchTitle` and `subtitle`, and
+    each contains it in its language (compared after `toLocaleLowerCase`, accents as written). Never written into
+    the page.
+  - `related` (planned, F05-T16): a list of 1 to `RELATED_MAX` slugs, each a corpus post's base or a round folder's
+    name, other than the post itself, each once (a post with none leaves the key out); a post of its own series is
+    allowed.
   - `figures`: a list, in page order, of `image` (one file for both languages, or `{en, pt}`, one per language:
     PNG, JPEG, WebP, AVIF or SVG), `section`, `alt` and `caption` (each `{en, pt}`, non-empty; the caption is
     required since F05-T12).
@@ -645,7 +743,9 @@ this code, are in zorzo-api `docs/lld.md`, "Published data", "Corpus posts on th
   lacks a language, a section is no top-level heading of the post in a language (a round's: of its
   `post-<lang>.md`), a corpus figures folder names no corpus post, an image path resolves outside its post folder
   (`../`, absolute, or a symbolic link to a file outside: both sides compared as real paths; a name such as
-  `..note-en.svg` is inside), or the file has none of the three keys. An SVG figure is parsed as the page reads it
+  `..note-en.svg` is inside), a `searchTitle` is empty or over its limit in a language, a `keyword` lacks `searchTitle` or `subtitle` or is
+  not in both in a language, a `related` breaks its rule above (a slug that names no post included, so renaming a
+  post in the corpus needs the figures files that name it to follow), or the file has none of the keys. An SVG figure is parsed as the page reads it
   inlined, in a `<div>` in the body (parse5, `svgFindings`, `src/lib/figures.mjs`), and refused for any parse error
   (a duplicate attribute, a misplaced comment end…), markup the parser drops without a word (a doctype, an end tag
   with nothing to close), anything at the top but one `<svg>` root and white space, an element in the HTML
@@ -703,7 +803,8 @@ this code, are in zorzo-api `docs/lld.md`, "Published data", "Corpus posts on th
   307,200; `COVER_SVG_MAX_BYTES` 81,920; `FIGURE_SVG_MAX_BYTES` 40,960; `SUBTITLE_MAX_CHARS` 160;
   `DIAGRAM_MAX_WIDTH` 400; `DIAGRAM_MIN_FONT` 14; `MOTION_MAX_SECONDS` 5; `COVER_MIN_WIDTH` × `COVER_MIN_HEIGHT`
   1344 × 756; `COVER_RATIO_TOLERANCE` 1 %; `COVER_WIDTHS` 640, 960, 1280, 1344, 1920; `FIGURE_WIDTHS` 480, 720,
-  960, 1440; `COVER_QUALITY` 80; `FIGURE_QUALITY` 85. The sync can't weigh an encoded file; the browser tests do.
+  960, 1440; `COVER_QUALITY` 80; `FIGURE_QUALITY` 85. In `src/lib/search-check.mjs` (planned, F05-T16):
+  `SEARCH_TITLE_MAX_CHARS` 60 (a result's title is cut by width, about 600 px, near 60 characters); `RELATED_MAX` 3. The sync can't weigh an encoded file; the browser tests do.
 - **Index:** first the corpus posts under "How it works" / "Como funciona" (`.corpus-list`), newest `updated`
   first, a series shown as its name (a link to its series page) and its parts in order, placed by its newest part; then the rounds under
   "Model rounds" / "Rodadas de modelos" (`.post-list`), newest first. The blurb stays, and "First post coming
@@ -720,7 +821,8 @@ this code, are in zorzo-api `docs/lld.md`, "Published data", "Corpus posts on th
 - **Styles:** `.post-cover`, `.post-subtitle`, `.figure-svg`, the diagrams' `.dg-*` classes and `.figure-replay`
   (F05-T12; above), `.blog`, `.blog-bar`, `.post`, `.post-results`, `.results`, `.runs`, `.post-list`,
   `.corpus-list`, `.series`, `.series-nav`, `.series-parts`, `.post figure` (fits 360 px), and the author's
-  `.post-author`, `.post-avatar`, `.post-author-name`, `.post-author-role`, `.post-byline` and `.post-profiles` in `src/styles/styles.css`. Nothing in the
+  `.post-author`, `.post-avatar`, `.post-author-name`, `.post-author-role`, `.post-byline` and `.post-profiles`, and
+  `.post-related` (F05-T16, in the series links' style, a `--rule` line above) in `src/styles/styles.css`. Nothing in the
   measurements scrolls sideways and there is no scroll box (F05-T13): a metric table is `width: 100%` with
   `table-layout: fixed`, the candidate column about a third of it and the language columns sharing the rest, every
   cell wrapping (`overflow-wrap: anywhere`), so a long name or cell wraps inside its column, whatever the number of
@@ -770,7 +872,11 @@ this code, are in zorzo-api `docs/lld.md`, "Published data", "Corpus posts on th
   without JavaScript; every cover and figure image from `/_astro/`, WebP or SVG, within its byte limit and at most
   twice its drawn width at 1440 × 900 and 390 × 844 at scale 2; the cover eager and high-priority, the figures
   lazy, none requested before the scroll when farther than Chromium's widest lazy-load distance, 3,000 px, below
-  the window).
+  the window). F05-T16 (planned): `tests/build/search.test.mjs` (section 5), `content.test.mjs` ("a post's search
+  texts and related posts", one case per refusal), and `real-content.test.mjs` (each of the 20 posts has its search
+  title, primary term, summary and 1 to `RELATED_MAX` related posts, each post outside a series is named by another;
+  the home, blog and four series texts exist in both languages within `SEARCH_TITLE_MAX_CHARS` and
+  `SUBTITLE_MAX_CHARS` and contain their term; no primary term repeats within a language).
 
 ## 8. Assets and licenses
 
@@ -782,7 +888,9 @@ this code, are in zorzo-api `docs/lld.md`, "Published data", "Corpus posts on th
 - The fonts are OFL-1.1 (`public/assets/fonts/LICENSE`); Three.js is MIT (`public/assets/vendor/three/LICENSE`).
 - The source mesh (43 MB) is not committed: `tools/build_brain.py` says where to download it.
 - The posts' covers (the owner's generated art), the default cover art and the figures are under the repository's
-  license. rough.js (MIT) is a dev dependency only: the committed diagrams hold its strokes as plain paths.
+  license, and so is the default social card (F05-T16), made from the default cover art and the vendored font. It
+  takes nothing from the brain's poster, which is a render of the CC BY-SA mesh. `@astrojs/sitemap` and `@astrojs/rss`
+  (MIT) run at build only; nothing of them reaches the page. rough.js (MIT) is a dev dependency only: the committed diagrams hold its strokes as plain paths.
 
 ## 9. Edge function
 
@@ -811,7 +919,8 @@ access) and section "Errors" for the body. This section is how this repository b
 - It is written by hand, so it is the reviewed list: a new file under `functions/` never widens what invokes
   the Function. A new prefix is a change to this file and to the edge tests' list.
 
-**Static paths and 404.** Every other path is a file of `dist/`, the slash redirect of a folder's `index.html`
+**Static paths and 404.** Every other path is a file of `dist/` (the crawl files `robots.txt`, `sitemap-index.xml`,
+`sitemap-0.xml`, `rss.xml`, `pt/rss.xml` and `llms.txt` included, F05-T16), the slash redirect of a folder's `index.html`
 (`/blog` → `/blog/`), or `404` with the nearest `404.html` up the tree: `src/pages/404.astro` builds `404.html`
 (English) and `src/pages/pt/404.astro` builds `pt/404.html` (Portuguese), each with the layout, a line and a link
 home (strings `notFound` in `src/i18n/<locale>.json`). Both are `noindex`, with no `og:url` or alternates, which a page that stands for no URL of either language
