@@ -5,7 +5,10 @@
     "title": "André de Castro Zorzo",
     "description": "Engenheiro backend sênior. Python, AWS, sistemas distribuídos e integração com IA (MCP). Remoto para times dos EUA desde 2006.",
     "ogTitle": "André de Castro Zorzo — Engenheiro Backend",
-    "ogDescription": "Python, AWS, sistemas distribuídos e integração com IA. Remoto para times dos EUA desde 2006."
+    "ogDescription": "Python, AWS, sistemas distribuídos e integração com IA. Remoto para times dos EUA desde 2006.",
+    "jobTitle": "Engenheiro Backend Sênior",
+    "knowsAbout": ["Python", "AWS", "Sistemas distribuídos", "APIs serverless", "Agentes de IA", "Geração aumentada por recuperação (RAG)", "Model Context Protocol (MCP)"],
+    "ogImageAlt": "André de Castro Zorzo e zorzo.dev.br sobre fitas de luz num fundo escuro"
   },
   "hero": {
     "typed": "construindo sistemas inteligentes",
@@ -101,6 +104,14 @@
     "kinds": { "rate_limited": "limite de taxa", "timeout": "tempo esgotado", "empty": "vazia", "schema_miss": "fora do schema", "other": "outra" },
     "decimal": ",",
     "cover": { "defaultAlt": "Fitas de luz verde-menta e lilás sobre um fundo escuro" },
-    "figure": { "replay": "Reproduzir de novo" }
+    "figure": { "replay": "Reproduzir de novo" },
+    "head": { "title": "Blog · André de Castro Zorzo", "description": "Notas de construção: o que eu medi, o que errei, o que mudou." },
+    "seriesHead": {},
+    "seriesFallback": "{series}: uma série de {n} posts de André de Castro Zorzo.",
+    "related": "Posts relacionados",
+    "crumbs": { "home": "Início", "blog": "Blog" }
+  },
+  "llms": {
+    "summary": "Engenheiro backend sênior (Python, AWS, sistemas distribuídos, integração com IA). O site dele responde perguntas sobre o trabalho dele com um agente de IA baseado em fontes revisadas; o blog conta como o site foi feito e como é avaliado."
   }
 }

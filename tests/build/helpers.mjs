@@ -2,7 +2,7 @@
 // repository (so the build can read its commit), and astro sync / build run as the site's scripts run them.
 
 import { execFileSync, spawnSync } from "node:child_process";
-import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -94,11 +94,23 @@ export function fixtureFigures({ empty = false } = {}) {
   return dir;
 }
 
-/** A copy of tests/fixtures/rounds, with only the named rounds when `names` is given ([] for none). */
+/**
+ * A copy of tests/fixtures/rounds, with only the named rounds when `names` is given ([] for none). A kept round's
+ * `related:` line that names a round left out is dropped with it, since the content sync refuses a related post that
+ * is no post (F05-T16).
+ */
 export function fixtureRounds(names) {
   const dir = tempDir("rounds");
   cpSync(path.join(FIXTURES, "rounds"), dir, { recursive: true });
-  if (names) for (const name of readdirSync(dir)) if (!names.includes(name)) rmSync(path.join(dir, name), { recursive: true });
+  if (!names) return dir;
+  const removed = readdirSync(dir).filter((name) => !names.includes(name));
+  for (const name of removed) rmSync(path.join(dir, name), { recursive: true });
+  for (const name of readdirSync(dir)) {
+    const file = path.join(dir, name, "figures.yaml");
+    if (!existsSync(file)) continue;
+    const lines = readFileSync(file, "utf8").split("\n");
+    writeFileSync(file, lines.filter((line) => !(line.startsWith("related:") && removed.some((r) => line.includes(r)))).join("\n"));
+  }
   return dir;
 }
 

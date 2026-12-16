@@ -1,6 +1,6 @@
 ---
 // A blog page's frame: the page head, `main.content.blog` with the bar, the page's content (the default slot) and
-// the footer's link home. `title` is the page's own part; the author's name follows it. A post page has no footer
+// the footer's link home. `title` is the page's whole `<title>` (its head texts, F05-T16). A post page has no footer
 // (`footer={false}`): its byline ends the article column instead (F05-T15).
 import Base from "../layouts/Base.astro";
 import BlogBar from "./BlogBar.astro";
@@ -17,12 +17,14 @@ interface Props {
   ogType: "website" | "article";
   /** the footer's link home; a post page leaves it out, its byline names the author */
   footer?: boolean;
-  /** a post's social preview, its own cover (F05-T12) */
+  /** a post's social preview, its own cover (F05-T12); without one, Base's default card */
   ogImage?: { url: string; width: number; height: number; type: string; alt: string };
+  /** the page's structured data (src/lib/structured-data.mjs) */
+  jsonLd: object[];
 }
-const { locale, path, title, description, ogType, footer = true, ogImage } = Astro.props;
+const { locale, path, title, description, ogType, footer = true, ogImage, jsonLd } = Astro.props;
 ---
-<Base locale={locale} path={path} title={`${title} · ${AUTHOR}`} description={description} ogType={ogType} ogImage={ogImage}>
+<Base locale={locale} path={path} title={title} description={description} ogType={ogType} ogImage={ogImage} jsonLd={jsonLd}>
   <main class="content blog">
     <BlogBar locale={locale} path={path} />
     <slot />

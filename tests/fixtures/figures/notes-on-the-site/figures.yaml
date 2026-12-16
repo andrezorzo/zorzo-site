@@ -1,6 +1,12 @@
 # The fixture post notes-on-the-site's cover, subtitle and figures (F05-T12): a raster figure, a diagram and the moving
 # diagram (copies of tools/draw_figures.mjs's output for tests/fixtures/figure-specs/), each closing the section it
-# names in each language.
+# names in each language. Its search title, primary term and related posts (F05-T16): a post of the hub series and the
+# first round, which tools/build-test.mjs keeps only when the build has them.
+searchTitle:
+  en: "A fixture post with every body construct"
+  pt: "Um post de teste com cada construção do corpo"
+keyword: {en: fixture post, pt: post de teste}
+related: [built-one, 2026-12-04-first-round]
 subtitle:
   en: "A fixture post with every body construct, for the browser tests."
   pt: "Um post de teste com cada construção do corpo, para os testes de navegador."

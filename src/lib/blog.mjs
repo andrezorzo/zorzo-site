@@ -3,6 +3,8 @@
 // figures. The content sync has already refused anything that breaks a rule.
 
 import { getCollection } from "astro:content";
+import { localePath, strings } from "../i18n/index.mjs";
+import { AUTHOR, SITE } from "./site.mjs";
 import { slugOf } from "./slug.mjs";
 import { byText } from "./sort.mjs";
 
@@ -103,16 +105,73 @@ async function figuresByFolder() {
   return figuresFiles;
 }
 
+/** Every post's title per locale, by its slug (a round's folder name or a corpus post's base). */
+async function titlesBySlug() {
+  const [all, posts] = await Promise.all([rounds(), corpusPosts()]);
+  return new Map([...all.map((round) => [round.name, round.posts]), ...posts.map((post) => [post.slug, post.posts])]);
+}
+
 /**
- * What zorzo-site adds to a post (F05-T12) in the page's language, from its figures file, a corpus post's or, when
- * `slug` is a round, the round's: { subtitle?, cover?, figures }, `subtitle` the locale's text, `cover` { image, alt }
- * with the locale's alt, `figures` in page order ([] without a file), each { image, section, alt, caption } with
- * `image` one for both languages or { en, pt } (imageFor). An SVG's image is its file's absolute path, a raster's its
- * ImageMetadata (astro:assets).
+ * What zorzo-site adds to a post (F05-T12, F05-T16) in the page's language, from its figures file, a corpus post's
+ * or, when `slug` is a round, the round's: { subtitle?, searchTitle?, keyword?, related, cover?, figures },
+ * `subtitle`, `searchTitle` and `keyword` the locale's texts, `related` the related posts in the file's order, each
+ * { slug, title } with its title in the locale ([] without any), `cover` { image, alt } with the locale's alt,
+ * `figures` in page order ([] without a file), each { image, section, alt, caption } with `image` one for both
+ * languages or { en, pt } (imageFor). An SVG's image is its file's absolute path, a raster's its ImageMetadata
+ * (astro:assets).
  */
 export async function figuresOf(slug, locale) {
-  const { subtitle, cover, figures = [] } = (await figuresByFolder()).get(slug) ?? {};
-  return { subtitle: subtitle?.[locale], cover: cover && { image: cover.image, alt: cover.alt[locale] }, figures };
+  const { subtitle, searchTitle, keyword, related = [], cover, figures = [] } = (await figuresByFolder()).get(slug) ?? {};
+  // the content sync refused a related post that names no post; one missing here (a rename under astro dev) is left out
+  const titles = related.length ? await titlesBySlug() : new Map();
+  return {
+    subtitle: subtitle?.[locale],
+    searchTitle: searchTitle?.[locale],
+    keyword: keyword?.[locale],
+    related: related.filter((other) => titles.has(other)).map((other) => ({ slug: other, title: titles.get(other)[locale].data.title })),
+    cover: cover && { image: cover.image, alt: cover.alt[locale] },
+    figures,
+  };
+}
+
+/**
+ * A post's head texts in a locale (docs/lld.md, "Blog", "Output"): its `<title>`, the figures file's search title or
+ * "<title> · <author>", and its description, the subtitle or its title.
+ */
+export const postHead = (title, { searchTitle, subtitle }) => ({ title: searchTitle ?? `${title} · ${AUTHOR}`, description: subtitle ?? title });
+
+/**
+ * A series page's head texts in a locale: its entry in `blog.seriesHead`, or for a series with none (a new series
+ * in the corpus) "<name> · Blog · <author>" and `blog.seriesFallback`, so a new series builds.
+ */
+export function seriesHead(locale, series) {
+  const t = strings[locale].blog, name = series.name[locale];
+  const own = t.seriesHead?.[series.slug];
+  if (own) return { title: own.title, description: own.description };
+  return { title: `${name} · Blog · ${AUTHOR}`, description: t.seriesFallback.replace("{series}", name).replace("{n}", String(series.parts.length)) };
+}
+
+/**
+ * Every post of a locale, the rounds and the corpus posts, newest first by its date (`updated`, or the round's date,
+ * at 00:00 UTC): [{ slug, title, url, date, description, series }], `url` absolute, `description` its summary (the
+ * subtitle) or its title, `series` null or { slug, name, part } in the locale. Read by the feeds and llms.txt.
+ */
+export async function feedPosts(locale) {
+  const [all, posts] = await Promise.all([rounds(), corpusPosts()]);
+  const entries = [
+    ...all.map((round) => ({ slug: round.name, title: round.posts[locale].data.title, day: round.date, series: null })),
+    ...posts.map((post) => ({
+      slug: post.slug, title: post.posts[locale].data.title, day: post.dates[locale],
+      series: post.series && { slug: post.series.slug, name: post.series.name[locale], part: post.series.part },
+    })),
+  ];
+  const items = await Promise.all(entries.map(async ({ slug, title, day, series }) => ({
+    slug, title, series,
+    url: `${SITE}${localePath(locale, `/blog/${slug}/`)}`,
+    date: new Date(`${day}T00:00:00Z`),
+    description: (await figuresOf(slug, locale)).subtitle ?? title,
+  })));
+  return items.sort((a, b) => b.date - a.date || byText(a.slug, b.slug));
 }
 
 /** An image of a figures file in a language: the file itself, or its `locale` file when it has one per language. */

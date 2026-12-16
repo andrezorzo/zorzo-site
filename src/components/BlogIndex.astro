@@ -8,6 +8,7 @@ import PostRow from "./PostRow.astro";
 import { localePath, strings } from "../i18n/index.mjs";
 import type { Locale } from "../i18n/locale";
 import { corpusList, rounds } from "../lib/blog.mjs";
+import { blogGraph } from "../lib/structured-data.mjs";
 
 interface Props { locale: Locale }
 const { locale } = Astro.props;
@@ -16,7 +17,7 @@ const [all, posts] = await Promise.all([rounds(), corpusList(locale)]);
 const href = (post: { slug: string }) => localePath(locale, `/blog/${post.slug}/`);
 const title = (post: { posts: Record<Locale, { data: { title: string } }> }) => post.posts[locale].data.title;
 ---
-<BlogShell locale={locale} path="/blog/" title="Blog" description={t.blog.blurb} ogType="website">
+<BlogShell locale={locale} path="/blog/" title={t.blog.head.title} description={t.blog.head.description} ogType="website" jsonLd={blogGraph(locale)}>
   <PathHeading level={1}>blog</PathHeading>
   <p class="lede">{t.blog.blurb}</p>
   {posts.length > 0 && (

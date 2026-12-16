@@ -3,7 +3,7 @@
 // reviewed Markdown through the post rules, src/markdown/) with the figures of the round's figures file
 // (PostProse.astro; F05-T12) and the measurements from the results files. The Markdown pipeline's heading ids are
 // dropped and each h2 gets the page's own (src/lib/toc.mjs); the measurements' h2 is the last contents entry. The
-// round's own cover is its og:image.
+// round's own cover is its og:image; its related posts follow the measurements (F05-T16).
 import BlogShell from "./BlogShell.astro";
 import PostBody from "./PostBody.astro";
 import PostHero from "./PostHero.astro";
@@ -11,8 +11,10 @@ import PostProse from "./PostProse.astro";
 import Results from "./Results.astro";
 import { strings } from "../i18n/index.mjs";
 import type { Locale } from "../i18n/locale";
-import { figuresOf } from "../lib/blog.mjs";
-import { ogImageOf } from "../lib/og-image.mjs";
+import PostRelated from "./PostRelated.astro";
+import { figuresOf, postHead } from "../lib/blog.mjs";
+import { defaultOgImage, ogImageOf } from "../lib/og-image.mjs";
+import { postGraph } from "../lib/structured-data.mjs";
 import { renderedHtml } from "../lib/rendered.mjs";
 import { RESULTS_ID, withHeadingIds } from "../lib/toc.mjs";
 
@@ -22,15 +24,22 @@ const t = strings[locale].blog;
 const post = round.posts[locale];
 const path = `/blog/${round.name}/`;
 const { html, toc } = withHeadingIds(renderedHtml(post), post.rendered.metadata.headings, `${post.id}.md`);
-const { subtitle, cover, figures } = await figuresOf(round.name, locale);
-const ogImage = await ogImageOf(cover);
+const own = await figuresOf(round.name, locale);
+const { subtitle, cover, figures, related } = own;
+const ogImage = (await ogImageOf(cover)) ?? (await defaultOgImage(locale));
+const head = postHead(post.data.title, own);
+const jsonLd = postGraph(locale, {
+  slug: round.name, headline: post.data.title, description: head.description, image: new URL(ogImage.url, Astro.site).href,
+  dateModified: round.date, datePublished: round.date, series: null,
+});
 ---
-<BlogShell locale={locale} path={path} title={post.data.title} description={post.data.title} ogType="article" ogImage={ogImage} footer={false}>
+<BlogShell locale={locale} path={path} title={head.title} description={head.description} ogType="article" ogImage={ogImage} jsonLd={jsonLd} footer={false}>
   <article class="post">
     <PostHero kind={t.rounds} date={{ datetime: round.date, text: round.date }} title={post.data.title} locale={locale} cover={cover} subtitle={subtitle} />
     <PostBody toc={[...toc, { id: RESULTS_ID, text: t.results }]} locale={locale}>
       <PostProse html={html} sections={post.data.sections} figures={figures} locale={locale} file={`${post.id}.md`} />
       <Results results={round.results} locale={locale} />
+      <PostRelated related={related} locale={locale} />
     </PostBody>
   </article>
 </BlogShell>

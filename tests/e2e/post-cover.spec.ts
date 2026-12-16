@@ -97,7 +97,9 @@ test("a post without a cover shows the default art", async ({ page }) => {
     await expect(art).toHaveAttribute("data-cover", "default");
     await expect(art.locator("img")).toHaveAttribute("alt", STRINGS[lang].blog.cover.defaultAlt);
     await expect(page.locator(".post-subtitle")).toHaveCount(0);
-    await expect(page.locator('meta[property="og:image"]')).toHaveCount(0);
+    // F05-T16: a post without a cover shares the site's default social card
+    await expect(page.locator('meta[property="og:image"]')).toHaveAttribute("content", /\/_astro\/og-default\.[^/]+\.jpg$/);
+    await expect(page.locator('meta[property="og:image:alt"]')).toHaveAttribute("content", STRINGS[lang].head.ogImageAlt);
 
     // the fixture post, with its own cover and subtitle
     await page.goto(`${prefix}${NOTES}`);

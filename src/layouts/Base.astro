@@ -1,12 +1,16 @@
 ---
 // Every page's frame (docs/lld.md, "Modules"): one language per page, its head (the vendored fonts, the
-// hreflang alternates, the zorzo-api commit the build read) and the script that saves the language a switch
-// leads to.
+// hreflang alternates, the zorzo-api commit the build read; and from F05-T16 the canonical, the previews' tags, the
+// feed link and the structured data, docs/lld.md, "Routes, one language per page", "Search and previews") and the
+// script that saves the language a switch leads to.
 import "../styles/styles.css";
 import { apiCommit } from "../lib/zorzo-api.mjs";
 import RootRedirect from "../components/RootRedirect.astro";
-import { localePath, strings } from "../i18n/index.mjs";
+import { localePath, otherLocale, strings } from "../i18n/index.mjs";
 import type { Locale } from "../i18n/locale";
+import { defaultOgImage } from "../lib/og-image.mjs";
+import { AUTHOR } from "../lib/site.mjs";
+import { jsonLdText } from "../lib/structured-data.mjs";
 
 type Props = {
   locale: Locale;
@@ -17,16 +21,22 @@ type Props = {
   ogType: "profile" | "website" | "article";
   /** the root's language redirect (RootRedirect), first in the head, before the first paint */
   redirect?: boolean;
-  /** the page's social preview image (a post's own cover, F05-T12): its path on the site, size, type and alt text */
+  /** the page's social preview image (a post's own cover, F05-T12): its path on the site, size, type and alt text;
+   * without one, the default social card (F05-T16) */
   ogImage?: { url: string; width: number; height: number; type: string; alt: string };
+  /** an indexed page's structured data, its JSON-LD @graph (src/lib/structured-data.mjs) */
+  jsonLd?: object[];
 } & (
   /** a page to index: its path in English ("/", "/blog/", "/blog/<round>/") gives its `og:url` and alternates */
   | { path: string; noindex?: never }
   /** a 404 page: a robots meta, and no `og:url` and no alternates, since no other-language page stands for it */
   | { noindex: true; path?: never }
 );
-const { locale, path, noindex = false, title, description, ogTitle = title, ogDescription = description, ogType, redirect = false, ogImage } = Astro.props;
+const { locale, path, noindex = false, title, description, ogTitle = title, ogDescription = description, ogType, redirect = false, jsonLd } = Astro.props;
+const ogImage = Astro.props.ogImage ?? await defaultOgImage(locale);
 const url = (l: Locale) => new URL(localePath(l, path!), Astro.site).href;
+const OG_LOCALE = { en: "en_US", pt: "pt_BR" };
+const FEED_TITLE = `${AUTHOR} · Blog`;
 const ICON = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2315233B'/%3E%3Cpath d='M9 10h14L9 22h14' stroke='%23E8A317' stroke-width='3.2' fill='none' stroke-linejoin='round'/%3E%3C/svg%3E";
 ---
 <!doctype html>
@@ -39,22 +49,30 @@ const ICON = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewB
   <meta name="description" content={description}>
   <meta property="og:title" content={ogTitle}>
   <meta property="og:description" content={ogDescription}>
-  {noindex ? <meta name="robots" content="noindex"> : <meta property="og:url" content={url(locale)}>}
-  <meta property="og:type" content={ogType}>
-  {ogImage && <Fragment>
-    <meta property="og:image" content={new URL(ogImage.url, Astro.site).href}>
-    <meta property="og:image:width" content={String(ogImage.width)}>
-    <meta property="og:image:height" content={String(ogImage.height)}>
-    <meta property="og:image:type" content={ogImage.type}>
-    <meta property="og:image:alt" content={ogImage.alt}>
+  {noindex ? <meta name="robots" content="noindex"> : <Fragment>
+    <link rel="canonical" href={url(locale)}>
+    <meta property="og:url" content={url(locale)}>
   </Fragment>}
+  <meta property="og:type" content={ogType}>
+  <meta property="og:site_name" content={AUTHOR}>
+  <meta property="og:locale" content={OG_LOCALE[locale]}>
+  <meta property="og:locale:alternate" content={OG_LOCALE[otherLocale(locale)]}>
+  <meta property="og:image" content={new URL(ogImage.url, Astro.site).href}>
+  <meta property="og:image:width" content={String(ogImage.width)}>
+  <meta property="og:image:height" content={String(ogImage.height)}>
+  <meta property="og:image:type" content={ogImage.type}>
+  <meta property="og:image:alt" content={ogImage.alt}>
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:image:alt" content={ogImage.alt}>
   <meta name="theme-color" content="#000104">
   <meta name="zorzo-api-commit" content={apiCommit()}>
   {!noindex && <Fragment>
     <link rel="alternate" hreflang={strings.en.lang} href={url("en")}>
     <link rel="alternate" hreflang={strings.pt.lang} href={url("pt")}>
     <link rel="alternate" hreflang="x-default" href={url("en")}>
+    <link rel="alternate" type="application/rss+xml" title={FEED_TITLE} href={new URL(localePath(locale, "/rss.xml"), Astro.site).href}>
   </Fragment>}
+  {!noindex && jsonLd && <script is:inline type="application/ld+json" set:html={jsonLdText(jsonLd)} />}
   <link rel="icon" href={ICON}>
   <link rel="preload" href="/assets/fonts/jetbrains-mono-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/assets/fonts/fonts.css">
