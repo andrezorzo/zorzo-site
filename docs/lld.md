@@ -78,7 +78,7 @@ src/
                      page's og:image, or the default social card)
   assets/            author-photo.jpeg (the author's photo, through astro:assets; its terms in LICENSE, section 8),
                      cover-default.svg (the blog's default cover art, section 7), og-default.png (the default social
-                     card, section 2, "Search and previews")
+                     card, section 2, "Search and previews"; CC BY-SA 4.0 in LICENSE, section 8)
   i18n/              en.json, pt.json: the page text at build; index.mjs: each page's path per locale; locale.ts:
                      the Locale type
   layouts/Base.astro head (the root's redirect when asked, fonts, alternates, the commit), the script that saves the
@@ -152,8 +152,10 @@ previews". "Indexed pages" are every page but the two 404 pages.
   `<link rel="alternate" type="application/rss+xml">` to its language's feed; one JSON-LD script (below). Every page,
   the 404 pages included, has `twitter:card` `summary_large_image`, `twitter:image:alt`, and an `og:image`: a post's
   own cover (section 7, "Social preview"), else the **default social card**, `src/assets/og-default.png` (1200 × 630:
-  the default cover art's ribbons with "André de Castro Zorzo" and "zorzo.dev.br" in JetBrains Mono 600, no other
-  text, one image for both languages; made once by `tools/make_og_card.mjs`, Playwright screenshotting an HTML card),
+  "André de Castro Zorzo" and "zorzo.dev.br" in JetBrains Mono 600 on the dark left side, the brain's poster
+  (`/assets/poster.webp`) on the right fading into the background, and the brain's credit in a bottom corner in a
+  muted blue, no other text, one image for both languages; CC BY-SA 4.0, section 8; made once by
+  `tools/make_og_card.mjs`, Playwright screenshotting an HTML card),
   made into a JPEG by `getImage` as a cover's (`OG_IMAGE`, at most `OG_IMAGE_MAX_BYTES`), alt text `head.ogImageAlt`.
   The 404 pages have no canonical, feed link or JSON-LD.
 - **Head texts:** the home page's `<title>`, description and primary term are `head.title`, `head.description`,
@@ -888,8 +890,11 @@ this code, are in zorzo-api `docs/lld.md`, "Published data", "Corpus posts on th
 - The fonts are OFL-1.1 (`public/assets/fonts/LICENSE`); Three.js is MIT (`public/assets/vendor/three/LICENSE`).
 - The source mesh (43 MB) is not committed: `tools/build_brain.py` says where to download it.
 - The posts' covers (the owner's generated art), the default cover art and the figures are under the repository's
-  license, and so is the default social card (F05-T16), made from the default cover art and the vendored font. It
-  takes nothing from the brain's poster, which is a render of the CC BY-SA mesh. `@astrojs/sitemap` and `@astrojs/rss`
+  license.
+- `src/assets/og-default.png`, the default social card (F05-T16), shows the brain's poster, a render of the CC BY-SA
+  mesh, so it is CC BY-SA 4.0 like `brain.json`: it carries the same credit as the page ("3D brain: Nevit Dilmen,
+  NIH 3D · CC BY-SA 4.0") in a corner of the image, and `src/assets/LICENSE` says so beside it (owner's decision,
+  2026-12-16). `@astrojs/sitemap` and `@astrojs/rss`
   (MIT) run at build only; nothing of them reaches the page. rough.js (MIT) is a dev dependency only: the committed diagrams hold its strokes as plain paths.
 
 ## 9. Edge function

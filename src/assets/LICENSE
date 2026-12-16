@@ -5,3 +5,12 @@ Copyright (c) 2026 André de Castro Zorzo. All rights reserved.
 This photo is not covered by the repository's MIT license (../../LICENSE). It may not be copied, modified or
 redistributed without the owner's written permission. It is in this repository only so the site's build can
 draw it on the blog's post pages.
+
+og-default.png
+
+The default social card shows the brain's poster (public/assets/poster.webp), a render of brain.json, which is
+derived from "Brain Model" by Nevit Dilmen (NIH 3D, 3DPX-003455, https://3d.nih.gov/entries/3DPX-003455). The card
+is therefore licensed under the Creative Commons Attribution-ShareAlike 4.0 International license (CC BY-SA 4.0,
+https://creativecommons.org/licenses/by-sa/4.0/), and carries the credit "3D brain: Nevit Dilmen, NIH 3D · CC BY-SA
+4.0" in a corner of the image. Its text (the author's name and the site's host) is set in JetBrains Mono (OFL-1.1,
+public/assets/fonts/LICENSE).
