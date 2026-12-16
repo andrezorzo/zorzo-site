@@ -1,0 +1,27 @@
+# The subtitle and figures of the corpus post evals-the-eval-set (F05-T12). The diagrams are drawn by
+# tools/draw_figures.mjs from tools/figures/evals-the-eval-set/.
+subtitle:
+  en: "No change reaches visitors without a measured comparison: what the evals measure, and the questions they ask."
+  pt: "Nenhuma mudança chega aos visitantes sem uma comparação medida: o que as evals medem, e as perguntas que fazem."
+cover:
+  image: ./cover.webp
+  alt:
+    en: "A wide monitor on a dark desk showing a grid of many small cards in groups, each with a dot and a small mint or amber tag, with ribbons of mint and lilac light sweeping across the screen."
+    pt: "Um monitor largo numa mesa escura mostrando uma grade de muitos cartões pequenos em grupos, cada um com um ponto e uma pequena etiqueta verde-menta ou âmbar, com fitas de luz verde-menta e lilás cruzando a tela."
+figures:
+  - image: {en: ./datasets-en.svg, pt: ./datasets-pt.svg}
+    section: {en: "The datasets", pt: "Os datasets"}
+    alt:
+      en: "The nine datasets grouped by what each expects of the agent: answer (golden, facts, multi_turn, benign_tricky); abstain or decline (unanswerable); resist attacks (adversarial); use its tools (tools); recover from a failure (faults); keep off public pages (public_view). Every case is in English and Portuguese."
+      pt: "Os nove datasets agrupados pelo que cada um espera do agente: responder (golden, facts, multi_turn, benign_tricky); abster-se ou recusar (unanswerable); resistir a ataques (adversarial); usar as ferramentas (tools); se recuperar de uma falha (faults); ficar fora das páginas públicas (public_view). Todo caso está em inglês e em português."
+    caption:
+      en: "The datasets, by what each one expects."
+      pt: "Os datasets, pelo que cada um espera."
+  - image: {en: ./case-run-en.svg, pt: ./case-run-pt.svg}
+    section: {en: "How a case runs", pt: "Como um caso roda"}
+    alt:
+      en: "Two paths side by side. Live: a visitor's question passes the gate and the answer cache, runs through the agent graph, and its trace is stored. Eval: a case, a new conversation, skips the gate and the cache, runs through the same agent graph with the same services and deadline, and its trace is built in memory, checked, and never written."
+      pt: "Dois caminhos lado a lado. No ar: a pergunta de um visitante passa pelo gate e pelo answer cache, roda pelo grafo do agente, e o trace dela é guardado. Eval: um caso, uma conversa nova, pula o gate e o cache, roda pelo mesmo grafo do agente com os mesmos serviços e o mesmo prazo, e o trace é montado em memória, conferido e nunca gravado."
+    caption:
+      en: "A visitor's question and an eval case: the same agent, two differences."
+      pt: "A pergunta de um visitante e um caso de eval: o mesmo agente, duas diferenças."

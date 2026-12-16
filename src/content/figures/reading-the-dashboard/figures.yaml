@@ -1,0 +1,27 @@
+# The subtitle and figures of the corpus post reading-the-dashboard (F05-T12). The diagram is drawn by
+# tools/draw_figures.mjs from tools/figures/reading-the-dashboard/.
+subtitle:
+  en: "The site's public dashboard: its five pages, what each one shows, and where every figure on them comes from."
+  pt: "O painel público do site: suas cinco páginas, o que cada uma mostra e de onde vem cada número nelas."
+cover:
+  image: ./cover.webp
+  alt:
+    en: "A wide monitor on a dark desk showing a monitoring dashboard: stacked bar charts, a timeline of horizontal bars, an area chart, a semicircular amber gauge, a small chain of nodes and a table, with ribbons of mint and lilac light sweeping across the screen."
+    pt: "Um monitor largo numa mesa escura mostrando um painel de monitoramento: gráficos de barras empilhadas, uma linha do tempo de barras horizontais, um gráfico de área, um medidor semicircular âmbar, uma pequena cadeia de nós e uma tabela, com fitas de luz verde-menta e lilás cruzando a tela."
+figures:
+  - image: {en: ./dashboard-pages-en.png, pt: ./dashboard-pages-pt.png}
+    section: {en: "The pages", pt: "As páginas"}
+    alt:
+      en: "The top of the dashboard on a phone: the top bar with the tabs Overview, Evals, Defenses and Sources, the time of the last update with its cache, the language switch, and the overview's headline figures with their 7 and 30 day window."
+      pt: "O topo do painel no celular: a barra com as abas Visão geral, Avaliações, Defesas e Fontes, a hora da última atualização com o cache, a troca de língua, e os números de destaque da visão geral com a janela de 7 e 30 dias."
+    caption:
+      en: "The dashboard's tabs, over the overview. Example data from a local test database, not the live site."
+      pt: "As abas do painel, sobre a visão geral. Dados de exemplo de um banco de teste local, não do site no ar."
+  - image: {en: ./dashboard-data-en.svg, pt: ./dashboard-data-pt.svg}
+    section: {en: "Where the data comes from", pt: "De onde vêm os dados"}
+    alt:
+      en: "The API, the evals and the ingest each write rows to Postgres; the dashboard only reads them, on its five pages: Overview, Trace, Evals, Defenses and Sources."
+      pt: "A API, as evals e o ingest gravam linhas no Postgres; o painel só as lê, nas suas cinco páginas: Visão geral, Trace, Avaliações, Defesas e Fontes."
+    caption:
+      en: "Who writes the data, and the pages that read it."
+      pt: "Quem grava os dados, e as páginas que os leem."

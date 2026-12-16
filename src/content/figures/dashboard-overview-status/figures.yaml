@@ -1,6 +1,15 @@
-# The figure of the corpus post dashboard-overview-status (zorzo-api F04-T12, recaptured in F02-T38).
+# The figure of the corpus post dashboard-overview-status (zorzo-api F04-T12, recaptured in F02-T38), and its
+# subtitle (F05-T12). The existing captures are retaken per language in F05-T12's capture run.
+subtitle:
+  en: "The overview's right column: whether the agent can answer right now, with which models, and what it is spending."
+  pt: "A coluna da direita da visão geral: se o agente consegue responder agora, com quais modelos, e quanto está gastando."
+cover:
+  image: ./cover.webp
+  alt:
+    en: "A wide monitor on a dark desk showing a dashboard of small cards around a raised amber gauge, with three status lights in mint, lilac and amber, a chain of linked boxes ending in amber, and small line and bar charts, with ribbons of mint and lilac light sweeping across the screen."
+    pt: "Um monitor largo numa mesa escura mostrando um painel de cartões pequenos em torno de um medidor âmbar em destaque, com três luzes de status verde-menta, lilás e âmbar, uma corrente de caixas ligadas terminando em âmbar, e pequenos gráficos de linha e de barras, com fitas de luz verde-menta e lilás cruzando a tela."
 figures:
-  - image: ./overview-status.png
+  - image: {en: ./overview-status-en.png, pt: ./overview-status-pt.png}
     section: {en: "Today's budget", pt: "Orçamento de hoje"}
     alt:
       en: "The right column of the dashboard overview: the status panel with the mode, the uptime over 30 days and the providers, the active chain with each stage's models in fallback order and the paid entry last, and the budget gauge with the paid cutoff marked."
@@ -8,3 +17,11 @@ figures:
     caption:
       en: "Status, active chain and today's budget. Example data from a local test database, not the live site."
       pt: "Status, cadeia ativa e orçamento de hoje. Dados de exemplo de um banco de teste local, não do site no ar."
+  - image: {en: ./daily-spending-en.png, pt: ./daily-spending-pt.png}
+    section: {en: "Daily spending", pt: "Gasto diário"}
+    alt:
+      en: "The daily spending chart on a phone: one column per day of the last 14, in US dollars, under the dashed line of the daily cap, with the cap's value in the panel's corner."
+      pt: "O gráfico de gasto diário no celular: uma coluna por dia dos últimos 14, em dólares, sob a linha tracejada do teto diário, com o valor do teto no canto do painel."
+    caption:
+      en: "The daily spending against the cap. Example data from a local test database, not the live site."
+      pt: "O gasto diário contra o teto. Dados de exemplo de um banco de teste local, não do site no ar."

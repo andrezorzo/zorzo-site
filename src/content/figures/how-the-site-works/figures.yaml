@@ -1,0 +1,59 @@
+# The cover, subtitle and figures of the corpus post how-the-site-works (F05-T12). The diagrams are drawn by
+# tools/draw_figures.mjs from tools/figures/how-the-site-works/; redraw them there, never by hand.
+subtitle:
+  en: "An AI agent answers questions about André's work from documents he reviewed, citing a source for every claim."
+  pt: "Um agente de IA responde perguntas sobre o trabalho do André a partir de documentos que ele revisou, citando uma fonte para cada afirmação."
+cover:
+  image: ./cover.webp
+  alt:
+    en: "A wide monitor on a dark desk showing a glowing brain of mint and lilac points of light above a slim question box, between dim side panels, with ribbons of mint and lilac light sweeping across the screen."
+    pt: "Um monitor largo numa mesa escura mostrando um cérebro brilhante de pontos de luz verde-menta e lilás acima de uma caixa de pergunta fina, entre painéis laterais apagados, com fitas de luz verde-menta e lilás cruzando a tela."
+figures:
+  - image: {en: ./home-page-en.png, pt: ./home-page-pt.png}
+    section: {en: "What the site is", pt: "O que é o site"}
+    alt:
+      en: "The home page on a phone: the language switch and the dashboard link at the top, the brain of mint and lilac points of light with the labels of its areas (how this site works, how this was built, résumé, blog, how the site is evaluated, projects, contact), André's name and title below it, the links to career, projects, FAQ and contact, and the question box with a sample question."
+      pt: "A página inicial no celular: a troca de língua e o link do painel no topo, o cérebro de pontos de luz verde-menta e lilás com os rótulos das suas áreas (como este site funciona, como este site foi feito, currículo, blog, como o site é avaliado, projetos, contato), o nome e o cargo do André abaixo dele, os links para carreira, projetos, perguntas e contato, e a caixa de pergunta com uma pergunta de exemplo."
+    caption:
+      en: "The home page, down to the question box. The site built locally, with the brain's points from a local ingest of the real corpus; not the live site. 3D brain: Nevit Dilmen, NIH 3D, CC BY-SA 4.0."
+      pt: "A página inicial, até a caixa de pergunta. O site construído localmente, com os pontos do cérebro de uma ingestão local do corpus real; não o site no ar. Cérebro 3D: Nevit Dilmen, NIH 3D, CC BY-SA 4.0."
+  - image: {en: ./hosting-en.svg, pt: ./hosting-pt.svg}
+    section: {en: "Stack and hosting", pt: "Stack e hospedagem"}
+    alt:
+      en: "Where each part runs: the visitor reaches Cloudflare, whose Pages serves the site and its edge, and whose Tunnel leads to one VPS running docker compose with the API and agent, the Django dashboard, Postgres with pgvector and Ollama for embeddings; from the VPS go the calls to the models (Groq, Google, OpenRouter), the nightly backup to R2 and the traces to LangSmith."
+      pt: "Onde cada parte roda: o visitante chega à Cloudflare, cujo Pages serve o site e a edge, e cujo Tunnel leva a uma VPS com docker compose, onde rodam a API e o agente, o painel em Django, o Postgres com pgvector e o Ollama para os embeddings; da VPS saem as chamadas aos modelos (Groq, Google, OpenRouter), o backup noturno para o R2 e os traces para o LangSmith."
+    caption:
+      en: "Where each part of the site runs."
+      pt: "Onde roda cada parte do site."
+  - image: {en: ./path-of-a-question-en.svg, pt: ./path-of-a-question-pt.svg}
+    section: {en: "The path of a question", pt: "O caminho de uma pergunta"}
+    alt:
+      en: "The path of a question, top to bottom, a dot travelling it and each step lighting in turn: question (normalized, capped), gate (Turnstile, limits, budget), agent (guard, route, cache), search (hybrid, rerank, tools), model (claims, each with its sources), cited answer (verified, streamed)."
+      pt: "O caminho de uma pergunta, de cima para baixo, com um ponto percorrendo-o e cada etapa acendendo na sua vez: pergunta (normalizada, limitada), portão (Turnstile, limites, orçamento), agente (guarda, rota, cache), busca (híbrida, rerank, ferramentas), modelo (afirmações, cada uma com fontes), resposta citada (verificada, em streaming)."
+    caption:
+      en: "The path of a question, from the gate to the cited answer."
+      pt: "O caminho de uma pergunta, do portão à resposta citada."
+  - image: {en: ./claim-verdicts-en.svg, pt: ./claim-verdicts-pt.svg}
+    section: {en: "Claims and the judge", pt: "Afirmações e o juiz"}
+    alt:
+      en: "The judge labels each claim supported, partially supported or unsupported. Supported and partially supported claims are kept in the answer; unsupported ones are removed. If none is left, the agent repairs the answer once; if still none survives, it abstains and offers sources and André's contact."
+      pt: "O juiz rotula cada afirmação como sustentada, parcialmente sustentada ou não sustentada. As sustentadas e as parcialmente sustentadas ficam na resposta; as não sustentadas são removidas. Se nenhuma resta, o agente repara a resposta uma vez; se ainda nenhuma sobrevive, ele se abstém e oferece fontes e o contato do André."
+    caption:
+      en: "What the judge's verdicts do to an answer."
+      pt: "O que os vereditos do juiz fazem com uma resposta."
+  - image: {en: ./defense-layers-en.svg, pt: ./defense-layers-pt.svg}
+    section: {en: "Defenses and cost", pt: "Defesas e custo"}
+    alt:
+      en: "The defense layers in the order a question meets them: the edge (WAF, Tunnel, Turnstile), input checks (size, rate limits), the injection classifier (before any model call), passages as data (marked, never obeyed), read-only tools, output checks (links, canary) and grounding (every claim cited)."
+      pt: "As camadas de defesa na ordem em que a pergunta as encontra: a borda (WAF, Tunnel, Turnstile), as checagens de entrada (tamanho, limites de taxa), o classificador de injeção (antes de chamar modelo), os trechos como dados (marcados, nunca obedecidos), as ferramentas só de leitura, as checagens de saída (links, canário) e a fundamentação (cada afirmação citada)."
+    caption:
+      en: "The defense layers, in the order a question meets them."
+      pt: "As camadas de defesa, na ordem em que a pergunta as encontra."
+  - image: {en: ./degraded-modes-en.svg, pt: ./degraded-modes-pt.svg}
+    section: {en: "When things fail", pt: "Quando algo falha"}
+    alt:
+      en: "A ladder of fallbacks: a model that fails or runs out of quota is skipped for the next in the chain, and a circuit breaker keeps it out a while; with no model or budget left, search-only mode shows sources and a notice; with the backend down, the static page still loads and says so."
+      pt: "Uma escada de alternativas: um modelo que falha ou fica sem cota é pulado pelo próximo da cadeia, e um circuit breaker o deixa de fora por um tempo; sem modelo ou orçamento, o modo só busca mostra fontes e um aviso; com o backend fora do ar, a página estática ainda carrega e avisa."
+    caption:
+      en: "What the site falls back to when something fails."
+      pt: "Para onde o site recua quando algo falha."

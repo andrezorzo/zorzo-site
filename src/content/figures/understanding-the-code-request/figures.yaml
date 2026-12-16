@@ -1,0 +1,43 @@
+# The subtitle and figures of the corpus post understanding-the-code-request (F05-T12): four diagrams drawn by
+# tools/draw_figures.mjs from tools/figures/understanding-the-code-request/, each closing the section it names.
+subtitle:
+  en: "A question's path through zorzo-api: the workspace, the API, the agent graph, retrieval, the model gateway and the checks."
+  pt: "O caminho de uma pergunta pelo zorzo-api: o workspace, a API, o grafo do agente, a retrieval, o model gateway e as checagens."
+cover:
+  image: ./cover.webp
+  alt:
+    en: "A wide monitor on a dark desk showing a flow graph of rounded nodes joined by arrows, a bright mint path running from the first node to the last and a few side exits in lilac, with ribbons of mint and lilac light sweeping across the screen."
+    pt: "Um monitor largo numa mesa escura mostrando um grafo de fluxo de nós arredondados ligados por setas, um caminho verde-menta brilhante do primeiro nó ao último e algumas saídas laterais em lilás, com fitas de luz verde-menta e lilás cruzando a tela."
+figures:
+  - image: {en: ./workspace-en.svg, pt: ./workspace-pt.svg}
+    section: {en: "Two repositories, one workspace", pt: "Dois repositórios, um workspace"}
+    alt:
+      en: "zorzo-api's workspace: the API, ingest and evals apps import the core; inside the core the services and the adapters meet at the ports; the core loads the domain package named by the DOMAIN setting; the dashboard never imports the core."
+      pt: "O workspace do zorzo-api: os apps de API, ingest e evals importam o core; dentro do core os serviços e os adapters se encontram nos ports; o core carrega o pacote de domínio indicado pela configuração DOMAIN; o dashboard nunca importa o core."
+    caption:
+      en: "Who imports whom in zorzo-api."
+      pt: "Quem importa quem no zorzo-api."
+  - image: {en: ./agent-graph-en.svg, pt: ./agent-graph-pt.svg}
+    section: {en: "The agent graph", pt: "O grafo do agente"}
+    alt:
+      en: "The agent's steps in order: guard, route, cache, retrieve, tools, assess, answer and verify. Tools, reformulate and repair are optional; reformulate loops from assess back to retrieve, repair from verify back to answer. The exits are abstain, decline, contact and search only."
+      pt: "As etapas do agente em ordem: guard, route, cache, retrieve, ferramentas, assess, answer e verify. Ferramentas, reformulate e repair são opcionais; reformulate volta de assess para retrieve, repair volta de verify para answer. As saídas são abstenção, recusa, contato e só busca."
+    caption:
+      en: "The agent graph: fixed steps, capped loops and its exits."
+      pt: "O grafo do agente: etapas fixas, laços limitados e suas saídas."
+  - image: {en: ./hybrid-search-en.svg, pt: ./hybrid-search-pt.svg}
+    section: {en: "Retrieval", pt: "Retrieval"}
+    alt:
+      en: "The question goes to pgvector's similarity and to Postgres full-text search, fused by reciprocal rank in one SQL query; then the rerank chain: a remote reranker, the local cross-encoder if it fails, and the fused order if that fails too."
+      pt: "A pergunta vai à similaridade do pgvector e à busca textual do Postgres, fundidas por reciprocal rank numa só consulta SQL; depois a cadeia de rerank: um reranker remoto, o cross-encoder local se ele falhar, e a ordem fundida se esse também falhar."
+    caption:
+      en: "The hybrid search and the rerank chain."
+      pt: "A busca híbrida e a cadeia de rerank."
+  - image: {en: ./gateway-chain-en.svg, pt: ./gateway-chain-pt.svg}
+    section: {en: "The model gateway", pt: "O model gateway"}
+    alt:
+      en: "How the gateway walks a stage's chain: a free entry cooling down is skipped, the next free entry is called, if it fails the paid entry is called if its estimate fits, with the budget reserved before the call and settled after; an exhausted chain ends in a search-only answer."
+      pt: "Como o gateway percorre a cadeia de um estágio: uma entrada gratuita em cooldown é pulada, a próxima entrada gratuita é chamada, se ela falha a entrada paga é chamada se a estimativa couber, com o orçamento reservado antes da chamada e acertado depois; uma cadeia esgotada termina numa resposta só de busca."
+    caption:
+      en: "The gateway's walk down a stage's chain."
+      pt: "O gateway percorrendo a cadeia de um estágio."

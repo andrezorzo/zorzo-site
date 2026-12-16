@@ -1,0 +1,27 @@
+# The subtitle and figures of the corpus post evals-pre-release-and-nightly-runs (F05-T12). The diagrams are drawn by
+# tools/draw_figures.mjs from tools/figures/evals-pre-release-and-nightly-runs/.
+subtitle:
+  en: "Two kinds of run: one before a version goes live, which decides its activation, and one every night on the live site, which can alert André."
+  pt: "Dois tipos de rodada: uma antes de uma versão ir ao ar, que decide a ativação, e uma toda noite no site no ar, que pode alertar André."
+cover:
+  image: ./cover.webp
+  alt:
+    en: "A wide monitor on a dark desk showing a chart of mint and lilac lines over a grid, with a dashed line across it and tall glowing spikes along the way, with ribbons of mint and lilac light sweeping across the screen."
+    pt: "Um monitor largo numa mesa escura mostrando um gráfico de linhas verde-menta e lilás sobre uma grade, com uma linha tracejada atravessando-o e picos altos brilhantes pelo caminho, com fitas de luz verde-menta e lilás cruzando a tela."
+figures:
+  - image: {en: ./two-runs-en.svg, pt: ./two-runs-pt.svg}
+    section: {en: "The nightly run", pt: "A rodada noturna"}
+    alt:
+      en: "The two runs side by side. The pre-release run asks the whole eval set, on a candidate version, before activation, and decides the activation. The nightly run asks a fixed subset, on the live version, every night, and decides an alert."
+      pt: "As duas rodadas lado a lado. A de pré-lançamento faz o eval set inteiro, numa versão candidata, antes da ativação, e decide a ativação. A noturna faz um subconjunto fixo, na versão no ar, toda noite, e decide um alerta."
+    caption:
+      en: "A pre-release run and a nightly run."
+      pt: "Uma rodada de pré-lançamento e uma rodada noturna."
+  - image: {en: ./alert-states-en.svg, pt: ./alert-states-pt.svg}
+    section: {en: "The alert", pt: "O alerta"}
+    alt:
+      en: "Two states. With no alert, a nightly run that misses a target or leaks opens the alert, sent on Telegram; the next nightly run that passes closes it. A run with only unmeasured cases opens nothing and closes nothing."
+      pt: "Dois estados. Sem alerta, uma noturna que perde uma meta ou vaza abre o alerta, mandado pelo Telegram; a próxima noturna aprovada o fecha. Uma rodada só com casos não medidos não abre nem fecha nada."
+    caption:
+      en: "What opens and closes the alert."
+      pt: "O que abre e fecha o alerta."

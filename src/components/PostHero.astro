@@ -1,10 +1,16 @@
 ---
-// A post's header in the hero band (F05-T11; docs/lld.md, "Blog"): the kind pill, the date line and the title, then
-// the default slot (a corpus post's series line), then the author's photo, name and role (F05-T15). The band spans
-// the window; its text sits in an inner box on the post grid, so it starts where the article does, and a cover can
-// later be a layer behind it (F05-T12).
+// A post's header in the hero band (F05-T11; docs/lld.md, "Blog"): the cover art (F05-T12; the post's own cover, or
+// the blog's default art while it has none), then the kind pill, the date line, the title, the subtitle when the
+// post has one, the default slot (a corpus post's series line) and the author's photo, name and role (F05-T15). The
+// band spans the window; its text sits in its own box at the article's measure. From 64rem the art is a layer behind
+// the text, under a scrim, and the text starts at the page's gutter, over the art's dark left side; below, the art is
+// a 16:9 block above the text, which starts where the article does.
+import { Image } from "astro:assets";
 import PostAuthor from "./PostAuthor.astro";
+import defaultCover from "../assets/cover-default.svg";
+import { strings } from "../i18n/index.mjs";
 import type { Locale } from "../i18n/locale";
+import { COVER_QUALITY, COVER_SIZES, COVER_WIDTHS, widthsFor } from "../lib/figures.mjs";
 
 interface Props {
   /** the index's group name in the page's language ("How it works", "Model rounds") */
@@ -12,17 +18,28 @@ interface Props {
   date: { datetime: string; text: string };
   title: string;
   locale: Locale;
+  /** the post's own cover, its alt text in the page's language */
+  cover?: { image: any; alt: string };
+  /** the post's subtitle in the page's language */
+  subtitle?: string;
 }
-const { kind, date, title, locale } = Astro.props;
+const { kind, date, title, locale, cover, subtitle } = Astro.props;
+const raster = cover && cover.image.format !== "svg";
 ---
 <header class="post-hero">
-  <div class="post-hero-text post-grid">
-    <div>
-      <p class="post-kind">{kind}</p>
-      <p class="post-date"><time datetime={date.datetime}>{date.text}</time></p>
-      <h1>{title}</h1>
-      <slot />
-      <PostAuthor locale={locale} />
-    </div>
+  <div class="post-cover" data-cover={cover ? "own" : "default"}>
+    {cover
+      ? (raster
+        ? <Image src={cover.image} alt={cover.alt} widths={widthsFor(COVER_WIDTHS, cover.image.width)} sizes={COVER_SIZES} quality={COVER_QUALITY} priority />
+        : <Image src={cover.image} alt={cover.alt} priority />)
+      : <Image src={defaultCover} alt={strings[locale].blog.cover.defaultAlt} priority />}
+  </div>
+  <div class="post-hero-text">
+    <p class="post-kind">{kind}</p>
+    <p class="post-date"><time datetime={date.datetime}>{date.text}</time></p>
+    <h1>{title}</h1>
+    {subtitle && <p class="post-subtitle">{subtitle}</p>}
+    <slot />
+    <PostAuthor locale={locale} />
   </div>
 </header>

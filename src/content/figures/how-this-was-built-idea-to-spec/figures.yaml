@@ -1,0 +1,27 @@
+# The subtitle and figures of the corpus post how-this-was-built-idea-to-spec (F05-T12); the diagrams are drawn by
+# tools/draw_figures.mjs from tools/figures/how-this-was-built-idea-to-spec/.
+subtitle:
+  en: "How AI coding agents build the site along one path, and the documents that come before any feature."
+  pt: "Como agentes de código com IA constroem o site por um caminho só, e os documentos que vêm antes de qualquer funcionalidade."
+cover:
+  image: ./cover.webp
+  alt:
+    en: "A wide monitor on a dark desk showing a vertical path of five cards joined by thin arrows, the first small and the last wide, outlined in mint with the middle one in lilac, with ribbons of mint and lilac light sweeping across the screen."
+    pt: "Um monitor largo numa mesa escura mostrando um caminho vertical de cinco cartões ligados por setas finas, o primeiro pequeno e o último largo, contornados em verde-menta e o do meio em lilás, com fitas de luz verde-menta e lilás cruzando a tela."
+figures:
+  - image: {en: ./path-in-one-view-en.svg, pt: ./path-in-one-view-pt.svg}
+    section: {en: "The path in one view", pt: "O caminho numa visão"}
+    alt:
+      en: "The path in three bands. The project: product brief, then HLD, LLD and ADRs. Per feature: PRD, spec, tasks. Per task: plan, code, review loop, pull request, merge by risk tier. Part 1 starts at the product brief, part 2 at the tasks, part 3 at the code."
+      pt: "O caminho em três faixas. O projeto: product brief, depois HLD, LLD e ADRs. Por funcionalidade: PRD, spec, tarefas. Por tarefa: plano, código, ciclo de revisão, pull request, merge por faixa de risco. A parte 1 começa no product brief, a parte 2 nas tarefas, a parte 3 no código."
+    caption:
+      en: "The path from the idea to merged code, and where each part of the series starts."
+      pt: "O caminho da ideia ao código integrado, e onde começa cada parte da série."
+  - image: {en: ./project-documents-en.svg, pt: ./project-documents-pt.svg}
+    section: {en: "The project documents", pt: "Os documentos do projeto"}
+    alt:
+      en: "The project's documents: the product brief (what, for whom), the HLD (the parts and why) and the LLD (how each part works), each pointing up to the one before it; the HLD and the LLD pointing to the ADRs (one decision each); the roadmap and the glossary below. One owner per fact: the others point to it."
+      pt: "Os documentos do projeto: o product brief (o quê, para quem), o HLD (as partes e o porquê) e o LLD (como cada parte opera), cada um apontando para o anterior; o HLD e o LLD apontando para os ADRs (uma decisão cada); o roadmap e o glossário embaixo. Cada fato tem um dono: os outros apontam para ele."
+    caption:
+      en: "The project documents, and the rule that keeps them consistent."
+      pt: "Os documentos do projeto, e a regra que os mantém coerentes."

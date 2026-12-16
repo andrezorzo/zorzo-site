@@ -1,6 +1,22 @@
-# A figure of the fixture post notes-on-the-site, closing the section it names in each language.
+# The fixture post notes-on-the-site's cover, subtitle and figures (F05-T12): a raster figure, a diagram and the moving
+# diagram (copies of tools/draw_figures.mjs's output for tests/fixtures/figure-specs/), each closing the section it
+# names in each language.
+subtitle:
+  en: "A fixture post with every body construct, for the browser tests."
+  pt: "Um post de teste com cada construção do corpo, para os testes de navegador."
+cover:
+  image: ./cover.webp
+  alt: {en: "A test cover of ribbons of light", pt: "Uma capa de teste com fitas de luz"}
 figures:
   - image: ./gate.png
     section: {en: The gate, pt: O portão}
     alt: {en: The gate checks every question, pt: O portão confere cada pergunta}
     caption: {en: "The gate, drawn", pt: "O portão, desenhado"}
+  - image: {en: ./answer-flow-en.svg, pt: ./answer-flow-pt.svg}
+    section: {en: The answer, pt: A resposta}
+    alt: {en: "Passages, then claims, then the answer; each claim cites a passage", pt: "Trechos, depois claims, depois a resposta; cada claim cita um trecho"}
+    caption: {en: "From passages to a cited answer", pt: "Dos trechos a uma resposta citada"}
+  - image: {en: ./path-of-a-question-en.svg, pt: ./path-of-a-question-pt.svg}
+    section: {en: What I measured, pt: O que eu medi}
+    alt: {en: "The path of a question: question, gate, agent, search, model, cited answer", pt: "O caminho de uma pergunta: pergunta, portão, agente, busca, modelo, resposta citada"}
+    caption: {en: "The path of a question", pt: "O caminho de uma pergunta"}

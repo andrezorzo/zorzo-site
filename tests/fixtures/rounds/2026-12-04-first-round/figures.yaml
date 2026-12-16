@@ -1,0 +1,9 @@
+# The fixture round's subtitle and figure (F05-T12): a round's figures file sits in its round folder.
+subtitle:
+  en: "A fixture round with a subtitle and one figure."
+  pt: "Uma rodada de teste com subtítulo e uma figura."
+figures:
+  - image: ./measured.png
+    section: {en: What I measured, pt: O que eu medi}
+    alt: {en: "A small test picture", pt: "Uma pequena imagem de teste"}
+    caption: {en: "What was measured", pt: "O que foi medido"}

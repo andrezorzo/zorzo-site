@@ -17,10 +17,12 @@ interface Props {
   ogType: "website" | "article";
   /** the footer's link home; a post page leaves it out, its byline names the author */
   footer?: boolean;
+  /** a post's social preview, its own cover (F05-T12) */
+  ogImage?: { url: string; width: number; height: number; type: string; alt: string };
 }
-const { locale, path, title, description, ogType, footer = true } = Astro.props;
+const { locale, path, title, description, ogType, footer = true, ogImage } = Astro.props;
 ---
-<Base locale={locale} path={path} title={`${title} · ${AUTHOR}`} description={description} ogType={ogType}>
+<Base locale={locale} path={path} title={`${title} · ${AUTHOR}`} description={description} ogType={ogType} ogImage={ogImage}>
   <main class="content blog">
     <BlogBar locale={locale} path={path} />
     <slot />

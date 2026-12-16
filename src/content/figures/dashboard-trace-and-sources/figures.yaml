@@ -1,6 +1,15 @@
-# The figures of the corpus post dashboard-trace-and-sources (zorzo-api F04-T12, recaptured in F02-T38).
+# The figures of the corpus post dashboard-trace-and-sources (zorzo-api F04-T12, recaptured in F02-T38), and its
+# subtitle (F05-T12). The existing captures are retaken per language in F05-T12's capture run.
+subtitle:
+  en: "Every question leaves a trace, the record of how its answer was made, and this is how to read one."
+  pt: "Toda pergunta deixa um trace, o registro de como a resposta foi feita, e é assim que se lê um."
+cover:
+  image: ./cover.webp
+  alt:
+    en: "A wide monitor on a dark desk showing a timeline of mint, blue and lilac bars stepping down to the right, a list of rows with mint and amber tags beside it and two lists below, with ribbons of mint and lilac light sweeping across the screen."
+    pt: "Um monitor largo numa mesa escura mostrando uma linha do tempo de barras verde-menta, azuis e lilás descendo em degraus para a direita, uma lista de linhas com etiquetas verde-menta e âmbar ao lado e duas listas abaixo, com fitas de luz verde-menta e lilás cruzando a tela."
 figures:
-  - image: ./trace-header-claims.png
+  - image: {en: ./trace-header-claims-en.png, pt: ./trace-header-claims-pt.png}
     section: {en: "Claims", pt: "Claims"}
     alt:
       en: "The top of a trace page on a phone: the header with the outcome, question, total time, cost, language, intent and corpus version, then the claims with their verdicts and the numbers of the sources they cite."
@@ -8,7 +17,7 @@ figures:
     caption:
       en: "A trace's header and claims. Example data from a local test database, not the live site."
       pt: "Cabeçalho e claims de um trace. Dados de exemplo de um banco de teste local, não do site no ar."
-  - image: ./trace-timeline.png
+  - image: {en: ./trace-timeline-en.png, pt: ./trace-timeline-pt.png}
     section: {en: "Timeline", pt: "Linha do tempo"}
     alt:
       en: "The timeline of the same trace on a phone: one row per step with its bar on the total time, its time, its model and provider or no model call, tokens and cost, the answer step marked fallback with its reason."
@@ -16,3 +25,11 @@ figures:
     caption:
       en: "A trace's timeline. Example data from a local test database, not the live site."
       pt: "A linha do tempo de um trace. Dados de exemplo de um banco de teste local, não do site no ar."
+  - image: {en: ./sources-found-en.png, pt: ./sources-found-pt.png}
+    section: {en: "Sources found", pt: "Fontes encontradas"}
+    alt:
+      en: "The sources found of the same trace on a phone: four passages, the three cited ones numbered in brackets, each with its document and heading, its text, its similarity and its rerank score, and a note below saying what each score means."
+      pt: "As fontes encontradas do mesmo trace no celular: quatro trechos, os três citados numerados entre colchetes, cada um com o documento e o título, o texto, a similaridade e o score de rerank, e uma nota abaixo dizendo o que cada score significa."
+    caption:
+      en: "A trace's sources and their scores. Example data from a local test database, not the live site."
+      pt: "As fontes de um trace e seus scores. Dados de exemplo de um banco de teste local, não do site no ar."

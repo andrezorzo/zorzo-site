@@ -6,9 +6,10 @@
 // Run with: npm run test:build
 
 import assert from "node:assert/strict";
-import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { after, before, describe, test } from "node:test";
+import { OG_IMAGE_MAX_BYTES } from "../../src/lib/figures.mjs";
 import { FAILURE_KINDS, STAGES } from "../../src/lib/results.mjs";
 import { astro, byId, cells, cleanUp, commitApi, dds, DOMAIN, dts, edit, editResults, FIRST, fixtureApi, fixtureFigures, fixtureRounds, links, page, resultsOf, ROOT, SECOND, startTags, textOf } from "./helpers.mjs";
 
@@ -28,6 +29,16 @@ function ownText(locale, urlPath) {
 }
 
 after(() => cleanUp());
+
+/** A JPEG's size, from its first start-of-frame marker. */
+function jpegSize(bytes) {
+  for (let i = 2; i < bytes.length;) {
+    const marker = bytes[i + 1], length = bytes.readUInt16BE(i + 2);
+    if (marker >= 0xc0 && marker <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(marker)) return { height: bytes.readUInt16BE(i + 5), width: bytes.readUInt16BE(i + 7) };
+    i += 2 + length;
+  }
+  return {};
+}
 
 describe("the fixture site", () => {
   let out, api;
@@ -340,6 +351,8 @@ describe("the Markdown rules", () => {
       "###### deep heading",
     ].join("\n\n")}\n`);
     const rounds = fixtureRounds([FIRST]);
+    // the Markdown rules only: the round's figure (F05-T12) is the figures tests'
+    rmSync(path.join(rounds, FIRST, "figures.yaml"));
     const postFile = path.join(rounds, FIRST, "post-en.md");
     writeFileSync(postFile, `${readFileSync(postFile, "utf8")}\n> Quoted.\n>\n> > Nested.\n\nSome \`inline <b>code</b>\` here.\n\n\`\`\`js title="x.js"\ncode <i>block</i>\n\`\`\`\n\n![alt words](https://github.com/x.png)\n\n| A | B |\n| --- | ---: |\n| 1 | 2 |\n\n##### five\n`);
     // a value that misses its target, for the results test below, so one build serves both
@@ -440,16 +453,27 @@ describe("corpus posts", () => {
     }
   });
 
+  // F05-T12: the fixture post has three figures, a PNG, a diagram and the moving diagram, one per section
+  const SVG_FIGURES = {
+    en: [["The answer", "the-answer", "Passages, then claims, then the answer; each claim cites a passage", "Claims"],
+      ["What I measured", "what-i-measured", "The path of a question: question, gate, agent, search, model, cited answer", "Cited answer"]],
+    pt: [["A resposta", "a-resposta", "Trechos, depois claims, depois a resposta; cada claim cita um trecho", "Claims"],
+      ["O que eu medi", "o-que-eu-medi", "O caminho de uma pergunta: pergunta, portão, agente, busca, modelo, resposta citada", "Resposta citada"]],
+  };
+
   test("a figure from zorzo-site closes its section in each language", () => {
     for (const locale of ["en", "pt"]) {
       const html = page(out, at(locale, NOTES)), want = POST[locale];
       const figures = [...html.matchAll(/<figure\b[\s\S]*?<\/figure>/g)];
-      assert.equal(figures.length, 1, `one figure on ${at(locale, NOTES)}`);
+      assert.equal(figures.length, 3, `three figures on ${at(locale, NOTES)}`);
       const [img] = startTags(figures[0][0]).filter(({ tag }) => tag === "img");
       assert.equal(img.attrs.alt, want.alt);
       assert.match(img.attrs.width, /^\d+$/);
       assert.match(img.attrs.height, /^\d+$/);
       assert.equal(img.attrs.loading, "lazy");
+      assert.equal(img.attrs.decoding, "async");
+      assert.equal(img.attrs.sizes, "(min-width: 30rem) 30rem, 100vw");
+      assert.match(img.attrs.srcset, /^\/_astro\/\S+\.webp \d+w/, "the raster figure's srcset is WebP under /_astro/");
       assert.ok(textOf(figures[0][0]).includes(want.caption));
       const at_ = figures[0].index;
       const gate = html.indexOf(`<h2 id="${want.gateId}">${want.gate}</h2>`), next = html.indexOf(`<h2 id="${want.nextId}">${want.next}</h2>`);
@@ -460,6 +484,63 @@ describe("corpus posts", () => {
       const file = readFileSync(path.join(api.dir, DOMAIN, "corpus", `notes-on-the-site-${lang}.md`), "utf8");
       assert.ok(!file.includes("gate.png") && !file.includes("!["), "the corpus file holds no image");
     }
+  });
+
+  test("an SVG figure is inlined with its alt text as its label", () => {
+    for (const locale of ["en", "pt"]) {
+      const html = page(out, at(locale, NOTES));
+      const figures = [...html.matchAll(/<figure\b[\s\S]*?<\/figure>/g)].slice(1);
+      SVG_FIGURES[locale].forEach(([heading, headingId, alt, label], i) => {
+        const [figure, index] = [figures[i][0], figures[i].index];
+        assert.ok(!/<img\b/.test(figure), `${heading}: no <img>, the SVG itself`);
+        const [svg] = startTags(figure).filter(({ tag }) => tag === "svg");
+        assert.equal(svg.attrs.role, "img");
+        assert.equal(svg.attrs["aria-label"], alt);
+        assert.ok(textOf(figure).includes(label), `${heading}: its labels are text in the page's language`);
+        assert.ok(html.indexOf(`<h2 id="${headingId}">${heading}</h2>`) < index, `${heading}: after its section's heading`);
+      });
+      // the moving one has its replay button, hidden, and the page its motion script
+      assert.match(figures[1][0], /<button type="button" class="figure-replay" hidden>/);
+      assert.ok(!/class="figure-replay"/.test(figures[0][0]), "a still diagram has no replay button");
+      assert.match(html, /<script[^>]*src="\/_astro\/[^"]+\.js"|<script type="module">[\s\S]*?beginElement/, "the page has the motion script");
+    }
+  });
+
+  test("a round post's figure closes its section in each language", () => {
+    for (const [locale, heading, id, caption, subtitle] of [
+      ["en", "What I measured", "what-i-measured", "What was measured", "A fixture round with a subtitle and one figure."],
+      ["pt", "O que eu medi", "o-que-eu-medi", "O que foi medido", "Uma rodada de teste com subtítulo e uma figura."],
+    ]) {
+      const html = page(out, at(locale, `/blog/${FIRST}/`));
+      const [figure] = [...html.matchAll(/<figure\b[\s\S]*?<\/figure>/g)];
+      assert.ok(figure, `${at(locale, `/blog/${FIRST}/`)} has its figure`);
+      assert.ok(textOf(figure[0]).includes(caption));
+      assert.ok(html.indexOf(`<h2 id="${id}">${heading}</h2>`) < figure.index);
+      assert.ok(figure.index < html.indexOf('<section class="post-results">'), "before the measurements");
+      assert.ok(textOf(/<p class="post-subtitle">[\s\S]*?<\/p>/.exec(html)[0]) === subtitle);
+      assert.match(html, /data-cover="default"/);
+    }
+  });
+
+  test("a post's cover is its og:image", () => {
+    for (const [locale, alt] of [["en", "A test cover of ribbons of light"], ["pt", "Uma capa de teste com fitas de luz"]]) {
+      const html = page(out, at(locale, NOTES));
+      const meta = Object.fromEntries([...html.matchAll(/<meta property="(og:image[^"]*)" content="([^"]*)">/g)].map(([, k, v]) => [k, v]));
+      assert.match(meta["og:image"] ?? "", /^https:\/\/zorzo\.dev\.br\/_astro\/\S+\.jpg$/);
+      assert.equal(meta["og:image:width"], "1200");
+      assert.equal(meta["og:image:height"], "630");
+      assert.equal(meta["og:image:type"], "image/jpeg");
+      assert.equal(meta["og:image:alt"], alt);
+      const file = path.join(out, new URL(meta["og:image"]).pathname);
+      const bytes = readFileSync(file);
+      assert.ok(bytes.length <= OG_IMAGE_MAX_BYTES, `${file} is ${bytes.length} bytes`);
+      assert.deepEqual([bytes[0], bytes[1]], [0xff, 0xd8], "a JPEG");
+      const { width, height } = jpegSize(bytes);
+      assert.deepEqual([width, height], [1200, 630]);
+      assert.match(html, /data-cover="own"/);
+    }
+    // a page without its own cover has none
+    for (const urlPath of [`/blog/${FIRST}/`, "/blog/built-one/"]) assert.doesNotMatch(page(out, urlPath), /og:image/);
   });
 
   test("a series shows its name and links its parts in order in each language", () => {

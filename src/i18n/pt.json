@@ -99,6 +99,8 @@
     "notMeasured": "não medida",
     "none": "nenhuma",
     "kinds": { "rate_limited": "limite de taxa", "timeout": "tempo esgotado", "empty": "vazia", "schema_miss": "fora do schema", "other": "outra" },
-    "decimal": ","
+    "decimal": ",",
+    "cover": { "defaultAlt": "Fitas de luz verde-menta e lilás sobre um fundo escuro" },
+    "figure": { "replay": "Reproduzir de novo" }
   }
 }

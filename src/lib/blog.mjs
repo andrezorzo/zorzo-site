@@ -2,7 +2,7 @@
 // language and its results files; and the corpus posts (zorzo-api F04-T09), one per pair, with its series and its
 // figures. The content sync has already refused anything that breaks a rule.
 
-import { getCollection, getEntry } from "astro:content";
+import { getCollection } from "astro:content";
 import { slugOf } from "./slug.mjs";
 import { byText } from "./sort.mjs";
 
@@ -92,10 +92,31 @@ export async function seriesPaths(locale) {
   return (await seriesList()).map((series) => ({ params: { series: series.slug }, props: { series, locale } }));
 }
 
-/** A corpus post's figures, in page order: [{ image, section: { en, pt }, alt: { en, pt }, caption? }]. */
-export async function figuresOf(slug) {
-  return (await getEntry("figures", `${slug}/figures.yaml`))?.data.figures ?? [];
+let figuresFiles;   // folder → figures file data, from both collections; built once per build, on each call in dev
+
+/** Every figures file's data, by its folder (a round's or a corpus post's): read once, not per page. */
+async function figuresByFolder() {
+  if (figuresFiles && !import.meta.env.DEV) return figuresFiles;
+  // whole collections, not getEntry, which warns at build for every post without a file in one of the two
+  const entries = (await Promise.all([getCollection("roundFigures"), getCollection("figures")])).flat();
+  figuresFiles = new Map(entries.map((entry) => [folderOf(entry.id), entry.data]));
+  return figuresFiles;
 }
+
+/**
+ * What zorzo-site adds to a post (F05-T12) in the page's language, from its figures file, a corpus post's or, when
+ * `slug` is a round, the round's: { subtitle?, cover?, figures }, `subtitle` the locale's text, `cover` { image, alt }
+ * with the locale's alt, `figures` in page order ([] without a file), each { image, section, alt, caption } with
+ * `image` one for both languages or { en, pt } (imageFor). An SVG's image is its file's absolute path, a raster's its
+ * ImageMetadata (astro:assets).
+ */
+export async function figuresOf(slug, locale) {
+  const { subtitle, cover, figures = [] } = (await figuresByFolder()).get(slug) ?? {};
+  return { subtitle: subtitle?.[locale], cover: cover && { image: cover.image, alt: cover.alt[locale] }, figures };
+}
+
+/** An image of a figures file in a language: the file itself, or its `locale` file when it has one per language. */
+export const imageFor = (image, locale) => (image && typeof image === "object" && "en" in image && "pt" in image ? image[locale] : image);
 
 /**
  * getStaticPaths for a locale's blog pages, /blog/<slug>/: the rounds and the corpus posts. Their slugs never

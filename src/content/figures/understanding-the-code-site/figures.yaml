@@ -1,0 +1,44 @@
+# The subtitle and figures of the corpus post understanding-the-code-site (F05-T12): two diagrams drawn by
+# tools/draw_figures.mjs from tools/figures/understanding-the-code-site/, and two captures taken by
+# tools/capture_figures.mjs in F05-T12's capture run, each closing the section it names.
+subtitle:
+  en: "zorzo-site, the front: a static Astro build, the blog, the 3D brain, the interface and the edge."
+  pt: "O zorzo-site, a frente: um build estático do Astro, o blog, o cérebro 3D, a interface e a borda."
+cover:
+  image: ./cover.webp
+  alt:
+    en: "A wide monitor on a dark desk showing a browser window with a glowing brain of points of light on the left and, on the right, file icons flowing through a funnel into finished pages, with ribbons of mint and lilac light sweeping across the screen."
+    pt: "Um monitor largo numa mesa escura mostrando uma janela de navegador com um cérebro brilhante de pontos de luz à esquerda e, à direita, ícones de arquivo passando por um funil e saindo como páginas prontas, com fitas de luz verde-menta e lilás cruzando a tela."
+figures:
+  - image: {en: ./static-build-en.svg, pt: ./static-build-pt.svg}
+    section: {en: "A static build", pt: "Um build estático"}
+    alt:
+      en: "Two sources, zorzo-api's domain folder and zorzo-site's pages, components and i18n, go into one static Astro build, which writes English at the root and Portuguese under /pt/ to Cloudflare Pages; a dashed deploy hook from zorzo-api starts the build."
+      pt: "Duas fontes, a pasta do domínio do zorzo-api e as páginas, componentes e i18n do zorzo-site, entram num build estático do Astro, que grava inglês na raiz e português sob /pt/ para o Cloudflare Pages; uma seta tracejada do zorzo-api dispara o build."
+    caption:
+      en: "Two sources, one static build per language."
+      pt: "Duas fontes, um build estático por idioma."
+  - image: {en: ./brain-en.png, pt: ./brain-pt.png}
+    section: {en: "The brain", pt: "O cérebro"}
+    alt:
+      en: "The brain alone on a phone, the page's other layers hidden: a surface of small mint and lilac points, brighter where the corpus's passages sit, and the labels of its areas, each with a lit point and a short leader line: how this site works, how this was built, résumé, blog, how the site is evaluated, projects and contact."
+      pt: "O cérebro sozinho no celular, sem as outras camadas da página: uma superfície de pequenos pontos verde-menta e lilás, mais claros onde ficam os trechos do corpus, e os rótulos das suas áreas, cada um com um ponto aceso e uma linha curta: como este site funciona, como este site foi feito, currículo, blog, como o site é avaliado, projetos e contato."
+    caption:
+      en: "The brain and its lit points. The site built locally, with the points from a local ingest of the real corpus; not the live site. 3D brain: Nevit Dilmen, NIH 3D, CC BY-SA 4.0."
+      pt: "O cérebro e seus pontos acesos. O site construído localmente, com os pontos de uma ingestão local do corpus real; não o site no ar. Cérebro 3D: Nevit Dilmen, NIH 3D, CC BY-SA 4.0."
+  - image: {en: ./answer-panel-en.png, pt: ./answer-panel-pt.png}
+    section: {en: "The interface", pt: "A interface"}
+    alt:
+      en: "The answer panel on a phone after the question which AWS services he has used: the answer with the numbers of the sources each claim cites, one claim struck through and marked removed as not supported by the sources, the line saying his certifications are not in the sources, and the two sources below, each with its document and heading, an excerpt and its link."
+      pt: "O painel de resposta no celular depois da pergunta sobre quais serviços da AWS ele já usou: a resposta, em inglês, com os números das fontes que cada afirmação cita, uma afirmação riscada e marcada como removida por as fontes não a sustentarem, a linha dizendo que as certificações dele não estão nas fontes, e as duas fontes abaixo, cada uma com o documento e o título, um trecho e o link."
+    caption:
+      en: "The answer panel with its claims and sources. The site built locally, answered by a recorded example stream over the browser tests' fixture corpus; not the live site."
+      pt: "O painel de resposta com as afirmações e as fontes. O site construído localmente, respondido por um stream de exemplo gravado sobre o corpus de teste dos testes de navegador; a resposta de exemplo está em inglês; não o site no ar."
+  - image: {en: ./edge-routes-en.svg, pt: ./edge-routes-pt.svg}
+    section: {en: "The edge", pt: "A borda"}
+    alt:
+      en: "A request to the one origin meets _routes.json, the prefixes that run code: /api/, /dash/ and /data/ go to a function (functions/ importing edge/), which answers 503, unwired, until the backend is wired; any other path is a static file that runs nothing."
+      pt: "Uma requisição à única origem passa pelo _routes.json, os prefixos que rodam código: /api/, /dash/ e /data/ vão a uma função (functions/ importando edge/), que responde 503, unwired, até o backend ser ligado; outro caminho é um arquivo estático que não roda nada."
+    caption:
+      en: "Which paths run code at the edge, and which are static files."
+      pt: "Quais caminhos rodam código na borda e quais são arquivos estáticos."

@@ -7,9 +7,10 @@
 // Run with: npm run test:build
 
 import assert from "node:assert/strict";
-import { copyFileSync, cpSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, cpSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { after, before, describe, test } from "node:test";
+import { svgFindings } from "../../src/lib/figures.mjs";
 import { astro, cleanUp, dds, DOMAIN, edit, editResults, FIRST, fixtureApi, fixtureFigures, fixtureRounds, page, ROOT, tempDir } from "./helpers.mjs";
 
 after(() => cleanUp());
@@ -75,7 +76,12 @@ describe("a post", () => {
   }
 
   test("refuses a TOML front matter", () => {
-    refuses((r) => writeFileSync(post(r, "en"), '+++\ntitle = "Which model routes the questions"\ndate = 2026-12-04\nlang = "en"\nreviewed_by_owner = true\n+++\nText.\n'), "post-en.md", "the front matter must be YAML");
+    // the round's figures file goes too, or its section check (the new text has no heading of a figure's section)
+    // could be the one to report: the collections sync in parallel
+    refuses((r) => {
+      rmSync(path.join(r, FIRST, "figures.yaml"));
+      writeFileSync(post(r, "en"), '+++\ntitle = "Which model routes the questions"\ndate = 2026-12-04\nlang = "en"\nreviewed_by_owner = true\n+++\nText.\n');
+    }, "post-en.md", "the front matter must be YAML");
   });
 
   test("refuses raw HTML in a text", () => {
@@ -284,15 +290,27 @@ describe("a corpus post", () => {
   });
 
   test("refuses a corpus post without its other language", () => {
-    refusesPosts(({ corpus }) => rmSync(corpus("notes-on-the-site-pt.md")), "notes-on-the-site-en.md");
+    // its figures folder goes too, or the figures check (a folder without its post) could be the one to report
+    refusesPosts(({ corpus, figures }) => {
+      rmSync(path.join(figures, "notes-on-the-site"), { recursive: true });
+      rmSync(corpus("notes-on-the-site-pt.md"));
+    }, "notes-on-the-site-en.md");
   });
 
   test("refuses a corpus post whose twin isn't a post", () => {
-    refusesPosts(({ corpus }) => edit(corpus("notes-on-the-site-pt.md"), "kind: post", "kind: site_doc"), "notes-on-the-site-en.md");
+    // its figures folder goes too, or the figures check (a folder without its post) could be the one to report
+    refusesPosts(({ corpus, figures }) => {
+      rmSync(path.join(figures, "notes-on-the-site"), { recursive: true });
+      edit(corpus("notes-on-the-site-pt.md"), "kind: post", "kind: site_doc");
+    }, "notes-on-the-site-en.md");
   });
 
   test("refuses a corpus post named like a round", () => {
-    refusesPosts(({ corpus }) => rebase(corpus, "notes-on-the-site", FIRST), FIRST);
+    // its figures folder goes too, or the figures check (a folder without its post) could be the one to report
+    refusesPosts(({ corpus, figures }) => {
+      rmSync(path.join(figures, "notes-on-the-site"), { recursive: true });
+      rebase(corpus, "notes-on-the-site", FIRST);
+    }, FIRST);
   });
 });
 
@@ -347,18 +365,167 @@ describe("a series page's path", () => {
   }
 });
 
+// F05-T12, AC2 step 2: the figures file's cover, subtitle and figures, and its SVG rules (docs/lld.md, "Blog",
+// "Figures"). Each case changes one thing in the fixture figures (tests/fixtures/figures/notes-on-the-site/) or the
+// fixture round's figures file, and expects the sync to refuse it naming the file and, where there is one, the figure.
 describe("a post's figures", () => {
   const FIGURES = "notes-on-the-site/figures.yaml";
-  const figuresFile = (figures) => path.join(figures, "notes-on-the-site", "figures.yaml");
-  for (const [id, change] of [
-    ["a section the post doesn't have in one language", (f) => edit(figuresFile(f), "pt: O portão}", "pt: A porta}")],
-    ["a missing image file", (f) => rmSync(path.join(f, "notes-on-the-site", "gate.png"))],
-    ["an empty alt text", (f) => edit(figuresFile(f), "en: The gate checks every question,", "en: \"\",")],
-    ["a folder that names no corpus post", (f) => renameSync(path.join(f, "notes-on-the-site"), path.join(f, "no-such-post"))],
+  const dir = (f) => path.join(f, "notes-on-the-site");
+  const figuresFile = (f) => path.join(dir(f), "figures.yaml");
+  const svg = (f, name) => path.join(dir(f), name);
+  const DIAGRAM = "answer-flow-en.svg", MOVING = "path-of-a-question-en.svg";
+  /** A WebP of this size written as the fixture's cover. */
+  const coverOf = (width, height) => async (f) => {
+    const { default: sharp } = await import("sharp");
+    await sharp({ create: { width, height, channels: 3, background: "#0F1626" } }).webp().toFile(path.join(dir(f), "cover.webp"));
+  };
+  const svgCover = (extra) => (f) => {
+    writeFileSync(path.join(dir(f), "cover.svg"), `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080"><rect width="1920" height="1080"/>${extra}</svg>`);
+    edit(figuresFile(f), "image: ./cover.webp", "image: ./cover.svg");
+  };
+  for (const [id, change, figure] of [
+    ["a section the post doesn't have in one language", (f) => edit(figuresFile(f), "pt: O portão}", "pt: A porta}"), "figure 1"],
+    ["a missing caption", (f) => edit(figuresFile(f), '    caption: {en: "The gate, drawn", pt: "O portão, desenhado"}\n', ""), "figure 1"],
+    ["an empty alt text", (f) => edit(figuresFile(f), "en: The gate checks every question,", "en: \"\","), "figure 1"],
+    ["an empty caption in one language", (f) => edit(figuresFile(f), 'pt: "O portão, desenhado"', 'pt: ""'), "figure 1"],
+    ["a missing image file", (f) => rmSync(path.join(dir(f), "gate.png")), "figure 1"],
+    ["an image file of another type", (f) => writeFileSync(path.join(dir(f), "gate.png"), "not a picture"), "figure 1"],
+    ["an image of a type the page can't show", (f) => { copyFileSync(path.join(dir(f), "gate.png"), path.join(dir(f), "gate.gif")); edit(figuresFile(f), "./gate.png", "./gate.gif"); }, "figure 1"],
+    ["a per-language image with one language missing", (f) => edit(figuresFile(f), "{en: ./answer-flow-en.svg, pt: ./answer-flow-pt.svg}", "{en: ./answer-flow-en.svg}"), "figure 2"],
+    ["an SVG figure with a script", (f) => edit(svg(f, DIAGRAM), "</svg>", "<script>alert(1)</script></svg>"), "figure 2"],
+    ["an SVG figure with a foreignObject", (f) => edit(svg(f, DIAGRAM), "</svg>", "<foreignObject><p>x</p></foreignObject></svg>"), "figure 2"],
+    ["an SVG figure with a style element", (f) => edit(svg(f, DIAGRAM), "</svg>", "<style>text{fill:red}</style></svg>"), "figure 2"],
+    ["an SVG figure with an on… attribute", (f) => edit(svg(f, DIAGRAM), "<svg ", '<svg onload="go()" '), "figure 2"],
+    ["an SVG figure with an outside href", (f) => edit(svg(f, DIAGRAM), "</svg>", '<use href="https://evil.example/a.svg#x"/></svg>'), ["figure 2", "a reference https://evil.example/a.svg#x"]],
+    ["an SVG figure with an outside url(", (f) => edit(svg(f, DIAGRAM), 'fill="url(#notes-on-the-site-answer-flow-bg)"', 'fill="url(https://evil.example/a.svg#bg)"'), "figure 2"],
+    ["an SVG figure with an id without the file's prefix", (f) => edit(svg(f, DIAGRAM), "</svg>", '<g id="other"/></svg>'), "figure 2"],
+    ["an SVG figure with no viewBox", (f) => edit(svg(f, DIAGRAM), ' viewBox="0 0 400 150"', ""), "figure 2"],
+    ["an SVG figure wider than DIAGRAM_MAX_WIDTH", (f) => edit(svg(f, DIAGRAM), 'viewBox="0 0 400 150"', 'viewBox="0 0 401 150"'), "figure 2"],
+    ["an SVG figure with a font size under DIAGRAM_MIN_FONT", (f) => edit(svg(f, DIAGRAM), 'font-size="14"', 'font-size="13"'), "figure 2"],
+    ["an SVG figure over FIGURE_SVG_MAX_BYTES", (f) => edit(svg(f, DIAGRAM), "</svg>", `<!-- ${"x".repeat(41_000)} --></svg>`), "figure 2"],
+    // the scan parses the SVG as the page's HTML parser reads it inlined (parse5): "/" separates attributes, names are
+    // lower-cased, and any parse error, such as a duplicate attribute, is refused
+    // (no XML parser reads it, so the image read refuses it before the scan, which svgFindings would refuse too)
+    ["an SVG root with an on… attribute after a slash", (f) => edit(svg(f, DIAGRAM), "<svg ", "<svg/onload=alert(1) "), "figure 2"],
+    ["a script element with a slash after its name", (f) => edit(svg(f, DIAGRAM), "</svg>", "<script/x>alert(1)</script></svg>"), ["figure 2", "a <script> element"]],
+    ["an element with an on… attribute after a slash", (f) => edit(svg(f, DIAGRAM), '<g class="dg-arrow', '<g/onclick=alert(1) class="dg-arrow'), ["figure 2", "an onclick attribute on <g>"]],
+    ["a lower-case repeatdur", (f) => edit(svg(f, MOVING), 'begin="indefinite"', 'begin="indefinite" repeatdur="indefinite"'), ["figure 3", 'with repeatDur="indefinite"']],
+    ["a duplicate begin", (f) => edit(svg(f, MOVING), 'begin="indefinite"', 'begin="indefinite" begin="0s"'), ["figure 3", "duplicate-attribute"]],
+    ["an <Animate> that starts on its own", (f) => edit(svg(f, MOVING), "</svg>", '<Animate href="#notes-on-the-site-path-of-a-question-dot" attributeName="opacity" to="1" begin="0s" dur="1s"/></svg>'), ["figure 3", 'begin="0s"']],
+    ["an animation that rewrites a link", (f) => edit(svg(f, MOVING), "</svg>", '<a><set attributeName="href" to="javascript:alert(1)" begin="indefinite" dur="1s"/></a></svg>'), ["figure 3", "an <a> element", "changes href"]],
+    ["CSS that loads a file without url(", (f) => edit(svg(f, DIAGRAM), "<svg ", `<svg style="fill:image-set('https://x/p.png' 1x)" `), ["figure 2", "a style attribute on <svg>"]],
+    ["a figure path out of its post folder", (f) => {
+      copyFileSync(svg(f, DIAGRAM), path.join(f, DIAGRAM));
+      edit(figuresFile(f), "./answer-flow-en.svg", "../answer-flow-en.svg");
+    }, ["figure 2", "../answer-flow-en.svg is outside its post folder"]],
+    ["a figure that is a symbolic link out of its post folder", (f) => {
+      copyFileSync(svg(f, DIAGRAM), path.join(f, DIAGRAM));
+      rmSync(svg(f, DIAGRAM));
+      symlinkSync(path.join(f, DIAGRAM), svg(f, DIAGRAM));
+    }, ["figure 2", "./answer-flow-en.svg is outside its post folder"]],
+    ["an animation that starts on its own", (f) => edit(svg(f, MOVING), 'begin="indefinite"', 'begin="0s"'), ["figure 3", 'begin="0s"']],
+    ["an animation with no begin", (f) => edit(svg(f, MOVING), ' begin="indefinite"', ""), ["figure 3", "(no begin)"]],
+    ["an animation with a syncbase begin, even on its own ids", (f) => edit(svg(f, MOVING), 'calcMode="discrete" begin="indefinite"', 'calcMode="discrete" begin="notes-on-the-site-path-of-a-question-run.begin+1s"'), ["figure 3", "<animate> whose begin isn't \"indefinite\""]],
+    ["an animation with a repeatDur", (f) => edit(svg(f, MOVING), 'begin="indefinite"', 'begin="indefinite" repeatDur="60s"'), ["figure 3", 'with repeatDur="60s"']],
+    ["an animation with an end", (f) => edit(svg(f, MOVING), 'begin="indefinite"', 'begin="indefinite" end="60s"'), ["figure 3", 'with end="60s"']],
+    ["an animation whose repeatCount is no number", (f) => edit(svg(f, MOVING), 'begin="indefinite"', 'begin="indefinite" repeatCount="abc"'), ["figure 3", 'repeatCount="abc"']],
+    ["an <animateMotion> with no dur (it would never end)", (f) => edit(svg(f, MOVING), 'begin="indefinite" dur="4.2s" fill="freeze" path=', 'begin="indefinite" fill="freeze" path='), ["figure 3", "an <animateMotion> with no dur"]],
+    ["an <animateMotion> with a zero dur (it would never end either)", (f) => edit(svg(f, MOVING), 'begin="indefinite" dur="4.2s" fill="freeze" path=', 'begin="indefinite" dur="0s" fill="freeze" path='), ["figure 3", "a dur of zero"]],
+    ["an animation that ends after MOTION_MAX_SECONDS", (f) => writeFileSync(svg(f, MOVING), readFileSync(svg(f, MOVING), "utf8").replaceAll('dur="4.2s"', 'dur="5.5s"')), "figure 3"],
+    ["a cover with an empty alt text", (f) => edit(figuresFile(f), 'en: "A test cover of ribbons of light"', 'en: ""'), "cover"],
+    ["a cover whose image is missing", (f) => rmSync(path.join(dir(f), "cover.webp")), "cover"],
+    ["a raster cover under 1344 × 756", coverOf(1280, 720), "1344 × 756"],
+    ["a raster cover off 16:9", coverOf(1344, 800), "16:9"],
+    ["an SVG cover, even a clean one (a cover is the og:image's raster source)", svgCover(""), ["cover", "cover.svg is an SVG"]],
+    ["an empty subtitle in one language", (f) => edit(figuresFile(f), 'pt: "Um post de teste com cada construção do corpo, para os testes de navegador."', 'pt: ""'), "subtitle"],
+    ["a subtitle over SUBTITLE_MAX_CHARS", (f) => edit(figuresFile(f), 'en: "A fixture post with every body construct, for the browser tests."', `en: "${"word ".repeat(33)}"`), "subtitle"],
+    ["a figures file with no subtitle, cover or figures", (f) => writeFileSync(figuresFile(f), "notes: nothing here\n"), "subtitle, a cover or figures"],
+    ["a folder that names no corpus post", (f) => {
+      // a subtitle only, so no image's id prefix (which names the folder) is refused first
+      writeFileSync(figuresFile(f), 'subtitle: {en: "A subtitle", pt: "Um subtítulo"}\n');
+      renameSync(dir(f), path.join(f, "no-such-post"));
+    }, "names no corpus post"],
   ]) {
-    test(`refuses ${id}`, () => {
+    test(`refuses ${id}`, async () => {
       const name = id.startsWith("a folder") ? "no-such-post/figures.yaml" : FIGURES;
-      refusesPosts(({ figures }) => change(figures), name);
+      const changed = fixtureApi({ posts: true }), figures = fixtureFigures();
+      await change(figures);
+      const result = astro("sync", { rounds: fixtureRounds(), api: changed.dir, figures });
+      assert.notEqual(result.status, 0, `expected a refusal:\n${result.output}`);
+      for (const text of [name, figure].flat()) assert.ok(result.output.includes(text), `the error names ${text}:\n${result.output}`);
     });
   }
+
+  test("the scan itself refuses <svg/onload=…>, which the image read refuses first", () => {
+    const findings = svgFindings('<svg/onload=alert(1) viewBox="0 0 10 10"></svg>', "x.svg");
+    assert.ok(findings.includes("x.svg: an onload attribute on <svg>"), findings.join("\n"));
+  });
+
+  // markup that breaks out of the SVG, or hides a tag or attribute from a scan that doesn't parse as the page does,
+  // each added to the fixture diagram; svgFindings directly, as the image read refuses some of them first
+  const clean = readFileSync(path.join(ROOT, "tests/fixtures/figures/notes-on-the-site", DIAGRAM), "utf8");
+  for (const [payload, why] of [
+    ["<scr<?xml?>ipt>alert(1)</scr<?xml?>ipt>", "a <scr<?xml?> element"],
+    ["<?xml <!-- ?><image href=//evil/><!-- -->", "an <image> element"],
+    ["<p/><iframe src=javascript:alert(1)>", "an HTML <iframe> element"],
+    ["<title><iframe src=javascript:alert(1)></title>", "an HTML <iframe> element"],
+    ['<desc><iframe srcdoc="&lt;script&gt;alert(1)&lt;/script&gt;"></desc>', "an HTML <iframe> element"],
+    ["<span/><meta http-equiv=refresh content=0;url=https://evil/>", "an HTML <meta> element"],
+    ["<image b=\u00a0' href=https://evil/p.png '/>", "a reference https://evil/p.png"],
+    [`</g a="<b c='"><image href="https://evil/p.png"/><g d="'"/>`, "a reference https://evil/p.png"],
+    ["<!-->", "abrupt-closing-of-empty-comment"],
+    ["<!-- x --!>", "incorrectly-closed-comment"],
+    ["<title><![CDATA[><iframe src=javascript:alert(1)>]]></title>", "an HTML <iframe> element"],
+    ['<text class="dg-s" x="1" y="20" font-size="14"><![CDATA[<b>]]></text>', "a CDATA section"],
+    ['<g style="animation: blink 1s infinite"/>', "a style attribute on <g>"],
+    ['<animate to="javascript:1" begin="indefinite"/>', "names no attributeName"],
+    ['<svg:animate attributeName="opacity" begin="indefinite" dur="1s"/>', "a <svg:animate> element"],
+    ['<g xml:base="https://evil/"/>', "a xml:base attribute on <g>"],
+    ['<set attributeName="opacity" to="1" begin="indefinite" dur="1s"/>', "a <set> element"],
+    ['<svg viewBox="0 0 10 10"/>', "a <svg> element"],
+  ]) {
+    test(`the scan refuses ${JSON.stringify(payload)}`, () => {
+      const findings = svgFindings(clean.replace("</svg>", `${payload}</svg>`), "x.svg");
+      assert.ok(findings.some((f) => f.includes(why)), `expected "${why}":\n${findings.join("\n")}`);
+    });
+  }
+  test("the scan refuses text before the <svg> root, a second root and markup the parser drops", () => {
+    for (const [text, why] of [[`hi${clean}`, "outside a <text> element"], [`${clean}${clean}`, "no single <svg> element"], [`<!DOCTYPE html>${clean}`, "markup the parser drops"],
+      [clean.replace("</svg>", "<g><!DOCTYPE x></g></svg>"), "markup the parser drops"], [clean.replace("</svg>", "</p></svg>"), "markup the parser drops"],
+      // an element left open has no end tag: what it holds is still checked
+      [clean.replace("</svg>", "<g></bogus><!DOCTYPE x></svg>"), "markup the parser drops"], [clean.replace("</svg>", "</bogus>"), "markup inside text"],
+      // markup dropped between two runs of text leaves one merged text node, its source holding the `<`
+      [clean.replace("</svg>", '<text class="dg-s" x="1" y="20" font-size="14">a</bogus>b<!DOCTYPE html>c</text></svg>'), "markup inside text"],
+      [clean.replace("</svg>", "<g>\n</div>\n</g></svg>"), "markup inside text"]]) {
+      const findings = svgFindings(text, "x.svg");
+      assert.ok(findings.some((f) => f.includes(why)), `expected "${why}":\n${findings.join("\n")}`);
+    }
+  });
+
+  test("a figure named like ..answer-flow-en.svg is inside its post folder", () => {
+    const figures = fixtureFigures();
+    const named = (s) => s.replaceAll("notes-on-the-site-answer-flow-", "notes-on-the-site-..answer-flow-");
+    writeFileSync(path.join(dir(figures), `..${DIAGRAM}`), named(readFileSync(svg(figures, DIAGRAM), "utf8")));
+    edit(figuresFile(figures), "./answer-flow-en.svg", `./..${DIAGRAM}`);
+    const result = astro("sync", { rounds: fixtureRounds(), api: fixtureApi({ posts: true }).dir, figures });
+    assert.equal(result.status, 0, result.output);
+  });
+
+  test("refuses a round's figure whose section is no heading of its post", () => {
+    const rounds = fixtureRounds();
+    edit(path.join(rounds, FIRST, "figures.yaml"), "pt: O que eu medi}", "pt: O que eu não medi}");
+    const result = astro("sync", { rounds, api: fixtureApi({ posts: true }).dir, figures: fixtureFigures() });
+    assert.notEqual(result.status, 0, `expected a refusal:\n${result.output}`);
+    for (const text of [`${FIRST}/figures.yaml`, "figure 1"]) assert.ok(result.output.includes(text), `the error names ${text}:\n${result.output}`);
+  });
+
+  test("a post with no figures file builds", () => {
+    // the fixture corpus posts without any figures folder, and a round without its figures file: the fallback
+    const rounds = fixtureRounds();
+    rmSync(path.join(rounds, FIRST, "figures.yaml"));
+    const result = astro("build", { rounds, api: fixtureApi({ posts: true }).dir, figures: fixtureFigures({ empty: true }) });
+    assert.equal(result.status, 0, result.output);
+    assert.match(page(result.out, "/blog/notes-on-the-site/"), /data-cover="default"/);
+    assert.match(page(result.out, `/blog/${FIRST}/`), /data-cover="default"/);
+  });
 });

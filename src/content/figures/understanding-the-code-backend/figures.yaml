@@ -1,0 +1,27 @@
+# The subtitle and figures of the corpus post understanding-the-code-backend (F05-T12): two diagrams drawn by
+# tools/draw_figures.mjs from tools/figures/understanding-the-code-backend/, each closing the section it names.
+subtitle:
+  en: "The rest of zorzo-api: the tool loop, the ingest, the evals, the dashboard, the domain package and the tests."
+  pt: "O resto do zorzo-api: o laço de ferramentas, o ingest, os evals, o dashboard, o pacote de domínio e os testes."
+cover:
+  image: ./cover.webp
+  alt:
+    en: "A wide monitor on a dark desk showing a row of tool cards, a stack of documents turning into a cloud of points, a small bar chart and a grid of stacked blocks like modules, with ribbons of mint and lilac light sweeping across the screen."
+    pt: "Um monitor largo numa mesa escura mostrando uma fileira de cartões de ferramentas, uma pilha de documentos virando uma nuvem de pontos, um pequeno gráfico de barras e uma grade de blocos empilhados como módulos, com fitas de luz verde-menta e lilás cruzando a tela."
+figures:
+  - image: {en: ./tool-loop-en.svg, pt: ./tool-loop-pt.svg}
+    section: {en: "Tools", pt: "Ferramentas"}
+    alt:
+      en: "The tool step's loop: the model picks the calls, ToolRegistry checks the arguments, reuses a repeated call and applies a timeout, the read-only tool runs, and its passages go back for the next turn; at most three tool calls, then the passages go on to assess, answer and verify."
+      pt: "O laço da etapa de ferramentas: o modelo escolhe as chamadas, o ToolRegistry confere os argumentos, reaproveita uma chamada repetida e aplica um timeout, a ferramenta só de leitura roda, e os trechos voltam para a próxima volta; no máximo três chamadas, e então os trechos seguem para assess, answer e verify."
+    caption:
+      en: "The tool loop and its cap."
+      pt: "O laço de ferramentas e seu limite."
+  - image: {en: ./ingest-pipeline-en.svg, pt: ./ingest-pipeline-pt.svg}
+    section: {en: "Ingest", pt: "Ingest"}
+    alt:
+      en: "The ingest pipeline in order: the corpus folder; the gate (front matter, owner's review, no image, no secret); split by headings and size; embed; a candidate, the new corpus version; activation, which needs a passing eval run; the publisher, which writes the brain and corpus data, then the manifest."
+      pt: "O pipeline do ingest em ordem: a pasta do corpus; o gate (front matter, revisão do dono, sem imagem, sem segredo); a divisão por títulos e tamanho; o embedding; um candidato, a versão nova do corpus; a ativação, que exige uma execução de evals aprovada; o publisher, que grava os dados do cérebro e do corpus e depois o manifesto."
+    caption:
+      en: "From the corpus folder to a published corpus version."
+      pt: "Da pasta do corpus a uma versão publicada do corpus."

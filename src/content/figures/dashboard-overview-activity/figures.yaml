@@ -1,6 +1,15 @@
-# The figure of the corpus post dashboard-overview-activity (zorzo-api F04-T12, recaptured in F02-T38).
+# The figure of the corpus post dashboard-overview-activity (zorzo-api F04-T12, recaptured in F02-T38), and its
+# subtitle (F05-T12). The existing captures are retaken per language in F05-T12's capture run.
+subtitle:
+  en: "The overview's activity figures: how much the agent is asked, how fast it answers and how often it succeeds."
+  pt: "Os números de atividade da visão geral: quanto o agente recebe de perguntas, com que rapidez responde e com que frequência acerta."
+cover:
+  image: ./cover.webp
+  alt:
+    en: "A wide monitor on a dark desk showing a dashboard with a row of summary cards, a large chart of stacked mint, blue and lilac bars, a small 3D chart and a list of horizontal bars, with ribbons of mint and lilac light sweeping across the screen."
+    pt: "Um monitor largo numa mesa escura mostrando um painel com uma fileira de cartões de resumo, um gráfico grande de barras empilhadas verde-menta, azuis e lilás, um pequeno gráfico 3D e uma lista de barras horizontais, com fitas de luz verde-menta e lilás cruzando a tela."
 figures:
-  - image: ./overview-activity.png
+  - image: {en: ./overview-activity-en.png, pt: ./overview-activity-pt.png}
     section: {en: "Questions per day × outcome", pt: "Perguntas por dia × resultado"}
     alt:
       en: "The dashboard overview's headline figures (conversations, questions, median and p95 time, success, fallback, input and output tokens) above the questions per day chart, one column per day split by outcome."
@@ -8,3 +17,11 @@ figures:
     caption:
       en: "The headline figures and the questions per day. Example data from a local test database, not the live site."
       pt: "Os números de destaque e as perguntas por dia. Dados de exemplo de um banco de teste local, não do site no ar."
+  - image: {en: ./time-per-step-en.png, pt: ./time-per-step-pt.png}
+    section: {en: "Time per step × day", pt: "Tempo por passo × dia"}
+    alt:
+      en: "The time per step chart on a phone: a 3D grid of bars, one row per step of the pipeline (guard, route, cache, retrieve, rerank, assess, answer, verify, summarize) and one column per day of the last 14, each bar as tall as the step's mean time that day, with its legend above and the hint to drag to turn it below."
+      pt: "O gráfico de tempo por passo no celular: uma grade 3D de barras, uma fileira por passo do pipeline (guard, route, cache, retrieve, rerank, assess, answer, verify, summarize) e uma coluna por dia dos últimos 14, cada barra da altura do tempo médio do passo naquele dia, com a legenda acima e a dica de arrastar para girar abaixo."
+    caption:
+      en: "The time per step, in 3D. Example data from a local test database, not the live site."
+      pt: "O tempo por passo, em 3D. Dados de exemplo de um banco de teste local, não do site no ar."

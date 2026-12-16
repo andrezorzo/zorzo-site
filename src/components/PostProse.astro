@@ -1,0 +1,48 @@
+---
+// A post's prose with its figures (docs/lld.md, "Blog", "Figures"), for a corpus post and a round alike: the HTML is
+// split before each <h2> (the post rules leave no raw HTML, and text is escaped, so only a `#` heading starts one),
+// and each figure, in its card, closes the section whose heading it names in the page's language. The i-th <h2>
+// opens the i-th `#` section the content sync read (`sections`), the same text the sync checked the figure against.
+// Each SVG is read once here and handed to its card; a page with a moving figure gets the motion script.
+import FigureMotion from "./FigureMotion.astro";
+import PostFigure from "./PostFigure.astro";
+import { readFileSync } from "node:fs";
+import type { Locale } from "../i18n/locale";
+import { imageFor } from "../lib/blog.mjs";
+import { moves } from "../lib/figures.mjs";
+import { H2_OPEN } from "../lib/toc.mjs";
+
+interface Props {
+  html: string;
+  /** the post's `#` headings in the page's language, as the content sync read them */
+  sections: string[];
+  figures: any[];
+  locale: Locale;
+  /** how an error names the post's file */
+  file: string;
+}
+const { html, sections, figures, locale, file } = Astro.props;
+const parts = html.split(new RegExp(`(?=${H2_OPEN.source})`));
+const intro = parts[0]?.search(H2_OPEN) === 0 ? "" : (parts.shift() ?? "");
+if (parts.length !== sections.length) throw new Error(`${file}: write its sections as # headings (${parts.length} rendered, ${sections.length} read)`);
+const blocks = [
+  { html: intro, figures: [] },
+  ...parts.map((part, i) => ({ html: part, figures: figures.filter((f: any) => f.section[locale] === sections[i]) })),
+];
+/** Each figure's SVG text and whether it moves (a raster: svg null). */
+const svgs = new Map(figures.map((f: any) => {
+  const image = imageFor(f.image, locale);
+  const svg = typeof image === "string" ? readFileSync(image, "utf8") : null;
+  return [f, { svg, moving: svg !== null && moves(svg) }];
+}));
+const moving = [...svgs.values()].some((s) => s.moving);
+---
+<div class="doc">
+  {blocks.map((block) => (
+    <Fragment>
+      <Fragment set:html={block.html} />
+      {block.figures.map((figure: any) => <PostFigure figure={figure} locale={locale} {...svgs.get(figure)} />)}
+    </Fragment>
+  ))}
+</div>
+{moving && <FigureMotion />}

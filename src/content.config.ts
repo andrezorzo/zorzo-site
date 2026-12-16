@@ -5,13 +5,15 @@
 import { defineCollection } from "astro:content";
 import { glob } from "astro/loaders";
 import { z } from "astro/zod";
-import { existsSync, readdirSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, realpathSync } from "node:fs";
+import { imageMetadata } from "astro/assets/utils";
 import path from "node:path";
 import { isMap, isScalar, parseDocument } from "yaml";
 import { localePath, otherLocale } from "./i18n/index.mjs";
 import { seriesSlug } from "./lib/blog.mjs";
 import { HUB_SERIES } from "./scripts/hub-series.js";
 import { markdownFile } from "./lib/markdown-file.mjs";
+import { COVER_MIN_HEIGHT, COVER_MIN_WIDTH, COVER_RATIO, COVER_RATIO_TOLERANCE, SUBTITLE_MAX_CHARS, svgFindings } from "./lib/figures.mjs";
 import { SITE } from "./lib/site.mjs";
 import { corpusDir, corpusPostFiles, domainDir, SECTION_NAMES } from "./lib/zorzo-api.mjs";
 
@@ -105,7 +107,8 @@ type Written = { key: string; file: (filePath: string) => string };
  * The glob loader, with `written.key`, when the front matter has it, replaced by its text as written (writtenDate)
  * before the schema runs; `check` run on every entry it reads (with its file path, which a schema doesn't see, and
  * its data as written, before the schema's transforms; what it returns, if anything, replaces the entry's data);
- * and `after` once all are in the store: what fails there fails the sync like a schema error.
+ * `before`, when given, on each entry as written, before the schema (so its own messages come first); and `after` once
+ * all are in the store: what fails there fails the sync like a schema error.
  *
  * It wraps the loader through its `load(ctx)` and the context's `parseData({ id, data, filePath })`, as the glob
  * loader calls them (astro/dist/content/loaders/glob.js): an Astro upgrade that changes either needs this read again.
@@ -113,7 +116,7 @@ type Written = { key: string; file: (filePath: string) => string };
 function checked(
   inner: Loader,
   check: (filePath: string, data: any, raw: any) => any,
-  { after, written }: { after?: (ctx: LoadContext) => void; written?: Written } = {},
+  { after, written, before }: { after?: (ctx: LoadContext) => void; written?: Written; before?: (filePath: string, raw: any) => Promise<void> | void } = {},
 ): Loader {
   return {
     ...inner,
@@ -122,6 +125,7 @@ function checked(
         ...ctx,
         parseData: async (entry) => {
           const filePath = entry.filePath ?? "";
+          await before?.(filePath, entry.data);
           const asWritten = written && entry.data[written.key] !== undefined
             ? { ...entry.data, [written.key]: writtenDate(filePath, written.key, written.file(filePath)) }
             : entry.data;
@@ -165,6 +169,8 @@ function checkPost(filePath: string, data: z.infer<typeof postSchema>) {
   expectLang(file, POST_FILE.exec(path.basename(filePath))?.[1], data);
   if (!isDate(data.date)) throw new Error(`${file}: date must be a real date written YYYY-MM-DD`);
   if (data.date !== date) throw new Error(`${file}: date must be the folder's date (${date})`);
+  // a figure in the round's figures file names its section by one of these, as a corpus post's does (F05-T12)
+  return { ...data, sections: headingsOf(markdownFile(filePath).body) };
 }
 
 function checkResults(filePath: string, data: z.infer<typeof resultsSchema>) {
@@ -343,50 +349,193 @@ const corpusPosts = defineCollection({
   schema: corpusPostSchema,
 });
 
-// A corpus post's figures: src/content/figures/<base>/figures.yaml, its images beside it, read by Astro's image
-// pipeline (astro:assets). Each figure closes the section it names in each language (docs/lld.md, "Blog").
+// A post's cover, subtitle and figures (F05-T12; docs/lld.md, "Blog", "Figures"): a corpus post's in
+// src/content/figures/<base>/figures.yaml, a round's in its round folder's figures.yaml, the images beside the file.
+// Each figure closes the section it names in each language; the cover is the hero's art and the page's og:image.
 const perLang = z.strictObject({ en: text, pt: text });
+const RASTER = /\.(png|jpe?g|webp|avif)$/i;
+const SVG = /\.svg$/i;
+const COVER_RASTER = /\.(png|jpe?g|webp)$/i;
+// the format imageMetadata reads for each extension: a file whose bytes aren't of its name's type is refused
+const FORMAT_OF: Record<string, string> = { png: "png", jpg: "jpg", jpeg: "jpg", webp: "webp", avif: "avif", svg: "svg" };
+const sameFormat = (format: string) => (format === "jpeg" ? "jpg" : format);
 
-/** Each figures file against the corpus posts: its folder names a post, and each section is a heading of it. */
-function checkFigures(ctx: LoadContext) {
-  const corpus = corpusDir();
-  const posts = new Set(corpusPostFiles());
+/**
+ * Whether `where` lies inside the folder of the figures file `filePath`: no `../` out of it, no absolute path, no
+ * symbolic link to a file outside (both sides compared as real paths); a name such as `..note-en.svg` is inside.
+ */
+function insideFolder(filePath: string, where: string) {
+  // a missing file (refused next, as no file) is read beside its folder's real path
+  const real = (p: string): string => (existsSync(p) ? realpathSync(p) : path.join(real(path.dirname(p)), path.basename(p)));
+  const relative = path.relative(real(path.dirname(filePath)), real(where));
+  return relative !== "" && relative !== ".." && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative);
+}
+
+/**
+ * One image as written in a figures file (`written`, relative to it), checked before the schema: a file of an
+ * allowed type beside the file, its bytes of that type; an SVG under the SVG rules (svgFindings) with the id prefix
+ * `<folder>-<name>-` (`<name>` the file's name without `-en` / `-pt`); a cover a PNG, JPEG or WebP (never an SVG: a
+ * cover is the page's og:image, which the build makes from a raster), at least COVER_MIN_WIDTH × COVER_MIN_HEIGHT and
+ * 16:9 within COVER_RATIO_TOLERANCE. `what` names it in an error ("figure 2's image").
+ */
+async function checkImage(file: string, filePath: string, written: unknown, what: string, { cover = false } = {}) {
+  const name = String(written);
+  const where = path.resolve(path.dirname(filePath), name);
+  if (!insideFolder(filePath, where)) throw new Error(`${file}: ${what} ${name} is outside its post folder`);
+  if (cover && SVG.test(name)) throw new Error(`${file}: ${what} ${name} is an SVG; a cover is a PNG, JPEG or WebP`);
+  const allowed = cover ? COVER_RASTER : /\.(png|jpe?g|webp|avif|svg)$/i;
+  const kinds = cover ? "PNG, JPEG or WebP" : "PNG, JPEG, WebP, AVIF or SVG";
+  if (typeof written !== "string" || name.includes("://") || !allowed.test(name) || !existsSync(where)) {
+    throw new Error(`${file}: ${what} ${name} is no ${kinds} file beside it`);
+  }
+  const bytes = readFileSync(where);
+  let meta;
+  try {
+    meta = await imageMetadata(bytes, name);
+  } catch {
+    throw new Error(`${file}: ${what} ${name} is no ${kinds} file beside it`);
+  }
+  const ext = path.extname(name).slice(1).toLowerCase();
+  if (sameFormat(meta.format) !== FORMAT_OF[ext]) throw new Error(`${file}: ${what} ${name} is a ${meta.format} file, not of its name's type`);
+  if (SVG.test(name)) {
+    const folder = path.basename(path.dirname(filePath)), stem = path.basename(name, path.extname(name)).replace(/-(en|pt)$/, "");
+    const findings = svgFindings(bytes.toString("utf8"), `${file}: ${what} ${name}`, { prefix: `${folder}-${stem}-` });
+    if (findings.length) throw new Error(findings.join("\n"));
+  } else if (cover) {
+    if (meta.width < COVER_MIN_WIDTH || meta.height < COVER_MIN_HEIGHT) {
+      throw new Error(`${file}: ${what} ${name} is ${meta.width} × ${meta.height}, under ${COVER_MIN_WIDTH} × ${COVER_MIN_HEIGHT}`);
+    }
+    if (Math.abs(meta.width / meta.height / COVER_RATIO - 1) > COVER_RATIO_TOLERANCE) {
+      throw new Error(`${file}: ${what} ${name} is ${meta.width} × ${meta.height}, off 16:9 by more than ${COVER_RATIO_TOLERANCE * 100} %`);
+    }
+  }
+}
+
+/** Each language's value of a per-language pair, non-empty: `what` names it in an error. */
+function checkPerLang(file: string, value: any, what: string, max?: number) {
+  for (const lang of LANGS) {
+    const s = value?.[lang];
+    if (typeof s !== "string" || s.trim() === "") throw new Error(`${file}: ${what} is empty or missing in ${lang}`);
+    if (max !== undefined && [...s.trim()].length > max) throw new Error(`${file}: ${what} is over ${max} characters in ${lang}`);
+  }
+}
+
+/** A figures file as written, before the schema, so each error names the file and the figure's number. */
+function checkFiguresFile(fileOf: (filePath: string) => string) {
+  return async (filePath: string, raw: any) => {
+    const file = fileOf(filePath);
+    if (!raw || typeof raw !== "object" || !["subtitle", "cover", "figures"].some((key) => raw[key] !== undefined)) {
+      throw new Error(`${file}: a figures file holds a subtitle, a cover or figures`);
+    }
+    // the checks, in the file's order, run side by side; the first that fails in that order is the one reported
+    const checks: (() => unknown)[] = [];
+    const refuse = (message: string) => () => { throw new Error(message); };
+    if (raw.subtitle !== undefined) checks.push(() => checkPerLang(file, raw.subtitle, "the subtitle", SUBTITLE_MAX_CHARS));
+    if (raw.cover !== undefined) {
+      checks.push(() => checkPerLang(file, raw.cover?.alt, "the cover's alt text"));
+      checks.push(() => checkImage(file, filePath, raw.cover?.image, "the cover's image", { cover: true }));
+    }
+    if (raw.figures !== undefined) {
+      if (!Array.isArray(raw.figures) || !raw.figures.length) checks.push(refuse(`${file}: figures is a list of at least one figure`));
+      else for (const [i, figure] of raw.figures.entries()) {
+        const what = `figure ${i + 1}`;
+        checks.push(() => checkPerLang(file, figure?.alt, `${what}'s alt text`));
+        checks.push(() => checkPerLang(file, figure?.caption, `${what}'s caption`));
+        const image = figure?.image;
+        if (image && typeof image === "object") {
+          for (const lang of LANGS) {
+            checks.push(image[lang] === undefined
+              ? refuse(`${file}: ${what}'s image has no ${lang} file; a per-language image names both`)
+              : () => checkImage(file, filePath, image[lang], `${what}'s ${lang} image`));
+          }
+        } else checks.push(() => checkImage(file, filePath, image, `${what}'s image`));
+      }
+    }
+    const results = await Promise.allSettled(checks.map(async (check) => check()));
+    const failed = results.find((r): r is PromiseRejectedResult => r.status === "rejected");
+    if (failed) throw failed.reason;
+  };
+}
+
+/** An SVG's path is kept, resolved, for the page to read and inline; a raster goes through image() (astro:assets). */
+const svgPath = z.string().regex(SVG);
+/** The SVG paths of a parsed figures file's figures resolved against its folder. */
+function resolveSvgs(filePath: string, data: any) {
+  const dir = path.dirname(filePath);
+  const resolve = (image: any): any => {
+    if (typeof image !== "string") return image && typeof image === "object" ? { en: resolve(image.en), pt: resolve(image.pt) } : image;
+    const where = path.resolve(dir, image);
+    // checkImage refused it first; kept here too, as the page reads and inlines this path
+    if (!insideFolder(filePath, where)) throw new Error(`${filePath}: the image ${image} is outside its post folder`);
+    return SVG.test(image) && !RASTER.test(image) ? where : image;
+  };
+  return {
+    ...data,
+    ...(data.figures && { figures: data.figures.map((f: any) => ({ ...f, image: resolve(f.image) })) }),
+  };
+}
+
+const figuresSchema = ({ image }: { image: () => z.ZodTypeAny }) => {
+  const one = () => z.union([svgPath, image()]);
+  return z.strictObject({
+    subtitle: perLang.optional(),
+    // a cover is a raster (checkImage refuses an SVG one) and an <img>, never inlined
+    cover: z.strictObject({ image: image(), alt: perLang }).optional(),
+    figures: z.array(z.strictObject({
+      image: z.union([one(), z.strictObject({ en: one(), pt: one() })]),
+      section: perLang, alt: perLang, caption: perLang,
+    })).min(1).optional(),
+  });
+};
+
+/** Each figure's section is a top-level heading of its post in each language: `headings(entry, lang)` reads them. */
+function checkSections(ctx: LoadContext, headings: (id: string, lang: string) => string[] | null) {
   for (const entry of ctx.store.values()) {
-    const file = entry.id, base = path.dirname(entry.id);
     for (const lang of LANGS) {
-      if (!posts.has(`${base}-${lang}.md`)) throw new Error(`${file}: the folder names no corpus post (${base}-${lang}.md)`);
-      const headings = headingsOf(markdownFile(path.join(corpus, `${base}-${lang}.md`)).body);
-      (entry.data as any).figures.forEach((figure: any, i: number) => {
-        if (!headings.includes(figure.section[lang])) {
-          throw new Error(`${file}: figure ${i + 1}'s section "${figure.section[lang]}" is no top-level heading of ${base}-${lang}.md`);
+      const own = headings(entry.id, lang);
+      if (own === null) continue;
+      ((entry.data as any).figures ?? []).forEach((figure: any, i: number) => {
+        if (!own.includes(figure.section[lang])) {
+          throw new Error(`${entry.id}: figure ${i + 1}'s section "${figure.section[lang]}" is no top-level heading of the post in ${lang}`);
         }
       });
     }
   }
 }
 
-const IMAGE_FILE = /\.(png|jpe?g|webp|avif|svg)$/i;
-
-/**
- * Each figure's image, as written in the file, is a file of an image type beside it: `astro sync` leaves image()
- * paths to the build without opening them, so a missing file would otherwise pass the sync.
- */
-function checkFigureImages(filePath: string, _data: unknown, raw: any) {
-  const file = path.relative(figuresDir, filePath);
-  raw.figures.forEach((figure: any, i: number) => {
-    const written = String(figure.image);
-    const where = path.resolve(path.dirname(filePath), written);
-    if (written.includes("://") || !IMAGE_FILE.test(written) || !existsSync(where)) {
-      throw new Error(`${file}: figure ${i + 1}'s image ${written} is no PNG, JPEG, WebP, AVIF or SVG file beside it`);
+/** Each corpus figures file against the corpus posts: its folder names a post, and each section is a heading of it. */
+function checkFigures(ctx: LoadContext) {
+  const corpus = corpusDir();
+  const posts = new Set(corpusPostFiles());
+  for (const entry of ctx.store.values()) {
+    const base = path.dirname(entry.id);
+    for (const lang of LANGS) {
+      if (!posts.has(`${base}-${lang}.md`)) throw new Error(`${entry.id}: the folder names no corpus post (${base}-${lang}.md)`);
     }
-  });
+  }
+  checkSections(ctx, (id, lang) => headingsOf(markdownFile(path.join(corpus, `${path.dirname(id)}-${lang}.md`)).body));
 }
 
+const figuresId = ({ entry }: { entry: string }) => entry;
 const figures = defineCollection({
-  loader: checked(glob({ pattern: "*/figures.yaml", base: figuresDir, generateId: ({ entry }) => entry }), checkFigureImages, { after: checkFigures }),
-  schema: ({ image }) => z.strictObject({
-    figures: z.array(z.strictObject({ image: image(), section: perLang, alt: perLang, caption: perLang.optional() })).min(1),
+  loader: checked(glob({ pattern: "*/figures.yaml", base: figuresDir, generateId: figuresId }), resolveSvgs, {
+    before: checkFiguresFile((filePath) => path.relative(figuresDir, filePath)),
+    after: checkFigures,
   }),
+  schema: figuresSchema,
 });
 
-export const collections = { posts, results, sections, corpusPosts, figures };
+// A round's figures file sits in its round folder, whose post-<lang>.md the content sync already requires.
+const roundFigures = defineCollection({
+  loader: checked(glob({ pattern: "*/figures.yaml", base: roundsDir, generateId: figuresId }), resolveSvgs, {
+    before: checkFiguresFile(roundFile),
+    // a round missing a post is refused by the results' check (checkRounds), naming it
+    after: (ctx) => checkSections(ctx, (id, lang) => {
+      const post = path.join(roundsDir, path.dirname(id), `post-${lang}.md`);
+      return existsSync(post) ? headingsOf(markdownFile(post).body) : null;
+    }),
+  }),
+  schema: figuresSchema,
+});
+
+export const collections = { posts, results, sections, corpusPosts, figures, roundFigures };

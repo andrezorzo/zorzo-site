@@ -1,0 +1,19 @@
+# The subtitle and figure of the corpus post evals-layers-and-metrics (F05-T12). The diagram is drawn by
+# tools/draw_figures.mjs from tools/figures/evals-layers-and-metrics/.
+subtitle:
+  en: "Every metric belongs to one of three layers, so a drop shows where it comes from, and each is measured per language."
+  pt: "Toda métrica pertence a uma de três camadas, para que uma queda mostre de onde vem, e cada uma é medida por língua."
+cover:
+  image: ./cover.webp
+  alt:
+    en: "A wide monitor on a dark desk showing three stacked bands of small gauges, rings and bars in mint, lilac and amber, with ribbons of mint and lilac light sweeping across the screen."
+    pt: "Um monitor largo numa mesa escura mostrando três faixas empilhadas de pequenos medidores, anéis e barras em verde-menta, lilás e âmbar, com fitas de luz verde-menta e lilás cruzando a tela."
+figures:
+  - image: {en: ./three-layers-en.svg, pt: ./three-layers-pt.svg}
+    section: {en: "Three layers", pt: "Três camadas"}
+    alt:
+      en: "A question's path, search, answer and outcome, with the layer that measures each: retrieval, the search only; generation, the answer; end_to_end, what the visitor gets. Below, the reading rule: when generation drops and retrieval holds, it is the model; when retrieval drops too, the search."
+      pt: "O caminho de uma pergunta, busca, resposta e desfecho, com a camada que mede cada parte: retrieval, só a busca; generation, a resposta; end_to_end, o que o visitante recebe. Embaixo, a regra de leitura: quando generation cai e retrieval se mantém, é o modelo; quando retrieval cai junto, é a busca."
+    caption:
+      en: "The three layers, and how to read a drop."
+      pt: "As três camadas, e como ler uma queda."
