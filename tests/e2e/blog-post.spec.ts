@@ -52,8 +52,9 @@ test.describe("on a wide screen", () => {
       const links = page.locator(".post-toc a");
       await expect(links).toHaveText(post.toc.map(([, text]) => text));
       expect(await links.evaluateAll((as) => as.map((a) => a.getAttribute("href")))).toEqual(post.toc.map(([id]) => `#${id}`));
-      // the labels are the page's h2s, in order, and each link names its own h2
-      const h2s = await page.locator("article h2").evaluateAll((hs) => hs.map((h) => [h.id, h.textContent]));
+      // the labels are the page's h2s, in order, and each link names its own h2; the related posts' heading has no
+      // contents entry (docs/lld.md, "Blog", "Output")
+      const h2s = await page.locator("article h2:not(.post-related h2)").evaluateAll((hs) => hs.map((h) => [h.id, h.textContent]));
       expect(h2s).toEqual(post.toc);
       const ids = await page.locator("[id]").evaluateAll((els) => els.map((el) => el.id));
       expect(new Set(ids).size, `${post.path}: unique ids`).toBe(ids.length);
