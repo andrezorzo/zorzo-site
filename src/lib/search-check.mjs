@@ -49,11 +49,10 @@ function kindOf(own) {
 }
 
 /**
- * The head of an HTML page as the browser parses it: its elements, each { tag, attrs, text }. Only the text up to the
- * first `</head>` is parsed (all of it without one): the body is never read.
+ * The head of an HTML page as the browser parses it: its elements, each { tag, attrs, text }. The whole page is parsed:
+ * a `</head>` can sit in an attribute's text, so cutting the text there loses the elements after it.
  */
 function headElements(html) {
-  const end = html.search(/<\/head>/i);
   const elements = [];
   const walk = (node) => {
     for (const child of node.childNodes ?? []) {
@@ -64,8 +63,7 @@ function headElements(html) {
       walk(child);
     }
   };
-  const doc = parse(end === -1 ? html : html.slice(0, end));
-  const head = doc.childNodes.find((n) => n.tagName === "html")?.childNodes.find((n) => n.tagName === "head");
+  const head = parse(html).childNodes.find((n) => n.tagName === "html")?.childNodes.find((n) => n.tagName === "head");
   if (head) walk(head);
   return elements;
 }

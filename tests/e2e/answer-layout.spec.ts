@@ -51,7 +51,8 @@ for (const { name, use } of VIEWPORTS) {
       await expect(page.locator("#answer .ans-trace a")).toBeInViewport({ ratio: WHOLE });
       expect(await box(page, "#answer header")).toEqual(header);
 
-      // AC2: a citation shows its source in view
+      // AC2: a citation shows its source in view, from the body at its top (as a fresh answer opens)
+      await body.evaluate((el) => { el.scrollTop = 0; });
       const sources = page.locator("#ansSources");
       const [height, contentHeight] = await sources.evaluate((el) => [el.clientHeight, el.scrollHeight]);
       expect(height).toBeGreaterThan(0);
