@@ -8,7 +8,7 @@ draw it on the blog's post pages.
 
 og-default.png
 
-The default social card shows the brain's poster (public/assets/poster.webp), a render of brain.json, which is
+The default social card shows a capture of the brain (tools/og-card/brain.png), a render of brain.json, which is
 derived from "Brain Model" by Nevit Dilmen (NIH 3D, 3DPX-003455, https://3d.nih.gov/entries/3DPX-003455). The card
 is therefore licensed under the Creative Commons Attribution-ShareAlike 4.0 International license (CC BY-SA 4.0,
 https://creativecommons.org/licenses/by-sa/4.0/), and carries the credit "3D brain: Nevit Dilmen, NIH 3D · CC BY-SA

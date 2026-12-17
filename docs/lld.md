@@ -118,7 +118,7 @@ edge/                the edge function's logic, imported by functions/
 wrangler.toml        the Function's runtime config (section 9)
 tools/               dev tools; among them draw_figures.mjs (the diagrams from the specs in figures/<base>/) and
                      import_cover.mjs (a generated cover into its post's folder), section 7; make_og_card.mjs (the default social
-                     card, section 2)
+                     card, section 2) with og-card/ (the card's brain capture and capture_brain.py, which makes it)
 ```
 
 **Routes, one language per page.** `/`, `/blog/`, `/blog/<slug>/` in English and `/pt/`, `/pt/blog/`,
@@ -152,8 +152,9 @@ previews". "Indexed pages" are every page but the two 404 pages.
   `<link rel="alternate" type="application/rss+xml">` to its language's feed; one JSON-LD script (below). Every page,
   the 404 pages included, has `twitter:card` `summary_large_image`, `twitter:image:alt`, and an `og:image`: a post's
   own cover (section 7, "Social preview"), else the **default social card**, `src/assets/og-default.png` (1200 × 630:
-  "André de Castro Zorzo" and "zorzo.dev.br" in JetBrains Mono 600 on the dark left side, the brain's poster
-  (`/assets/poster.webp`) on the right fading into the background, and the brain's credit in a bottom corner in a
+  "André de Castro Zorzo" and "zorzo.dev.br" in JetBrains Mono 600 on the dark left side, over the home page's
+  backdrop gradient; on the right, a lossless capture of the brain (`tools/og-card/brain.png`, not the lossy
+  `/assets/poster.webp`, which looks blurred at this size) fading into the background, and the brain's credit in a bottom corner in a
   muted blue, no other text, one image for both languages; CC BY-SA 4.0, section 8; made once by
   `tools/make_og_card.mjs`, Playwright screenshotting an HTML card),
   made into a JPEG by `getImage` as a cover's (`OG_IMAGE`, at most `OG_IMAGE_MAX_BYTES`), alt text `head.ogImageAlt`.
@@ -891,8 +892,8 @@ this code, are in zorzo-api `docs/lld.md`, "Published data", "Corpus posts on th
 - The source mesh (43 MB) is not committed: `tools/build_brain.py` says where to download it.
 - The posts' covers (the owner's generated art), the default cover art and the figures are under the repository's
   license.
-- `src/assets/og-default.png`, the default social card (F05-T16), shows the brain's poster, a render of the CC BY-SA
-  mesh, so it is CC BY-SA 4.0 like `brain.json`: it carries the same credit as the page ("3D brain: Nevit Dilmen,
+- `src/assets/og-default.png`, the default social card (F05-T16), shows a capture of the brain
+  (`tools/og-card/brain.png`), a render of the CC BY-SA mesh, so it is CC BY-SA 4.0 like `brain.json`: it carries the same credit as the page ("3D brain: Nevit Dilmen,
   NIH 3D · CC BY-SA 4.0") in a corner of the image, and `src/assets/LICENSE` says so beside it (owner's decision,
   2026-12-16). `@astrojs/sitemap` and `@astrojs/rss`
   (MIT) run at build only; nothing of them reaches the page. rough.js (MIT) is a dev dependency only: the committed diagrams hold its strokes as plain paths.
