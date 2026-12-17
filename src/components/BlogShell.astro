@@ -2,32 +2,24 @@
 // A blog page's frame: the page head, `main.content.blog` with the bar, the page's content (the default slot) and
 // the footer's link home. `title` is the page's whole `<title>` (its head texts, F05-T16). A post page has no footer
 // (`footer={false}`): its byline ends the article column instead (F05-T15).
+import type { ComponentProps } from "astro/types";
 import Base from "../layouts/Base.astro";
 import BlogBar from "./BlogBar.astro";
 import { localePath } from "../i18n/index.mjs";
-import type { Locale } from "../i18n/locale";
 import { AUTHOR } from "../lib/site.mjs";
 
-interface Props {
-  locale: Locale;
-  /** the page's path in English, as Base takes it */
+/** Base's props, forwarded as they are, on an indexed page (a `path`), plus the footer's switch */
+type Props = ComponentProps<typeof Base> & {
   path: string;
-  title: string;
-  description: string;
-  ogType: "website" | "article";
   /** the footer's link home; a post page leaves it out, its byline names the author */
   footer?: boolean;
-  /** a post's social preview, its own cover (F05-T12); without one, Base's default card */
-  ogImage?: { url: string; width: number; height: number; type: string; alt: string };
-  /** the page's structured data (src/lib/structured-data.mjs) */
-  jsonLd: object[];
-}
-const { locale, path, title, description, ogType, footer = true, ogImage, jsonLd } = Astro.props;
+};
+const { footer = true, ...rest } = Astro.props;
 ---
-<Base locale={locale} path={path} title={title} description={description} ogType={ogType} ogImage={ogImage} jsonLd={jsonLd}>
+<Base {...rest}>
   <main class="content blog">
-    <BlogBar locale={locale} path={path} />
+    <BlogBar locale={rest.locale} path={rest.path} />
     <slot />
-    {footer && <footer class="foot"><p><a href={localePath(locale, "/")}>{AUTHOR}</a></p></footer>}
+    {footer && <footer class="foot"><p><a href={localePath(rest.locale, "/")}>{AUTHOR}</a></p></footer>}
   </main>
 </Base>

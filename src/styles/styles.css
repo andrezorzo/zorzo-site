@@ -345,7 +345,9 @@ svg.cite-lines circle { fill: none; stroke: var(--amber); stroke-width: 1.3; }
   --gutter: max(20px, calc(80 * var(--px)));
   position: relative; padding: 0 var(--gutter); color: var(--text); font-size: 15.5px; line-height: 1.7;
 }
-.content > * { max-width: 1120px; }
+/* the home sections' cap; the blog's bar and a post are bands across the window, so they stay out of it. :where()
+   keeps the specificity at .content > *'s, so .lede and .note still win by order */
+.content > :where(:not(.post, .blog-bar)) { max-width: 1120px; }
 .content :focus-visible { outline: 2px solid var(--amber); outline-offset: 3px; }
 .content a { color: var(--mint-hi); text-underline-offset: .2em; text-decoration-thickness: 1px; }
 .content a:hover { text-decoration-thickness: 2px; }
@@ -450,6 +452,7 @@ svg.cite-lines circle { fill: none; stroke: var(--amber); stroke-width: 1.3; }
 .content summary::-webkit-details-marker { display: none; }
 .doc > details { margin-top: 20px; }
 .doc > details > summary h4 { margin: 0; }
+/* the same mark as .doc h4::before's above, which this rule overrides inside a summary by specificity */
 .doc summary h4::before, .repos .repo-name::before { content: ">"; content: ">" / ""; display: inline-block; width: 1ch; margin-right: 1ch; text-align: center; color: var(--mint); transition: transform .24s ease-out; }
 .doc details[open] > summary h4::before, .repos details[open] .repo-name::before { transform: rotate(90deg); }
 .read-more { margin-top: 12px; }
@@ -490,7 +493,7 @@ html.reveal .block.is-in > * { opacity: 1; transform: none; }
 .content > .blog-bar, .post-hero { margin-inline: calc(-1 * var(--gutter)); background: var(--band); border-bottom: 1px solid var(--band-line); }
 .content > .blog-bar {
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px;
-  max-width: none; min-height: 3.5rem; padding: .5rem var(--gutter);
+  min-height: 3.5rem; padding: .5rem var(--gutter);
 }
 @media (min-width: 64rem) { .content > .blog-bar { min-height: 5.4375rem; } }
 .blog-path { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; margin: 0; }
@@ -503,8 +506,8 @@ html.reveal .block.is-in > * { opacity: 1; transform: none; }
 }
 .content .blog-home:hover, .content .blog-pill:hover { text-decoration: underline; }
 .blog-bar .lang { position: static; }
-.blog h1 { margin: clamp(40px, 6vw, 72px) 0 0; font-weight: 500; font-size: clamp(24px, 3vw, 34px); line-height: 1.2; color: var(--mint-hi); letter-spacing: -.01em; overflow-wrap: break-word; }
-.blog h1 .path { color: var(--lilac-dim); font-weight: 400; }
+.blog > h1 { margin: clamp(40px, 6vw, 72px) 0 0; font-weight: 500; font-size: clamp(24px, 3vw, 34px); line-height: 1.2; color: var(--mint-hi); letter-spacing: -.01em; overflow-wrap: break-word; }
+.blog > h1 .path { color: var(--lilac-dim); font-weight: 400; }
 .blog .lede { margin-top: 16px; }
 .blog .note { margin-top: 32px; }
 .post .doc h3, .post-results h3 { margin: 28px 0 0; font-weight: 500; font-size: 16px; line-height: 1.4; color: var(--mint-hi); }
@@ -588,15 +591,14 @@ html.reveal .block.is-in > * { opacity: 1; transform: none; }
    The mock's look in the site's palette, sized in rem at the mock's 1536 px values. From 64rem the post grid holds
    the contents column and the article column; below, one column. The hero and the bar are bands across the window. */
 /* the ambient layer the glass blurs: two soft glows in the site's accents, behind everything, on a post page only */
-body:has(.post-hero) { background: transparent; }
-body:has(.post-hero)::before {
+body.post-page { background: transparent; }
+body.post-page::before {
   content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
   background:
     radial-gradient(60vmax 50vmax at 88% 8%, rgba(159, 225, 203, .12), transparent 70%),
     radial-gradient(60vmax 50vmax at 8% 92%, rgba(192, 192, 224, .1), transparent 70%),
     var(--ink-0);
 }
-.content > .post { max-width: none; }
 /* below 64rem one column, still at the reading measure (owner, 2026-12-14) */
 .post-grid { display: grid; grid-template-columns: minmax(0, var(--article-w)); }
 @media (min-width: 64rem) {
@@ -634,7 +636,7 @@ body:has(.post-hero)::before {
 .post-date { margin: .8rem 0 0; color: var(--muted); font-size: .78rem; font-variant-numeric: tabular-nums; }
 .post-hero h1 {
   max-width: 47.5rem; margin: 1.1rem 0 0; font-weight: 600; font-size: clamp(1.75rem, 1rem + 2.2vw, 2.625rem); line-height: 1.1;
-  text-wrap: balance;
+  color: var(--mint-hi); letter-spacing: -.01em; overflow-wrap: break-word; text-wrap: balance;
 }
 /* the author in the hero (F05-T15): his round photo, name and role, after the title and the series line */
 .post-author { display: flex; align-items: center; gap: 1.125rem; margin-top: 1.5rem; }

@@ -8,6 +8,6 @@ interface Props { locale: Locale; path: string }
 const { locale, path } = Astro.props;
 ---
 <header class="blog-bar">
-  <p class="blog-path"><a class="blog-home" href={localePath(locale, "/")}>~/andre</a> <a class="blog-pill" href={localePath(locale, "/blog/")}>/ blog</a></p>
+  <p class="blog-path"><a class="blog-home" href={localePath(locale, "/")}>~/andre</a> <a class="blog-pill" href={localePath(locale, "/blog/")}><span aria-hidden="true">/</span> blog</a></p>
   <LangSwitch locale={locale} path={path} />
 </header>

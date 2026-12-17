@@ -1,0 +1,6 @@
+---
+// A post's contents list (F05-T11): its h2s as numbered links to their ids, as both of PostToc's renderings draw it.
+interface Props { toc: { id: string; text: string }[] }
+const { toc } = Astro.props;
+---
+<ol role="list" class="toc-list">{toc.map(({ id, text }) => <li><a href={`#${id}`}>{text}</a></li>)}</ol>
