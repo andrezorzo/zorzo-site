@@ -5,7 +5,8 @@
 
 Opens the home page in headless Chrome at a wide viewport, hides everything but the canvas, shoots it on black (the card
 blends it with `screen`) and crops the lit box with a small margin. The shot comes before the scene's frame-rate check
-(about 2.5 s) can lower the tier on a software renderer, so the whole mesh is drawn. Needs the site served at URL
+(about 2.5 s) can lower the tier on a software renderer, and `?tier=2` asks for the top tier on any machine, so
+the whole mesh is drawn. Needs the site served at URL
 (npm run serve). The mesh is CC BY-SA 4.0 (public/assets/data/LICENSE), and so is this capture.
 
   uv run tools/og-card/capture_brain.py http://127.0.0.1:4173/
@@ -26,7 +27,7 @@ async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch(executable_path="/usr/bin/google-chrome", args=["--use-gl=angle", "--enable-unsafe-swiftshader"])
         pg = await b.new_page(viewport={"width": W, "height": H}, device_scale_factor=DPR)
-        await pg.goto(URL); await pg.wait_for_timeout(WAIT_MS)
+        await pg.goto(URL + "?tier=2"); await pg.wait_for_timeout(WAIT_MS)
         await pg.add_style_tag(content="html,body,.stage{background:#000!important} .stage>*:not(.scene){display:none!important}")
         shot = OUT.with_suffix(".shot.png")
         await pg.locator("#scene").screenshot(path=str(shot))
