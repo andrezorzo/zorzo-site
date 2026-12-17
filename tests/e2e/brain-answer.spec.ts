@@ -26,9 +26,6 @@ const tappable = (page: Page, id: number) => page.evaluate((id) => {
   const p = (window as any).__brain.point(id);
   return p.front && document.elementFromPoint(p.x, p.y)?.id === "scene";
 }, id);
-/** Whether the point turns tappable within TURN_SETTLE_MS after a drag. */
-const turnsTappable = (page: Page, id: number) =>
-  expect.poll(() => tappable(page, id), { timeout: TURN_SETTLE_MS }).toBe(true).then(() => true, () => false);
 const text = (id: number) => corpus.chunks.find((c: { id: number }) => c.id === id).text as string;
 const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
 
@@ -59,13 +56,13 @@ async function tapChunk(page: Page, id: number, title: string) {
     }
     // drags in a row until the point faces the viewer with nothing over it (the steps panel may be): a released brain
     // springs back to its profile view once the pointer rests
-    let ready = await tappable(page, id);
-    for (let turns = 0; turns < MAX_TURNS && !ready; turns++) {
+    for (let turns = 0; turns < MAX_TURNS && !(await tappable(page, id)); turns++) {
       await page.mouse.move(x0, y0);
       await page.mouse.down();
       await page.mouse.move(x0 - TURN_PX, y0, { steps: 5 });
       await page.mouse.up();
-      ready = await turnsTappable(page, id);
+      // the turn shows within TURN_SETTLE_MS; a point still not tappable then gets another drag
+      await expect.poll(() => tappable(page, id), { timeout: TURN_SETTLE_MS }).toBe(true).catch(() => {});
     }
     expect(await tappable(page, id)).toBe(true);
     await freezeClock(page);

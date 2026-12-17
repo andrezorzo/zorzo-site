@@ -245,9 +245,9 @@ function syncPosts(change) {
 /** The sync refuses the posts after `change`, its error naming `names`: one name, or a list of which it names one. */
 function refusesPosts(change, names) {
   const result = syncPosts(change);
-  const any = [names].flat();
+  const accepted = [names].flat();
   assert.notEqual(result.status, 0, `expected a refusal:\n${result.output}`);
-  assert.ok(any.some((name) => result.output.includes(name)), `the error names ${any.join(" or ")}:\n${result.output}`);
+  assert.ok(accepted.some((name) => result.output.includes(name)), `the error names ${accepted.join(" or ")}:\n${result.output}`);
 }
 
 /** Moves a fixture post pair to another base, its doc_keys and source_urls with it. */
