@@ -1,11 +1,11 @@
 // The default social card (F05-T16; docs/lld.md, "Routes, one language per page", "Search and previews"): 1200 × 630,
 // "André de Castro Zorzo" and "zorzo.dev.br" in the vendored JetBrains Mono 600 on the dark left side, the brain's
-// render (tools/make_poster.py's crop) on the right fading into the background, and the brain's
-// credit in a bottom corner, so one image serves both languages. The poster renders the CC BY-SA 4.0 mesh, so the card
+// render (tools/og-card/brain.png) on the right fading into the background, and the brain's
+// credit in a bottom corner, so one image serves both languages. The capture shows the CC BY-SA 4.0 mesh, so the card
 // is CC BY-SA 4.0 too and carries the same credit the home page shows (public/assets/data/LICENSE).
 // Made once and committed as src/assets/og-default.png; the build makes the page's JPEG from it (getImage).
 //
-// Run with: node tools/make_og_card.mjs [brain.png]   (Playwright's Chromium: npx playwright install chromium)
+// Run with: node tools/make_og_card.mjs   (Playwright's Chromium: npx playwright install chromium)
 
 import { chromium } from "@playwright/test";
 import { readFileSync } from "node:fs";
@@ -17,11 +17,8 @@ import { AUTHOR, SITE } from "../src/lib/site.mjs";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const OUT = path.join(ROOT, "src", "assets", "og-default.png");
 const { width: WIDTH, height: HEIGHT } = OG_IMAGE;   // Open Graph's large image
-// The brain: a lossless capture when given (the poster tool's crop saved as PNG, before its lossy WebP step), sharper
-// than the committed poster.webp, which is the fallback.
-const BRAIN_FILE = process.argv[2] ?? path.join(ROOT, "public", "assets", "poster.webp");
-const BRAIN_TYPE = BRAIN_FILE.endsWith(".png") ? "image/png" : "image/webp";
-const BRAIN = readFileSync(BRAIN_FILE).toString("base64");
+// The brain: the committed lossless capture (tools/og-card/capture_brain.py), sharper than the site's lossy poster.webp.
+const BRAIN = readFileSync(path.join(ROOT, "tools", "og-card", "brain.png")).toString("base64");
 const FONT = readFileSync(path.join(ROOT, "public", "assets", "fonts", "jetbrains-mono-latin-600-normal.woff2")).toString("base64");
 const FONT_EXT = readFileSync(path.join(ROOT, "public", "assets", "fonts", "jetbrains-mono-latin-ext-600-normal.woff2")).toString("base64");
 const HOST = new URL(SITE).host;
@@ -43,7 +40,7 @@ body { background: radial-gradient(circle 520px at 68% 46%, #0D1426 0, #05080F 5
 .name { font-size: 38px; line-height: 1.15; white-space: nowrap; letter-spacing: -0.01em; }
 .host { margin-top: 22px; font-size: 26px; color: #9FE1CB; }
 </style></head><body>
-<img class="brain" src="data:${BRAIN_TYPE};base64,${BRAIN}" alt="">
+<img class="brain" src="data:image/png;base64,${BRAIN}" alt="">
 <div class="text"><div class="name">${AUTHOR}</div><div class="host">${HOST}</div></div>
 <div class="credit">3D brain: Nevit Dilmen, NIH 3D · CC BY-SA 4.0</div>
 </body></html>`;
