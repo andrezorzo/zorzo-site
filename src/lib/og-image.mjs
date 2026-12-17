@@ -8,15 +8,17 @@ import defaultCard from "../assets/og-default.png";
 import { strings } from "../i18n/index.mjs";
 import { OG_IMAGE } from "./figures.mjs";
 
-const images = new Map();   // a source's src → its og:image; made once per build for both languages, on each call in dev
+// a source's file path → its og:image; made once per build for both languages, on each call in dev. The key is
+// `fsPath`, never `src`: reading an imported image's `src` marks it referenced, and the build then ships the original too
+const images = new Map();
 
 /** An image (an imported image's metadata) as the og:image: { url, width, height, type, alt }. */
 async function ogImage(src, alt) {
   const { width, height, quality, format, type } = OG_IMAGE;
-  if (!images.has(src.src) || import.meta.env.DEV) {
-    images.set(src.src, getImage({ src, width, height, fit: "cover", position: "center", format, quality }));
+  if (!images.has(src.fsPath) || import.meta.env.DEV) {
+    images.set(src.fsPath, getImage({ src, width, height, fit: "cover", position: "center", format, quality }));
   }
-  const image = await images.get(src.src);
+  const image = await images.get(src.fsPath);
   return { url: image.src, width, height, type, alt };
 }
 
