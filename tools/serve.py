@@ -67,16 +67,16 @@ def prefixed(clean, prefixes):
 class Handler(SimpleHTTPRequestHandler):
     def send_head(self):
         raw, _ = requested(self.path)
-        prefix = prefixed(normalized(raw), REPO_FOLDERS)
-        return self._send_repo_file(prefix, raw) if prefix else super().send_head()
+        clean = normalized(raw)
+        prefix = prefixed(clean, REPO_FOLDERS)
+        return self._send_repo_file(prefix, raw, clean) if prefix else super().send_head()
 
-    def _send_repo_file(self, prefix, raw):
+    def _send_repo_file(self, prefix, raw, clean):
         """A regular file inside the repository folder, opened without following a last-moment symlink and typed by
         the name asked for; anything else (a folder, a listing, a symlink out of the folder, a trailing '/', a dot
-        segment, a name the filesystem refuses) gets a 404."""
+        segment, a name the filesystem refuses) gets a 404. `clean` is `raw` normalized."""
         if raw.endswith("/") or DOT_SEGMENTS & set(raw.split("/")):
             return self.send_error(404)
-        clean = normalized(raw)
         try:
             folder = (ROOT / prefix.strip("/")).resolve()
             try:

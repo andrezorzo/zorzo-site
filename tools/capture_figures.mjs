@@ -35,6 +35,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
+import { healthy, isHealth, isTurnstile, TURNSTILE_STUB } from "../tests/e2e/outside.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const USAGE = "usage: node tools/capture_figures.mjs --lang <en|pt> [--site <url>] [--test-site <url>] [--only <name,…>] [--out <dir>]";
@@ -60,16 +61,13 @@ const BRAIN_CY = 0.31;
 const BRAIN_U = { width: 0.46, height: 0.27 };
 const BRAIN_BOX = { top: 0.7, bottom: 1.34 };
 // The layers over the brain the `brain` figure hides: everything in the stage but the canvas and its labels.
-const BRAIN_ONLY = ".stage > *:not(.scene):not(.labels):not(.leader) { display: none !important; }";
+const BRAIN_HIDDEN = ".stage > *:not(.scene):not(.labels):not(.leader)";
+const BRAIN_ONLY = `${BRAIN_HIDDEN} { display: none !important; }`;
 const HOME_ASK = "#ask"; // the home page's question box, where the home-page figure ends
 const DATA = path.join(ROOT, "tests", "fixtures", "data");
 const ANSWER_STREAM = path.join(ROOT, "tests", "fixtures", "streams", "answer.sse");
 const QUESTION = { en: "Which AWS services has he used?", pt: "Quais serviços da AWS ele já usou?" };
 const ANSWER_CLAIMS = 4; // the claims answer.sse publishes (tests/e2e/answer.spec.ts)
-const HEALTHY = { status: "ok", mode: "normal", db: "ok" };
-// Cloudflare's Turnstile replaced by a stub that hands out a token at once (tests/e2e/fixtures.ts's, trimmed).
-const TURNSTILE_STUB = `window.turnstile = { render(el, o) { this.o = o; return "widget"; },
-  execute() { setTimeout(() => this.o.callback("capture-token")); }, reset() {} };`;
 
 const FIGURES = [
   { name: "home-page", server: "site", motion: true, shoot: homePage },
@@ -113,12 +111,11 @@ const servers = { site: opts.site.replace(/\/$/, ""), test: opts["test-site"].re
 // The home page in the run's language (?lang=en keeps the root's redirect from following the browser's language).
 const homeOf = (server) => `${server}${lang === "pt" ? "/pt/" : "/?lang=en"}`;
 
-/* Shared by every figure: a healthy API and the Turnstile stub, so nothing leaves the machine but the page's own
-   requests. */
+/* Shared by every figure: a healthy API and the browser tests' Turnstile stub (tests/e2e/outside.mjs), so nothing
+   leaves the machine but the page's own requests. */
 async function stubOutside(page) {
-  await page.route((url) => url.pathname === "/api/healthz", (route) => route.fulfill({ status: 200, json: HEALTHY }));
-  await page.route((url) => url.hostname === "challenges.cloudflare.com",
-    (route) => route.fulfill({ contentType: "text/javascript", body: TURNSTILE_STUB }));
+  await page.route(isHealth, (route) => route.fulfill({ status: 200, json: healthy }));
+  await page.route(isTurnstile, (route) => route.fulfill({ contentType: "text/javascript", body: TURNSTILE_STUB }));
 }
 
 /* Opens the home page with the brain at full quality, waits for its first frames and the typed intro, then holds
@@ -153,6 +150,7 @@ async function homePage(page) {
 
 async function brain(page) {
   await openWithBrain(page, servers.site);
+  if (!(await page.locator(BRAIN_HIDDEN).count())) throw new Error(`no ${BRAIN_HIDDEN} to hide on ${page.url()}`);
   await page.addStyleTag({ content: BRAIN_ONLY });
   const u = Math.min(BRAIN_U.width * VIEWPORT.width, BRAIN_U.height * VIEWPORT.height);
   const cy = BRAIN_CY * VIEWPORT.height;

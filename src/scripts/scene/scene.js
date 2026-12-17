@@ -4,7 +4,7 @@
 // Budget (iPhone-safe): no postprocessing, DPR clamp, 3 draw calls, attributes updated on events only.
 
 import * as THREE from "../../vendor/three/three.module.min.js";
-import { mulberry32 } from "../util.js";
+import { clamp, mulberry32 } from "../util.js";
 import { axonCurves, nearestEdges, placeChunks, placeEntities, SEG } from "./layout.js";
 import { AXON_FRAG, AXON_VERT, FRAG, LINE_FRAG, LINE_VERT, VERT } from "./shaders.js";
 
@@ -63,7 +63,7 @@ export function createScene({ canvas, stage, brain: DATA, chunks, entities }) {
     fail();
   };
   let tier = (IOS || COARSE || (navigator.hardwareConcurrency || 8) <= 4) ? 1 : 2;
-  if (params.has("tier")) tier = Math.max(0, Math.min(2, +params.get("tier")));
+  if (params.has("tier")) tier = clamp(+params.get("tier"), 0, 2);
 
   const camera = new THREE.PerspectiveCamera(30, 16 / 9, 0.1, 50);
   camera.position.set(0, 0, D);
@@ -78,7 +78,7 @@ export function createScene({ canvas, stage, brain: DATA, chunks, entities }) {
   const rnd = mulberry32(5);
 
   /* ---- biology → circuit: the brain turns into a circuit board from front (-x) to back (+x) */
-  const circ = (x) => { const k = Math.min(1, Math.max(0, (x + 0.15) / 0.7)); return k * k * (3 - 2 * k); };
+  const circ = (x) => { const k = clamp((x + 0.15) / 0.7, 0, 1); return k * k * (3 - 2 * k); };
   const GRID = 0.032;
   const snapRnd = mulberry32(9);
   const isCirc = DATA.dust.map((p) => snapRnd() < circ(p[0]) * 1.15 - 0.1);
@@ -380,7 +380,7 @@ export function createScene({ canvas, stage, brain: DATA, chunks, entities }) {
     const dt = Math.min(0.05, (now - last) / 1000); last = now;
     const t = now / 1000; uniforms.uTime.value = t;
     // idle: sway ±22° around the profile view; returns to the profile when the visitor is active
-    const idle = Math.min(1, Math.max(0, (now - lastInput - 2500) / 3000));
+    const idle = clamp((now - lastInput - 2500) / 3000, 0, 1);
     swayQ.setFromAxisAngle(Y, Math.sin(t * 0.21) * 0.38 * idle);
     if (!drag) dragQ.slerp(restQ, 1 - Math.pow(0.35, dt * (idle > 0 ? 1 : 0.15)));   // drag springs back slowly
     tilt.x += (tilt.tx - tilt.x) * 0.06; tilt.y += (tilt.ty - tilt.y) * 0.06;

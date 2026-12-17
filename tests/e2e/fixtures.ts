@@ -1,6 +1,9 @@
 import { test as base, expect, type CDPSession, type Locator, type Page, type Request } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import path from "node:path";
+import { healthy, isHealth, isTurnstile, TURNSTILE_STUB } from "./outside.mjs";
+
+export { healthy, isHealth, isTurnstile };
 
 // The published data of the fixture corpus, produced by the real ingest of zorzo-api's tests/fixtures/corpus
 // with the fake embedder. Requests to data/ are answered from it, as the bucket would.
@@ -17,8 +20,6 @@ const STREAMS = path.join(__dirname, "..", "fixtures", "streams");
 export const stream = (name: "passages" | "no-passages" | "error" | "answer" | "abstained" | "declined" | "blocked" | "blocked-output" | "cached" | "contact" | "no-context" | "other-language" | "tools" | "tool-failures" | "long-answer") => readFileSync(path.join(STREAMS, `${name}.sse`), "utf8");
 export const isAsk = (url: URL) => url.pathname === "/api/v1/ask";
 export const isAskRequest = (r: Request) => isAsk(new URL(r.url()));
-export const isHealth = (url: URL) => url.pathname === "/api/healthz";
-export const healthy = { status: "ok", mode: "normal", db: "ok" };
 
 /** POST /api/v1/ask answers with this stream body. */
 export async function serveStream(page: Page, body: string) {
@@ -32,28 +33,6 @@ export async function serveError(page: Page, status: number, code: string, heade
   }));
 }
 
-// Cloudflare's Turnstile script, replaced by a stub: the tests never reach Cloudflare. Like the real widget, a
-// challenge after a reset hands out a new token (`stub-token-1`, `stub-token-2`…), and one without a reset
-// hands out the same token again. With `window.__turnstile = "error"` set before the page loads, every
-// challenge fails instead; with "held", the first challenge waits for `window.__releaseTurnstile()`.
-const TURNSTILE_STUB = `
-window.turnstile = (() => {
-  let n = 0, opts = null, fresh = true;
-  return {
-    render(el, o) { opts = o; return "widget"; },
-    execute() {
-      const answer = () => {
-        if (window.__turnstile === "error") return opts["error-callback"]();
-        if (fresh) { n++; fresh = false; }
-        opts.callback("stub-token-" + n);
-      };
-      if (window.__turnstile !== "held") return setTimeout(answer);
-      window.__releaseTurnstile = () => { window.__turnstile = "ok"; answer(); };
-    },
-    reset() { fresh = true; },
-  };
-})();`;
-export const isTurnstile = (url: URL) => url.hostname === "challenges.cloudflare.com";
 export async function serveTurnstile(page: Page) {
   await page.route(isTurnstile, (route) => route.fulfill({ contentType: "text/javascript", body: TURNSTILE_STUB }));
 }
