@@ -32,8 +32,8 @@ async function expectHeadingNearTop(page: Page, id: string) {
 test.describe("on a wide screen", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 
-  test("a post page takes the post design in each language", async ({ page }) => {
-    for (const post of POSTS) {
+  for (const post of POSTS) {
+    test(`a post page takes the post design: ${post.path}`, async ({ page }) => {
       await page.goto(post.path);
       const hero = page.locator(".post-hero");
       await expect(hero.locator(".post-kind")).toHaveText(post.kind);
@@ -43,11 +43,11 @@ test.describe("on a wide screen", () => {
       await expect(hero.locator(".post-cover img")).toHaveCount(1);
       const [width, window] = await hero.evaluate((el) => [el.getBoundingClientRect().width, document.documentElement.clientWidth]);
       expect(width, `${post.path}: the hero spans the window`).toBe(window);
-    }
-  });
+    });
+  }
 
-  test("the contents list the page's sections and lead to them", async ({ page }) => {
-    for (const post of POSTS) {
+  for (const post of POSTS) {
+    test(`the contents list the page's sections and lead to them: ${post.path}`, async ({ page }) => {
       await page.goto(post.path);
       const links = page.locator(".post-toc a");
       await expect(links).toHaveText(post.toc.map(([, text]) => text));
@@ -56,11 +56,12 @@ test.describe("on a wide screen", () => {
       // contents entry (docs/lld.md, "Blog", "Output")
       const h2s = await page.locator("article h2:not(.post-related h2)").evaluateAll((hs) => hs.map((h) => [h.id, h.textContent]));
       expect(h2s).toEqual(post.toc);
+      // the whole page's ids, the bar's and the hero's included
       const ids = await page.locator("[id]").evaluateAll((els) => els.map((el) => el.id));
       expect(new Set(ids).size, `${post.path}: unique ids`).toBe(ids.length);
       await expect(page.locator(".post-toc-compact")).toBeHidden();
-    }
-  });
+    });
+  }
 
   test("the contents column stays in view", async ({ page }) => {
     await page.goto(NOTES);
@@ -98,8 +99,8 @@ test.describe("on a wide screen", () => {
 test.describe("on a phone", () => {
   test.use({ viewport: { width: 360, height: 740 } });
 
-  test("on a phone the contents open above the prose", async ({ page }) => {
-    for (const post of POSTS) {
+  for (const post of POSTS) {
+    test(`on a phone the contents open above the prose: ${post.path}`, async ({ page }) => {
       await page.goto(post.path);
       await expect(page.locator(".post-toc")).toBeHidden();
       const details = page.locator("details.post-toc-compact");
@@ -114,8 +115,8 @@ test.describe("on a phone", () => {
       const second = details.locator("a").nth(1);
       await second.click();
       await expectHeadingNearTop(page, post.toc[1][0]);
-    }
-  });
+    });
+  }
 });
 
 // owner, 2026-12-14 (docs/lld.md, "Blog", "Styles"): between a phone and 64rem the prose keeps the 44rem reading

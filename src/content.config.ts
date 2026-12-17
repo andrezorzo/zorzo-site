@@ -10,6 +10,7 @@ import { imageMetadata } from "astro/assets/utils";
 import path from "node:path";
 import { isMap, isScalar, parseDocument } from "yaml";
 import { otherLocale } from "./i18n/index.mjs";
+import { LOCALES } from "./i18n/locale";
 import { slugOf as seriesSlug } from "./lib/slug.mjs";
 import { HUB_SERIES } from "./scripts/hub-series.js";
 import { markdownFile } from "./lib/markdown-file.mjs";
@@ -19,7 +20,6 @@ import { pageUrl } from "./lib/site.mjs";
 import { postSlugs } from "./lib/post-slugs.mjs";
 import { corpusDir, corpusPostFiles, domainDir, SECTION_NAMES } from "./lib/zorzo-api.mjs";
 
-const LANGS = ["en", "pt"] as const;
 const STAGES = ["route", "answer", "judge"] as const;
 const ROUND_NAME = /^(\d{4}-\d{2}-\d{2})-[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const POST_FILE = /^post-(en|pt)\.md$/;
@@ -60,14 +60,14 @@ const postSchema = z.strictObject({
   // the date as written: YAML would read an unquoted one as a Date, so `checked` puts the written text in its place
   // before the schema runs (writtenDate)
   date: z.union([z.date(), z.string()]),   // a string by then; the union keeps the build's error for a missing date
-  lang: z.enum(LANGS),
+  lang: z.enum(LOCALES),
   reviewed_by_owner: z.literal(true),
 });
 
 // A results file, written by zorzo-api's stage-candidate eval (docs/lld.md, "Blog"): field for field, no question
 // or answer text.
 const probeCall = z.strictObject({
-  call: text, lang: z.enum(LANGS), answered: z.boolean(), valid: z.boolean(),
+  call: text, lang: z.enum(LOCALES), answered: z.boolean(), valid: z.boolean(),
   tokens_out: count.nullable(), seconds: z.number().nullable(),
 });
 // a metric's value and target print with toFixed (src/components/Results.astro), which writes a number from 1e21 up
@@ -75,7 +75,7 @@ const probeCall = z.strictObject({
 const MAX_METRIC = 1e21;
 const metricNumber = z.number().refine((x) => Math.abs(x) < MAX_METRIC, `must be under ${MAX_METRIC} in size`);
 const metric = z.strictObject({
-  name: text, lang: z.enum(LANGS), value: metricNumber.nullable(), target: metricNumber.nullable(),
+  name: text, lang: z.enum(LOCALES), value: metricNumber.nullable(), target: metricNumber.nullable(),
   passed: z.boolean().nullable(), n: count,
 });
 const failures = z.strictObject({ rate_limited: count, timeout: count, empty: count, schema_miss: count, other: count });
@@ -190,7 +190,7 @@ function checkRounds(ctx: LoadContext) {
   for (const { name } of folders) {
     checkRoundName(path.join(roundsDir, name, "_"));
     const files = readdirSync(path.join(roundsDir, name));
-    for (const lang of LANGS) if (!files.includes(`post-${lang}.md`)) throw new Error(`${name}: the round has no post-${lang}.md`);
+    for (const lang of LOCALES) if (!files.includes(`post-${lang}.md`)) throw new Error(`${name}: the round has no post-${lang}.md`);
     const mine = results.filter((e) => e.filePath && roundOf(e.filePath) === name);
     if (!mine.length) throw new Error(`${name}: the round has no results file`);
     if (hasDuplicates(mine.map((e) => `${(e.data as any).stage}\u0000${(e.data as any).candidate}`))) throw new Error(`${name}: two results files have the same stage and candidate`);
@@ -218,13 +218,13 @@ const sections = defineCollection({
     (filePath, data) => expectLang(path.basename(filePath), SECTION_FILE.exec(filePath)?.[1], data),
     { after: (ctx) => {
       for (const name of SECTION_NAMES) {
-        for (const lang of LANGS) {
+        for (const lang of LOCALES) {
           if (!ctx.store.get(`corpus/${name}-${lang}`)) throw new Error(`${name}-${lang}.md: the file is missing from ${corpusDir()}`);
         }
       }
     } },
   ),
-  schema: z.looseObject({ reviewed_by_owner: z.literal(true), lang: z.enum(LANGS) }),
+  schema: z.looseObject({ reviewed_by_owner: z.literal(true), lang: z.enum(LOCALES) }),
 });
 
 // The corpus posts: zorzo-api's corpus files of kind `post` (corpusPostFiles), each a blog page in its language. The
@@ -270,7 +270,7 @@ const corpusPostSchema = z.looseObject({
   doc_key: text,
   title: text.transform((s) => s.trim()),
   kind: z.literal("post"),
-  lang: z.enum(LANGS),
+  lang: z.enum(LOCALES),
   reviewed_by_owner: z.literal(true),
   // the date as written, which `checked` puts in place of YAML's reading before the schema runs (writtenDate)
   updated: z.string(),
@@ -325,7 +325,7 @@ function checkCorpusPosts(ctx: LoadContext) {
   for (const [hub, slug] of all.size ? Object.entries(HUB_SERIES) : []) {
     if (!bySlug.has(slug)) throw new Error(`the brain hub series ${slug} (the ${hub} hub's card, src/scripts/hub-series.js) is not among the corpus's series`);
   }
-  for (const lang of LANGS) {
+  for (const lang of LOCALES) {
     const series = new Map<string, [string, any][]>();
     for (const [id, data] of all) {
       if (data.lang === lang && data.series !== undefined) series.set(data.series, [...(series.get(data.series) ?? []), [id, data]]);
@@ -356,11 +356,16 @@ const corpusPosts = defineCollection({
 // Each figure closes the section it names in each language; the cover is the hero's art and the page's og:image. Its
 // search title, primary term and related posts (F05-T16) are what search results and the post's links show.
 const perLang = z.strictObject({ en: text, pt: text });
-const RASTER = /\.(png|jpe?g|webp|avif)$/i;
-const SVG = /\.svg$/i;
-const COVER_RASTER = /\.(png|jpe?g|webp)$/i;
-// the format imageMetadata reads for each extension: a file whose bytes aren't of its name's type is refused
+// the allowed extensions, each with the format imageMetadata reads for it: a file whose bytes aren't of its name's
+// type is refused. The patterns below are built from its keys; a cover is none of NOT_COVER.
 const FORMAT_OF: Record<string, string> = { png: "png", jpg: "jpg", jpeg: "jpg", webp: "webp", avif: "avif", svg: "svg" };
+const NOT_COVER = ["avif", "svg"];
+const EXTENSIONS = Object.keys(FORMAT_OF);
+const extensionPattern = (extensions: string[]) => new RegExp(`\\.(${extensions.join("|")})$`, "i");
+const IMAGE = extensionPattern(EXTENSIONS);
+const SVG = extensionPattern(["svg"]);
+const RASTER = extensionPattern(EXTENSIONS.filter((ext) => ext !== "svg"));
+const COVER_RASTER = extensionPattern(EXTENSIONS.filter((ext) => !NOT_COVER.includes(ext)));
 const sameFormat = (format: string) => (format === "jpeg" ? "jpg" : format);
 
 /**
@@ -386,7 +391,7 @@ async function checkImage(file: string, filePath: string, written: unknown, what
   const where = path.resolve(path.dirname(filePath), name);
   if (!insideFolder(filePath, where)) throw new Error(`${file}: ${what} ${name} is outside its post folder`);
   if (cover && SVG.test(name)) throw new Error(`${file}: ${what} ${name} is an SVG; a cover is a PNG, JPEG or WebP`);
-  const allowed = cover ? COVER_RASTER : /\.(png|jpe?g|webp|avif|svg)$/i;
+  const allowed = cover ? COVER_RASTER : IMAGE;
   const kinds = cover ? "PNG, JPEG or WebP" : "PNG, JPEG, WebP, AVIF or SVG";
   if (typeof written !== "string" || name.includes("://") || !allowed.test(name) || !existsSync(where)) {
     throw new Error(`${file}: ${what} ${name} is no ${kinds} file beside it`);
@@ -416,7 +421,7 @@ async function checkImage(file: string, filePath: string, written: unknown, what
 
 /** Each language's value of a per-language pair, non-empty: `what` names it in an error. */
 function checkPerLang(file: string, value: any, what: string, max?: number) {
-  for (const lang of LANGS) {
+  for (const lang of LOCALES) {
     const s = value?.[lang];
     if (typeof s !== "string" || s.trim() === "") throw new Error(`${file}: ${what} is empty or missing in ${lang}`);
     if (max !== undefined && [...s.trim()].length > max) throw new Error(`${file}: ${what} is over ${max} characters in ${lang}`);
@@ -442,7 +447,7 @@ function searchChecks(file: string, raw: any, slug: string): (() => unknown)[] {
       checkPerLang(file, raw.keyword, "the keyword");
       for (const key of ["searchTitle", "subtitle"]) {
         if (raw[key] === undefined) throw new Error(`${file}: a keyword needs a ${key}, which holds it`);
-        for (const lang of LANGS) {
+        for (const lang of LOCALES) {
           if (typeof raw[key]?.[lang] === "string" && !holds(raw[key][lang], raw.keyword[lang], lang)) {
             throw new Error(`${file}: the keyword "${raw.keyword[lang]}" is not in the ${key} in ${lang}`);
           }
@@ -490,7 +495,7 @@ function checkFiguresFile(fileOf: (filePath: string) => string) {
         checks.push(() => checkPerLang(file, figure?.caption, `${what}'s caption`));
         const image = figure?.image;
         if (image && typeof image === "object") {
-          for (const lang of LANGS) {
+          for (const lang of LOCALES) {
             checks.push(image[lang] === undefined
               ? refuse(`${file}: ${what}'s image has no ${lang} file; a per-language image names both`)
               : () => checkImage(file, filePath, image[lang], `${what}'s ${lang} image`));
@@ -542,7 +547,7 @@ const figuresSchema = ({ image }: { image: () => z.ZodTypeAny }) => {
 /** Each figure's section is a top-level heading of its post in each language: `headings(entry, lang)` reads them. */
 function checkSections(ctx: LoadContext, headings: (id: string, lang: string) => string[] | null) {
   for (const entry of ctx.store.values()) {
-    for (const lang of LANGS) {
+    for (const lang of LOCALES) {
       const own = headings(entry.id, lang);
       if (own === null) continue;
       ((entry.data as any).figures ?? []).forEach((figure: any, i: number) => {
@@ -560,7 +565,7 @@ function checkFigures(ctx: LoadContext) {
   const posts = new Set(corpusPostFiles());
   for (const entry of ctx.store.values()) {
     const base = path.dirname(entry.id);
-    for (const lang of LANGS) {
+    for (const lang of LOCALES) {
       if (!posts.has(`${base}-${lang}.md`)) throw new Error(`${entry.id}: the folder names no corpus post (${base}-${lang}.md)`);
     }
   }

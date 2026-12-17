@@ -8,10 +8,18 @@ import defaultCard from "../assets/og-default.png";
 import { strings } from "../i18n/index.mjs";
 import { OG_IMAGE } from "./figures.mjs";
 
-/** An image as the og:image: { url, width, height, type, alt }. */
+// an imported image → its og:image; made once per build for both languages, on each call in dev. The key is the image
+// itself, never its `src`: reading an imported image's `src` marks it referenced, and the build then ships the original
+// too. A source that arrives as another object only misses the memo, never gets another image's card
+const images = new Map();
+
+/** An image (an imported image's metadata) as the og:image: { url, width, height, type, alt }. */
 async function ogImage(src, alt) {
   const { width, height, quality, format, type } = OG_IMAGE;
-  const image = await getImage({ src, width, height, fit: "cover", position: "center", format, quality });
+  if (!images.has(src) || import.meta.env.DEV) {
+    images.set(src, getImage({ src, width, height, fit: "cover", position: "center", format, quality }));
+  }
+  const image = await images.get(src);
   return { url: image.src, width, height, type, alt };
 }
 

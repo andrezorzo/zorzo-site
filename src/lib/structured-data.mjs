@@ -20,7 +20,7 @@ const languageOf = (locale) => strings[locale].lang;
 const PERSON = { "@type": "Person", "@id": PERSON_ID, name: AUTHOR, url: HOME };
 
 /** The graph of a home page: the WebSite and the ProfilePage whose main entity is the person, in full. */
-export function homeGraph(locale, { photo }) {
+export function homeGraph(locale, photo) {
   const t = strings[locale].head;
   return [
     { "@type": "WebSite", "@id": WEBSITE_ID, name: AUTHOR, alternateName: HOST, url: HOME, inLanguage: [strings.en.lang, strings.pt.lang] },

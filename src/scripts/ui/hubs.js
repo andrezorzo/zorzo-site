@@ -8,6 +8,15 @@ import { $, clamp, siteLink } from "../util.js";
 
 const CARD_EXCERPT_CHARS = 160;   // a chunk card's text, cut at the last space before this many characters
 const PANEL_GAP = 8;              // px between the answer panel's right edge and a card on desktop
+// a hub's label dims (`.back`) behind this depth: its own threshold, not scene.js's FRONT_Z (-0.1, the depth past
+// which a tap can't pick a chunk), so a label dims only once its hub has turned further away
+const LABEL_BACK_Z = -0.2;
+// a chunk card's line on how the chunk relates to the answer on screen, by the relation's kind
+const RELATION_TEXT = {
+  cited: (text, rel) => text.chunkCited(rel.n),
+  retrieved: (text) => text.chunkRetrieved,
+  none: (text) => text.chunkNotInAnswer,
+};
 
 /** `text` cut at the last space before `max` characters, with "…"; whole when it fits. */
 function excerpt(text, max) {
@@ -50,7 +59,7 @@ export function startHubs(scene, stage, { chunks, relation, onChange }) {
     const rel = relation(k);
     if (rel) {
       const line = document.createElement("p"); line.className = `card-rel card-rel--${rel.kind}`;
-      line.textContent = rel.kind === "cited" ? text.chunkCited(rel.n) : rel.kind === "retrieved" ? text.chunkRetrieved : text.chunkNotInAnswer;
+      line.textContent = RELATION_TEXT[rel.kind](text, rel);
       card.append(line);
     }
     const href = siteLink(ch.source_url);
@@ -64,7 +73,7 @@ export function startHubs(scene, stage, { chunks, relation, onChange }) {
       const lw = labelW[j], flip = x + 10 + lw > W - 6;   // near the right edge: label goes to the left of its point
       labels[j].classList.toggle("flip", flip);
       labels[j].style.transform = `translate(${flip ? x - 10 - lw : x + 10 * Math.max(s, 0.6)}px, ${y - 8}px)`;
-      labels[j].classList.toggle("back", z < -0.2);
+      labels[j].classList.toggle("back", z < LABEL_BACK_Z);
       labels[j].classList.toggle("on", open?.kind === "hub" && j === open.index);
     });
     if (!open) return;

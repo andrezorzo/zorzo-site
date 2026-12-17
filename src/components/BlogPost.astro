@@ -26,7 +26,7 @@ const { subtitle, cover, figures, related, head, ogImage, jsonLd } = await postP
   slug: round.name, title: post.data.title, dateModified: round.date, datePublished: round.date, series: null,
 });
 ---
-<BlogShell locale={locale} path={path} title={head.title} description={head.description} ogType="article" ogImage={ogImage} jsonLd={jsonLd} footer={false}>
+<BlogShell locale={locale} path={path} title={head.title} description={head.description} ogType="article" ogImage={ogImage} jsonLd={jsonLd} footer={false} bodyClass="post-page">
   <article class="post">
     <PostHero kind={t.rounds} date={{ datetime: round.date, text: round.date }} title={post.data.title} locale={locale} cover={cover} subtitle={subtitle} />
     <PostBody toc={[...toc, { id: RESULTS_ID, text: t.results }]} locale={locale}>

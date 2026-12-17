@@ -28,7 +28,7 @@ const { subtitle, cover, figures, related, head, ogImage, jsonLd } = await postP
   slug: post.slug, title: entry.data.title, dateModified: date, series: post.series && { slug: post.series.slug, name: post.series.name },
 });
 ---
-<BlogShell locale={locale} path={path} title={head.title} description={head.description} ogType="article" ogImage={ogImage} jsonLd={jsonLd} footer={false}>
+<BlogShell locale={locale} path={path} title={head.title} description={head.description} ogType="article" ogImage={ogImage} jsonLd={jsonLd} footer={false} bodyClass="post-page">
   <article class="post">
     <PostHero kind={t.posts} date={{ datetime: date, text: t.updated.replace("{date}", date) }} title={entry.data.title} locale={locale} cover={cover} subtitle={subtitle}>
       {post.series && <SeriesLine series={post.series} locale={locale} />}

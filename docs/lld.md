@@ -1,6 +1,6 @@
 # LLD — zorzo.dev.br (zorzo-site)
 
-2026-12-16 · André de Castro Zorzo · Status: draft
+2026-12-17 · André de Castro Zorzo · Status: draft
 
 Scope: how the static front is built and how it renders, including the 3D brain. What the system does, the
 API contract and how the front behaves against the API live in zorzo-api: `docs/lld.md`, section "8. Client",
@@ -80,15 +80,15 @@ src/
                      cover-default.svg (the blog's default cover art, section 7), og-default.png (the default social
                      card, section 2, "Search and previews"; CC BY-SA 4.0 in LICENSE, section 8)
   i18n/              en.json, pt.json: the page text at build; index.mjs: each page's path per locale; locale.ts:
-                     the Locale type
-  layouts/Base.astro head (the root's redirect when asked, fonts, alternates, the commit), the script that saves the
-                     switch's choice
+                     LOCALES and the Locale type taken from it
+  layouts/Base.astro head (the root's redirect when asked, fonts, alternates, the commit), the body's class a page
+                     passes (`bodyClass`: `post-page` on a post page), the script that saves the switch's choice
   components/        HomePage, BlogIndex, BlogPage (a round or a corpus post), BlogPost, Results (a round's
                      measurements), CorpusPost, PostHero (a post's hero band and its cover), PostProse (the prose with each
                      section's figures), PostFigure (one figure in its card), FigureMotion (the motion script, on a
                      page with a moving figure), PostAuthor (the author's photo, name
                      and role in the hero), PostBody (the contents and the article column), PostByline (the end of a
-                     post: the author's name and profile links), PostToc (the contents, wide and compact), SeriesLine (a post's series line), SeriesNav
+                     post: the author's name and profile links), PostToc (the contents, wide and compact, each a TocList: the contents' list), SeriesLine (a post's series line), SeriesNav
                      (its previous and next links), PostRelated (a post's related posts), SeriesPage, BlogShell (a blog page's frame, its footer optional),
                      PostRow (a dated
                      list row), PathHeading (a ~/andre/ heading), CorpusSection, LangSwitch, BlogBar, RootRedirect
@@ -518,7 +518,7 @@ Situation: existing.
 - **Browser tests:** Playwright answers `/data/` requests with `tests/fixtures/data/`, the published data of
   zorzo-api's fixture corpus produced by the real ingest with the fake embedder, and `/api/` requests by
   interception: health as each test needs it, Turnstile's script by a stub that hands out a new token after each
-  reset (`fixtures.ts`), and the question with a stream from `tests/fixtures/streams/`. Those are recorded from the
+  reset (`tests/e2e/outside.mjs`, which `fixtures.ts` and `tools/capture_figures.mjs` share), and the question with a stream from `tests/fixtures/streams/`. Those are recorded from the
   real API in search-only mode over the same database (`tools/record_streams.py`), byte for byte, so the hit ids
   match the fixture corpus; `error.sse` is written by hand, since the API sends `error` only on a bug, and so are
   `answer.sse`, `abstained.sse`, `declined.sse`, `contact.sse` (with its `contact_options` tool events),
@@ -863,7 +863,7 @@ this code, are in zorzo-api `docs/lld.md`, "Published data", "Corpus posts on th
   indexes link, in each language, at 1440 and 360 px, names its author in its hero and at its end, in the article
   column, with both profile links; its photo comes from `/_astro/` as 1x and 2x WebP of at most 4 KB each, never
   wider than twice the drawn size), it and `blog.spec.ts` reaching every post through `indexedPostPaths`
-  (`tests/e2e/fixtures.ts`), against the
+  (`tests/e2e/fixtures.ts`, the links of the built indexes, read once per worker), against the
   browser tests' build, which adds the fixture post `notes-on-the-site` and its figure to the checkout's corpus
   (section 5, "Two builds in the tests"). F05-T12: `tests/build/content.test.mjs` ("a post's figures", one case per
   refusal, and "a post with no figures file builds"), `tests/build/site.test.mjs` (the figures in their sections,

@@ -242,10 +242,12 @@ function syncPosts(change) {
   change({ corpus: (name) => corpusFile(changed.dir, name), figures });
   return astro("sync", { rounds: fixtureRounds(), api: changed.dir, figures });
 }
-function refusesPosts(change, name) {
+/** The sync refuses the posts after `change`, its error naming `names`: one name, or a list of which it names one. */
+function refusesPosts(change, names) {
   const result = syncPosts(change);
+  const accepted = [names].flat();
   assert.notEqual(result.status, 0, `expected a refusal:\n${result.output}`);
-  assert.ok(result.output.includes(name), `the error names ${name}:\n${result.output}`);
+  assert.ok(accepted.some((name) => result.output.includes(name)), `the error names ${accepted.join(" or ")}:\n${result.output}`);
 }
 
 /** Moves a fixture post pair to another base, its doc_keys and source_urls with it. */
@@ -303,7 +305,7 @@ describe("a corpus post", () => {
     refusesPosts(({ corpus, figures }) => {
       rmSync(path.join(figures, "notes-on-the-site"), { recursive: true });
       edit(corpus("notes-on-the-site-pt.md"), "kind: post", "kind: site_doc");
-    }, "notes-on-the-site-en.md");
+    }, ["notes-on-the-site-en.md", "notes-on-the-site-pt.md"]);   // the content checks run in parallel: either twin
   });
 
   test("refuses a corpus post named like a round", () => {
@@ -334,7 +336,7 @@ describe("a series page's path", () => {
     refusesPosts(({ corpus, figures }) => {
       rmSync(path.join(figures, "notes-on-the-site"), { recursive: true });
       rebase(corpus, "notes-on-the-site", "series");
-    }, "series-en.md");
+    }, ["series-en.md", "series-pt.md"]);   // the content checks run in parallel: either twin
   });
 
   test("two series can't share a slug", () => {

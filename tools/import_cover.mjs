@@ -41,8 +41,11 @@ export async function coverOf(file) {
     throw new Error(`${file}: its 16:9 crop is ${crop.width} × ${crop.height}, under ${COVER_MIN_WIDTH} × ${COVER_MIN_HEIGHT}`);
   }
   const width = Math.min(crop.width, MAX_WIDTH), height = (width / COVER_RATIO_W) * COVER_RATIO_H;
+  // cropped and resized once, to raw pixels; each quality step only encodes them
+  const { data, info } = await sharp(oriented).extract(crop).resize(width, height).raw().toBuffer({ resolveWithObject: true });
+  const pixels = { raw: { width: info.width, height: info.height, channels: info.channels } };
   for (let quality = START_QUALITY; quality >= MIN_QUALITY; quality -= QUALITY_STEP) {
-    const buffer = await sharp(oriented).extract(crop).resize(width, height).webp({ quality }).toBuffer();
+    const buffer = await sharp(data, pixels).webp({ quality }).toBuffer();
     if (buffer.length <= MAX_BYTES) return { buffer, width, height, quality };
   }
   throw new Error(`${file}: no quality from ${START_QUALITY} down to ${MIN_QUALITY} keeps it under ${MAX_BYTES} bytes`);

@@ -11,11 +11,11 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, test } from "node:test";
-import { fileURLToPath } from "node:url";
 import { parse } from "yaml";
 import { SUBTITLE_MAX_CHARS } from "../../src/lib/figures.mjs";
 import { RELATED_MAX, SEARCH_TITLE_MAX_CHARS } from "../../src/lib/search-check.mjs";
 import { postDir } from "../../tools/post_dir.mjs";
+import { STRINGS } from "./helpers.mjs";
 
 const ROUND = "2026-12-07-free-models-round-1";
 const HAD_FIGURES = ["dashboard-overview-activity", "dashboard-overview-status", "dashboard-trace-and-sources"];
@@ -31,8 +31,6 @@ const LANGS = ["en", "pt"];
 // the four series' pages (their slugs from the series' English names) and the posts outside a series
 const SERIES = ["how-this-was-built", "how-the-site-is-evaluated", "reading-the-dashboard", "understanding-the-code"];
 const LONE_POSTS = ["how-the-site-works", ROUND];
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
-const STRINGS = Object.fromEntries(LANGS.map((lang) => [lang, JSON.parse(readFileSync(path.join(ROOT, "src", "i18n", `${lang}.json`), "utf8"))]));
 const LOCALE_TAG = { en: "en", pt: "pt-BR" };
 
 const folderOf = (base) => postDir(base);

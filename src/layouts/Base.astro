@@ -26,13 +26,15 @@ type Props = {
   ogImage?: { url: string; width: number; height: number; type: string; alt: string };
   /** an indexed page's structured data, its JSON-LD @graph (src/lib/structured-data.mjs) */
   jsonLd?: object[];
+  /** a class on `<body>`: `post-page` on a post page, which turns on the ambient layer (src/styles/styles.css) */
+  bodyClass?: string;
 } & (
   /** a page to index: its path in English ("/", "/blog/", "/blog/<round>/") gives its `og:url` and alternates */
   | { path: string; noindex?: never }
   /** a 404 page: a robots meta, and no `og:url` and no alternates, since no other-language page stands for it */
   | { noindex: true; path?: never }
 );
-const { locale, path, noindex = false, title, description, ogTitle = title, ogDescription = description, ogType, redirect = false, jsonLd } = Astro.props;
+const { locale, path, noindex = false, title, description, ogTitle = title, ogDescription = description, ogType, redirect = false, jsonLd, bodyClass } = Astro.props;
 const ogImage = Astro.props.ogImage ?? await defaultOgImage(locale);
 const url = (l: Locale) => pageUrl(l, path!);
 const OG_LOCALE = { en: "en_US", pt: "pt_BR" };
@@ -77,7 +79,7 @@ const ICON = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewB
   <link rel="stylesheet" href="/assets/fonts/fonts.css">
   <slot name="head" />
 </head>
-<body>
+<body class={bodyClass}>
   <slot />
   <script is:inline>
     /* the language switch saves the choice it leads to, which the root's redirect follows */

@@ -11,14 +11,16 @@ import path from "node:path";
 import { after, before, describe, test } from "node:test";
 import { OG_IMAGE_MAX_BYTES } from "../../src/lib/figures.mjs";
 import { FAILURE_KINDS, STAGES } from "../../src/lib/results.mjs";
-import { astro, byId, cells, cleanUp, commitApi, dds, DOMAIN, dts, edit, editResults, FIRST, fixtureApi, fixtureFigures, fixtureRounds, links, page, resultsOf, ROOT, SECOND, startTags, textOf } from "./helpers.mjs";
+import { astro, byId, cells, cleanUp, commitApi, dds, DOMAIN, dts, edit, editResults, FIRST, fixtureApi, fixtureFigures, fixtureRounds, links, page, resultsOf, ROOT, SECOND, startTags, STRINGS, textOf } from "./helpers.mjs";
 
 const SITE = "https://zorzo.dev.br";
-const en = JSON.parse(readFileSync(path.join(ROOT, "src", "i18n", "en.json"), "utf8"));
-const pt = JSON.parse(readFileSync(path.join(ROOT, "src", "i18n", "pt.json"), "utf8"));
-const STRINGS = { en, pt };
 const PAGES = ["/", "/blog/", `/blog/${FIRST}/`, `/blog/${SECOND}/`];
 const at = (locale, urlPath) => (locale === "en" ? urlPath : `/pt${urlPath}`);
+/** The results files of each fixture round, read once: { [round]: data[] }. */
+const ROUND_FILES = Object.fromEntries([FIRST, SECOND].map((round) => {
+  const dir = path.join(ROOT, "tests", "fixtures", "rounds", round);
+  return [round, readdirSync(dir).filter((name) => name.endsWith(".json")).map((name) => JSON.parse(readFileSync(path.join(dir, name), "utf8")))];
+}));
 
 /** What only a page of this locale says, per page kind. */
 function ownText(locale, urlPath) {
@@ -42,11 +44,15 @@ function jpegSize(bytes) {
 
 describe("the fixture site", () => {
   let out, api;
+  const results = {};   // each round page's measurements section, per locale: { [round]: { [locale]: resultsOf(…) } }
   before(() => {
     api = fixtureApi();
     const result = astro("build", { rounds: fixtureRounds(), api: api.dir });
     assert.equal(result.status, 0, result.output);
     out = result.out;
+    for (const round of [FIRST, SECOND]) {
+      results[round] = Object.fromEntries(["en", "pt"].map((locale) => [locale, resultsOf(page(out, at(locale, `/blog/${round}/`)))]));
+    }
   });
 
   test("builds each page in both languages with hreflang alternates", () => {
@@ -162,7 +168,7 @@ describe("the fixture site", () => {
     };
     const headings = { en: ["Metrics", "Runs"], pt: ["Métricas", "Execuções"] };
     for (const locale of ["en", "pt"]) {
-      const stages = resultsOf(page(out, at(locale, `/blog/${FIRST}/`)));
+      const stages = results[FIRST][locale];
       assert.deepEqual(Object.keys(stages), ["route", "answer"], locale);
       const metricMap = {}, runMap = {};
       for (const [stage, { headings: h4s, tables, runs: lists }] of Object.entries(stages)) {
@@ -181,10 +187,9 @@ describe("the fixture site", () => {
   // F05-T13, AC2: the real round's nine route candidates: each once in the runs list, and one metric cell per
   // (candidate that has the metric, metric, language of the stage)
   test("the second round's stages hold every candidate and every metric cell", () => {
-    const dir = path.join(ROOT, "tests", "fixtures", "rounds", SECOND);
-    const files = readdirSync(dir).filter((name) => name.endsWith(".json")).map((name) => JSON.parse(readFileSync(path.join(dir, name), "utf8")));
+    const files = ROUND_FILES[SECOND];
     for (const locale of ["en", "pt"]) {
-      const stages = resultsOf(page(out, at(locale, `/blog/${SECOND}/`)));
+      const stages = results[SECOND][locale];
       assert.deepEqual(Object.keys(stages), ["route", "judge"], locale);
       for (const [stage, { tables, runs }] of Object.entries(stages)) {
         const mine = files.filter((f) => f.stage === stage);
@@ -210,7 +215,7 @@ describe("the fixture site", () => {
     for (const locale of ["en", "pt"]) {
       const t = STRINGS[locale].blog;
       const html = page(out, at(locale, `/blog/${FIRST}/`));
-      const stages = resultsOf(html);
+      const stages = results[FIRST][locale];
       for (const [stage, candidates] of Object.entries(expected)) {
         const { runs } = stages[stage];
         assert.deepEqual(Object.keys(runs).sort(), Object.keys(candidates).sort(), `${locale} ${stage} candidates`);
@@ -303,8 +308,7 @@ test("a narrative with only a link definition after its first paragraph has no r
 // src/lib/results.mjs keeps its own copy of the stages and failure kinds `rag_core.evals.stage` defines
 // (zorzo-api): the fixture results files, written by that code's schema, must agree with it.
 test("the results table's stages and failure kinds are the results files'", () => {
-  const files = [FIRST, SECOND].flatMap((round) => readdirSync(path.join(ROOT, "tests", "fixtures", "rounds", round))
-    .filter((name) => name.endsWith(".json")).map((name) => JSON.parse(readFileSync(path.join(ROOT, "tests", "fixtures", "rounds", round, name), "utf8"))));
+  const files = [FIRST, SECOND].flatMap((round) => ROUND_FILES[round]);
   assert.deepEqual(STAGES, [...new Set(files.map((f) => f.stage))].sort((a, b) => STAGES.indexOf(a) - STAGES.indexOf(b)));
   for (const file of files) assert.deepEqual(Object.keys(file.calls.failures), FAILURE_KINDS, `${file.stage} ${file.candidate}`);
 });
