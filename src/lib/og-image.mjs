@@ -8,10 +8,15 @@ import defaultCard from "../assets/og-default.png";
 import { strings } from "../i18n/index.mjs";
 import { OG_IMAGE } from "./figures.mjs";
 
-/** An image as the og:image: { url, width, height, type, alt }. */
+const images = new Map();   // a source's src → its og:image; made once per build for both languages, on each call in dev
+
+/** An image (an imported image's metadata) as the og:image: { url, width, height, type, alt }. */
 async function ogImage(src, alt) {
   const { width, height, quality, format, type } = OG_IMAGE;
-  const image = await getImage({ src, width, height, fit: "cover", position: "center", format, quality });
+  if (!images.has(src.src) || import.meta.env.DEV) {
+    images.set(src.src, getImage({ src, width, height, fit: "cover", position: "center", format, quality }));
+  }
+  const image = await images.get(src.src);
   return { url: image.src, width, height, type, alt };
 }
 

@@ -48,8 +48,12 @@ function kindOf(own) {
   return undefined;
 }
 
-/** The head of an HTML page as the browser parses it: its elements, each { tag, attrs, text }. */
+/**
+ * The head of an HTML page as the browser parses it: its elements, each { tag, attrs, text }. Only the text up to the
+ * first `</head>` is parsed (all of it without one): the body is never read.
+ */
 function headElements(html) {
+  const end = html.search(/<\/head>/i);
   const elements = [];
   const walk = (node) => {
     for (const child of node.childNodes ?? []) {
@@ -60,26 +64,31 @@ function headElements(html) {
       walk(child);
     }
   };
-  const head = parse(html).childNodes.find((n) => n.tagName === "html")?.childNodes.find((n) => n.tagName === "head");
+  const doc = parse(end === -1 ? html : html.slice(0, end));
+  const head = doc.childNodes.find((n) => n.tagName === "html")?.childNodes.find((n) => n.tagName === "head");
   if (head) walk(head);
   return elements;
 }
 
-/** What the check reads in a page's head. */
+// the head's metas the check reads, by attribute and value, each to its field in headOf's result
+const META_BY_PROPERTY = new Map([["og:url", "ogUrl"], ["og:image", "ogImage"]]);
+const META_BY_NAME = new Map([["twitter:card", "twitterCard"], ["description", "description"]]);
+
+/** What the check reads in a page's head, in one pass over its elements. */
 function headOf(html) {
-  const elements = headElements(html);
-  const meta = (key, value) => elements.filter(({ tag, attrs }) => tag === "meta" && attrs[key] === value).map(({ attrs }) => attrs.content ?? "");
-  const links = (rel) => elements.filter(({ tag, attrs }) => tag === "link" && attrs.rel === rel);
-  return {
-    canonical: links("canonical").map(({ attrs }) => attrs.href),
-    ogUrl: meta("property", "og:url"),
-    ogImage: meta("property", "og:image"),
-    twitterCard: meta("name", "twitter:card"),
-    description: meta("name", "description"),
-    title: elements.filter(({ tag }) => tag === "title").map(({ text }) => text.trim()),
-    hreflang: links("alternate").filter(({ attrs }) => attrs.hreflang && attrs.hreflang !== "x-default").map(({ attrs }) => [attrs.hreflang, attrs.href]),
-    jsonLd: elements.filter(({ tag, attrs }) => tag === "script" && attrs.type === "application/ld+json").map(({ text }) => text),
-  };
+  const head = { canonical: [], ogUrl: [], ogImage: [], twitterCard: [], description: [], title: [], hreflang: [], jsonLd: [] };
+  for (const { tag, attrs, text } of headElements(html)) {
+    if (tag === "meta") {
+      for (const field of [META_BY_PROPERTY.get(attrs.property), META_BY_NAME.get(attrs.name)]) {
+        if (field) head[field].push(attrs.content ?? "");
+      }
+    } else if (tag === "link" && attrs.rel === "canonical") head.canonical.push(attrs.href);
+    else if (tag === "link" && attrs.rel === "alternate" && attrs.hreflang && attrs.hreflang !== "x-default") {
+      head.hreflang.push([attrs.hreflang, attrs.href]);
+    } else if (tag === "title") head.title.push(text.trim());
+    else if (tag === "script" && attrs.type === "application/ld+json") head.jsonLd.push(text);
+  }
+  return head;
 }
 
 /** The sitemap's entries, { [url]: [[hreflang, href]] }, or null without the index. Findings about it go to `findings`. */

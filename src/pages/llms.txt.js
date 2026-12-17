@@ -4,10 +4,10 @@
 // series' parts together in order, lone posts after) and the series pages. Plain text: a bracket in a title is
 // escaped, and every text is one line.
 import { strings } from "../i18n/index.mjs";
+import { LOCALES } from "../i18n/locale";
 import { feedPosts, seriesHead, seriesList } from "../lib/blog.mjs";
 import { AUTHOR, pageUrl, PROFILES, SITE } from "../lib/site.mjs";
 
-const LOCALES = Object.keys(strings);   // en, pt: the strings files' order
 const RESUME = `${SITE}/andre-zorzo-resume.pdf`;
 const REPOSITORIES = ["https://github.com/andrezorzo/zorzo-api", "https://github.com/andrezorzo/zorzo-site"];
 const POSTS_HEADING = { en: "## Posts", pt: "## Posts em português" };
@@ -19,8 +19,7 @@ const entry = (title, url, description) => `- [${escaped(title)}](${url})${descr
 /** A locale's posts as entries: each series' parts together, in part order, placed by its newest part; lone posts after. */
 async function postLines(locale) {
   const posts = await feedPosts(locale);
-  const bySeries = new Map();
-  for (const post of posts.filter((p) => p.series)) bySeries.set(post.series.slug, [...(bySeries.get(post.series.slug) ?? []), post]);
+  const bySeries = Map.groupBy(posts.filter((p) => p.series), (p) => p.series.slug);
   const inSeries = [...bySeries.values()].flatMap((parts) => parts.sort((a, b) => a.series.part - b.series.part));
   return [...inSeries, ...posts.filter((p) => !p.series)].map((post) => entry(post.title, post.url, post.description));
 }

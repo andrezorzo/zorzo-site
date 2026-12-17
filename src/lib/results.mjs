@@ -67,6 +67,11 @@ const runFields = (t, row) => [
   [t.config, short(row.model_config_version)],
 ];
 
+/** A row's metric `name` in `lang`, or undefined. */
+const metricOf = (row, name, lang) => row.metrics.find((m) => m.name === name && m.lang === lang);
+/** Whether a row has the metric `name` in any language. */
+const hasMetric = (row, name) => row.metrics.some((m) => m.name === name);
+
 /** One stage's candidates (sorted by name) as its metric tables and its runs lists. */
 function stageView(t, stage, rows) {
   const names = [], langs = [];
@@ -76,9 +81,9 @@ function stageView(t, stage, rows) {
   }
   const metrics = names.map((name) => ({
     name,
-    rows: rows.filter((row) => row.metrics.some((m) => m.name === name)).map((row) => ({
+    rows: rows.filter((row) => hasMetric(row, name)).map((row) => ({
       candidate: row.candidate,
-      cells: langs.map((lang) => metricCell(t, row.metrics.find((m) => m.name === name && m.lang === lang))),
+      cells: langs.map((lang) => metricCell(t, metricOf(row, name, lang))),
     })),
   }));
   return { stage, langs, metrics, runs: rows.map((row) => ({ candidate: row.candidate, fields: runFields(t, row) })) };
