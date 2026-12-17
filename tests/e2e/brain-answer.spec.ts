@@ -1,4 +1,4 @@
-import { askQuestion, corpus, expect, serveError, serveStream, stream, test, type Page } from "./fixtures";
+import { askQuestion, corpus, expect, freezeClock, serveError, serveStream, stream, test, type Page } from "./fixtures";
 
 // F05-T10, AC3: after an answer, a lit point is a chunk of that answer, a cited chunk looks apart from one retrieved
 // but not cited, and tapping any chunk's point says what it is and how it relates to the answer, or that it isn't
@@ -7,9 +7,8 @@ import { askQuestion, corpus, expect, serveError, serveStream, stream, test, typ
 //
 // answer.sse: claims cite chunk 2 as [1] and chunk 1 as [2]; a removed claim cites chunk 6; retrieval hits 2, 1, 3, 5.
 
-const CLOCK_LEAD_MS = 1_000;   // pauseAt takes a time ahead of the page's clock, which keeps moving until the call lands
 const MAX_TURNS = 20;            // drags before a try gives up (one turn is about a third of a radian)
-const TURN_SETTLE_MS = 300;      // a drag's turn shows within a few frames
+const TURN_SETTLE_MS = 300;      // a drag's turn shows within a few frames: the longest wait for it after a drag
 const TAP_WAIT_MS = 60_000;
 const DRAG_FROM = [0.88, 0.62];  // a spot of the canvas clear of the brain, the panels and the box (fractions of it)
 const TURN_PX = 100;             // one drag's length
@@ -23,10 +22,13 @@ const held = (page: Page) => page.evaluate(() => {
   return { cited: [...cited].sort(), retrieved: [...retrieved].sort() };
 });
 /** The point faces the viewer, so the scene can pick it, and the canvas is what a tap there lands on. */
-const tappable = async (page: Page, id: number) => {
-  const p = await point(page, id);
-  return p.front && await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.id === "scene", [p.x, p.y]);
-};
+const tappable = (page: Page, id: number) => page.evaluate((id) => {
+  const p = (window as any).__brain.point(id);
+  return p.front && document.elementFromPoint(p.x, p.y)?.id === "scene";
+}, id);
+/** Whether the point turns tappable within TURN_SETTLE_MS after a drag. */
+const turnsTappable = (page: Page, id: number) =>
+  expect.poll(() => tappable(page, id), { timeout: TURN_SETTLE_MS }).toBe(true).then(() => true, () => false);
 const text = (id: number) => corpus.chunks.find((c: { id: number }) => c.id === id).text as string;
 const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
 
@@ -57,15 +59,16 @@ async function tapChunk(page: Page, id: number, title: string) {
     }
     // drags in a row until the point faces the viewer with nothing over it (the steps panel may be): a released brain
     // springs back to its profile view once the pointer rests
-    for (let turns = 0; turns < MAX_TURNS && !(await tappable(page, id)); turns++) {
+    let ready = await tappable(page, id);
+    for (let turns = 0; turns < MAX_TURNS && !ready; turns++) {
       await page.mouse.move(x0, y0);
       await page.mouse.down();
       await page.mouse.move(x0 - TURN_PX, y0, { steps: 5 });
       await page.mouse.up();
-      await page.waitForTimeout(TURN_SETTLE_MS);
+      ready = await turnsTappable(page, id);
     }
     expect(await tappable(page, id)).toBe(true);
-    await page.clock.pauseAt(await page.evaluate((lead) => Date.now() + lead, CLOCK_LEAD_MS));
+    await freezeClock(page);
     const p = await point(page, id);
     await page.mouse.click(p.x, p.y);
     await expect(card).toBeVisible({ timeout: 1000 });

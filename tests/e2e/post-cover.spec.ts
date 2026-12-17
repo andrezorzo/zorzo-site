@@ -81,7 +81,7 @@ for (const [width, height] of [[1440, 900], [390, 844]]) {
     test.use({ viewport: { width, height } });
 
     test(`every post opens with its cover and its text over it, at ${width} px`, async ({ page }) => {
-      const posts = await indexedPostPaths(page);
+      const posts = indexedPostPaths();
       test.setTimeout(BASE_TIMEOUT_MS + posts.length * PER_POST_TIMEOUT_MS);
       for (const at of [NOTES, `/pt${NOTES}`, NO_FIGURES_ROUND, `/pt${NO_FIGURES_ROUND}`]) expect(posts, `the index links ${at}`).toContain(at);
       for (const urlPath of posts) await expectCover(page, urlPath, width >= 1024);

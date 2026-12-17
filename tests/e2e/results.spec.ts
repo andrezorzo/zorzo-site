@@ -1,4 +1,4 @@
-import { expect, test } from "./fixtures";
+import { expect, expectNoSidewaysScroll, test } from "./fixtures";
 
 // F05-T13, AC1: a round post's measurements fit the article column, in each language, on a wide and on a phone
 // screen, with no sideways scroll box: per stage, three-column metric tables and a runs list (docs/lld.md, "Blog").
@@ -30,14 +30,13 @@ for (const viewport of VIEWPORTS) {
               || getComputedStyle(el).visibility !== "visible" || el.getBoundingClientRect().width === 0 || el.getBoundingClientRect().height === 0)
               .map((el) => el.outerHTML.slice(0, 80)),
             values: section.querySelectorAll("table.results td, .runs dd").length,
-            sideways: document.documentElement.scrollWidth - document.documentElement.clientWidth,
           };
         }, EDGE_SLACK_PX);
         expect(found.scrollBoxes, "scroll boxes").toEqual([]);
         expect(found.past, "past the column's right edge").toEqual([]);
         expect(found.hidden, "values not drawn").toEqual([]);
         expect(found.values).toBeGreaterThan(0);
-        expect(found.sideways, "sideways scroll").toBeLessThanOrEqual(0);
+        await expectNoSidewaysScroll(page, "sideways scroll");
       });
     }
   });

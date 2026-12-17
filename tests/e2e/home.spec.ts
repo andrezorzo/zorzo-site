@@ -1,13 +1,11 @@
-import { expect, markContent, openCard, settled, test, treeName } from "./fixtures";
+import { DESKTOP, expect, expectNoSidewaysScroll, markContent, openCard, PHONE, settled, test, treeName } from "./fixtures";
 import type { Locator, Page } from "@playwright/test";
 
 // F05-T06: the home page below the brain. The text runs to the career strip's edge, the hero's navigation and the
 // brain's cards land on their sections, long content opens and closes in place, and each section comes in on
 // scroll, with nothing moving under reduced motion and everything readable without JavaScript.
 
-const DESKTOP = { width: 1440, height: 900 };
 const NAV = "#stage nav.sections";   // the hero's navigation
-const PHONE = { width: 390, height: 844 };
 const EDGE_TOLERANCE = 2;     // px between a text box's right edge and the career strip's
 const HEADING_TOP_MAX = 64;   // px from the top of the viewport at which a section's heading counts as "at the top"
 // the brain drawn in software (SwiftShader) keeps the main thread busy, and the smooth scroll can start seconds late
@@ -344,9 +342,7 @@ test.describe("on a phone", () => {
   test("nothing scrolls sideways on a phone", async ({ page }) => {
     for (const { path } of PAGES) {
       await page.goto(path);
-      const [scrollWidth, clientWidth] = await page.evaluate(() =>
-        [document.documentElement.scrollWidth, document.documentElement.clientWidth]);
-      expect(scrollWidth).toBeLessThanOrEqual(clientWidth);
+      await expectNoSidewaysScroll(page);
     }
   });
 });

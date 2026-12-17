@@ -138,7 +138,7 @@ for (const [width, height, scale] of [[1440, 900, 1], [390, 844, 2]]) {
     test.use({ viewport: { width, height }, deviceScaleFactor: scale });
 
     test(`covers and figures load from the site, compressed, at the size shown, at ${width} px`, async ({ page }) => {
-      const posts = await indexedPostPaths(page);
+      const posts = indexedPostPaths();
       test.setTimeout(BASE_TIMEOUT_MS + posts.length * PER_POST_TIMEOUT_MS);
       expect(posts).toContain(NOTES);
       const sizes = new Map<string, number>();
@@ -172,7 +172,7 @@ test.describe("loading", () => {
   test.use({ viewport: WIDE });
 
   test("figures below the fold load lazily", async ({ page }) => {
-    const posts = await indexedPostPaths(page);
+    const posts = indexedPostPaths();
     test.setTimeout(BASE_TIMEOUT_MS + posts.length * PER_POST_TIMEOUT_MS);
     for (const urlPath of posts) {
       const requested = new Set<string>();

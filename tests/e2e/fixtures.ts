@@ -5,6 +5,10 @@ import { healthy, isHealth, isTurnstile, TURNSTILE_STUB } from "./outside.mjs";
 
 export { healthy, isHealth, isTurnstile };
 
+/** The two screens the specs measure on: a desktop and a phone. */
+export const DESKTOP = { width: 1440, height: 900 };
+export const PHONE = { width: 390, height: 844 };
+
 // The published data of the fixture corpus, produced by the real ingest of zorzo-api's tests/fixtures/corpus
 // with the fake embedder. Requests to data/ are answered from it, as the bucket would.
 const DATA = path.join(__dirname, "..", "fixtures", "data");
@@ -111,6 +115,7 @@ async function withNode<T>(page: Page, selector: string, index: number, fn: (cdp
   try {
     const { root } = await cdp.send("DOM.getDocument");
     const { nodeIds } = await cdp.send("DOM.querySelectorAll", { nodeId: root.nodeId, selector });
+    if (nodeIds[index] === undefined) throw new Error(`no element ${index} of ${selector}: ${nodeIds.length} match`);
     return await fn(cdp, nodeIds[index]);
   } finally {
     await cdp.detach();
@@ -135,8 +140,9 @@ export const treeText = (page: Page, selector: string, index = 0) => withNode(pa
   const { nodes } = await cdp.send("Accessibility.getFullAXTree");
   const byId = new Map(nodes.map((n) => [n.nodeId, n]));
   const start = nodes.find((n) => n.backendDOMNodeId === node.backendNodeId);
+  if (!start) throw new Error(`element ${index} of ${selector} is not in the accessibility tree`);
   const text = (n: typeof nodes[number]): string => n.role?.value === "StaticText" ? String(n.name?.value ?? "") : (n.childIds ?? []).map((id) => text(byId.get(id)!)).join("");
-  return text(start!);
+  return text(start);
 });
 
 /** The computed `content` of the element's `::before`. */
@@ -144,14 +150,33 @@ export const markContent = (locator: Locator) => locator.evaluate((el) => getCom
 
 /** A post page's path: a round or a corpus post, in either language (not the index or a series page). */
 const POST_PATH = /^(\/pt)?\/blog\/(?!series\/)[^/]+\/$/;
+// the site the tests serve, as `npm run build:test` built it (playwright.config.ts)
+const BUILT = path.join(__dirname, "..", "..", "dist-test");
+let postPaths: string[] | undefined;
 
-/** Every post page the English and the Portuguese blog index link (in their `main`), once each. */
-export async function indexedPostPaths(page: Page) {
-  const paths: string[] = [];
-  for (const index of ["/blog/", "/pt/blog/"]) {
-    await page.goto(index);
-    const hrefs = await page.locator("main a").evaluateAll((links) => links.map((a) => a.getAttribute("href")!));
-    paths.push(...new Set(hrefs.filter((href) => POST_PATH.test(href))));
-  }
-  return paths;
+/**
+ * Every post page the English and the Portuguese blog index link (in their `main`), once each, read from the served
+ * build's files: once per worker, on the first call (the files exist only once the web server has built them).
+ */
+export function indexedPostPaths() {
+  postPaths ??= ["blog", path.join("pt", "blog")].flatMap((index) => {
+    const html = readFileSync(path.join(BUILT, index, "index.html"), "utf8");
+    const main = /<main\b[^>]*>([\s\S]*?)<\/main>/.exec(html)?.[1] ?? "";
+    const hrefs = [...main.matchAll(/<a\b[^>]*?\shref="([^"]*)"/g)].map(([, href]) => href);
+    return [...new Set(hrefs.filter((href) => POST_PATH.test(href)))];
+  });
+  return postPaths;
+}
+
+/** The page shows no sideways scroll: its document is no wider than the window. */
+export async function expectNoSidewaysScroll(page: Page, label?: string) {
+  const [scrollWidth, clientWidth] = await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]);
+  expect(scrollWidth, label).toBeLessThanOrEqual(clientWidth);
+}
+
+const CLOCK_LEAD_MS = 1_000;   // pauseAt takes a time ahead of the page's clock, which keeps moving until the call lands
+
+/** Stops the page's clock (installed with `page.clock.install()` before the page loaded): the brain holds still. */
+export async function freezeClock(page: Page) {
+  await page.clock.pauseAt(await page.evaluate((lead) => Date.now() + lead, CLOCK_LEAD_MS));
 }

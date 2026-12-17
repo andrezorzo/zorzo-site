@@ -16,6 +16,8 @@ export const DOMAIN = "domains/zorzo/src/domain_zorzo";
 export const FIRST = "2026-12-04-first-round";
 export const SECOND = "2026-12-18-second-round";
 const BUILD_TIMEOUT_MS = 180_000;
+/** The site's strings files, by locale (src/i18n/). */
+export const STRINGS = Object.fromEntries(["en", "pt"].map((locale) => [locale, JSON.parse(readFileSync(path.join(ROOT, "src", "i18n", `${locale}.json`), "utf8"))]));
 
 /** A port nobody listens on at 127.0.0.1 right now. */
 export const freePort = () => new Promise((resolve, reject) => {

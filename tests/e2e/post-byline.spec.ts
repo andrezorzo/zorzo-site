@@ -35,8 +35,8 @@ const FIXTURE_POSTS = ["/blog/2026-12-04-first-round/", "/blog/2026-12-18-second
 const textOf = (path: string) => (path.startsWith("/pt/") ? TEXT.pt : TEXT.en);
 
 /** Every post the indexes link, checked to hold the fixture posts in each language, so an empty list can't pass. */
-async function everyPost(page: Page) {
-  const posts = await indexedPostPaths(page);
+function everyPost() {
+  const posts = indexedPostPaths();
   test.setTimeout(BASE_TIMEOUT_MS + posts.length * PER_POST_TIMEOUT_MS);
   for (const path of FIXTURE_POSTS) {
     for (const at of [path, `/pt${path}`]) expect(posts, `the index links ${at}`).toContain(at);
@@ -50,11 +50,9 @@ const precedes = (page: Page, a: string, b: string) => page.evaluate(([first, se
   return Boolean(x.compareDocumentPosition(y) & Node.DOCUMENT_POSITION_FOLLOWING);
 }, [a, b]);
 
-async function expectAuthorNamed(page: Page, path: string) {
+/** The hero names the author: his photo, name and role, after the title and the series line. */
+async function expectHeroAuthor(page: Page, path: string) {
   const t = textOf(path);
-  await page.goto(path);
-
-  // the hero: photo, name and role, after the title and the series line
   const author = page.locator(".post-hero .post-author");
   await expect(author, path).toHaveCount(1);
   const photo = author.locator("img");
@@ -66,8 +64,14 @@ async function expectAuthorNamed(page: Page, path: string) {
   await expect(author.locator(".post-author-role"), path).toHaveText(t.role);
   expect(await precedes(page, ".post-hero h1", ".post-author"), path).toBe(true);
   if (await page.locator(".post-hero .series").count()) expect(await precedes(page, ".post-hero .series", ".post-author"), path).toBe(true);
+}
 
-  // the end: one byline, the last thing in the article column, at its left edge and within its right edge
+/**
+ * The end names the author: one byline, the last thing in the article column, at its left edge and within its right
+ * edge, with his name and his profiles; and no other footer names him.
+ */
+async function expectByline(page: Page, path: string) {
+  const t = textOf(path);
   const byline = page.locator(".post-main > footer.post-byline");
   await expect(byline, path).toHaveCount(1);
   expect(await page.locator(".post-main").evaluate((main) => main.lastElementChild?.matches("footer.post-byline")), path).toBe(true);
@@ -95,7 +99,6 @@ async function expectAuthorNamed(page: Page, path: string) {
 }
 
 async function expectPhotoFromTheSite(page: Page, path: string, checkedFiles: Set<string>) {
-  await page.goto(path);
   const photo = page.locator(".post-hero .post-author img");
   await expect.poll(() => photo.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0), path).toBe(true);
   const { currentSrc, srcset, natural, drawn } = await photo.evaluate((img: HTMLImageElement) => ({
@@ -131,13 +134,15 @@ for (const [width, height] of [[1440, 900], [360, 740]]) {
   test.describe(`at ${width} px`, () => {
     test.use({ viewport: { width, height }, deviceScaleFactor: 1 });
 
-    test(`every post names its author in its hero and at its end at ${width} px`, async ({ page }) => {
-      for (const path of await everyPost(page)) await expectAuthorNamed(page, path);
-    });
-
-    test(`the author's photo comes from the site at the size it shows, at ${width} px`, async ({ page }) => {
+    // one visit per post: the hero, the byline and the photo's files
+    test(`every post names its author in its hero and at its end, his photo from the site at the size it shows, at ${width} px`, async ({ page }) => {
       const checkedFiles = new Set<string>();
-      for (const path of await everyPost(page)) await expectPhotoFromTheSite(page, path, checkedFiles);
+      for (const path of everyPost()) {
+        await page.goto(path);
+        await expectHeroAuthor(page, path);
+        await expectByline(page, path);
+        await expectPhotoFromTheSite(page, path, checkedFiles);
+      }
     });
   });
 }

@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { expect, settled, test } from "./fixtures";
+import { expect, expectNoSidewaysScroll, settled, test } from "./fixtures";
 
 // F02-T02, AC3 (F05-T01): the FAQ and the career narrative, built from the corpus, read in full below the brain,
 // each page with its own language's sections, with or without JavaScript. Since F05-T06 their parts start closed:
@@ -83,9 +83,7 @@ test.describe("on a 360 px screen", () => {
   test("the sections fit a 360 px screen", async ({ page }) => {
     for (const { path } of PAGES) {
       await page.goto(path);
-      const [scrollWidth, clientWidth] = await page.evaluate(() =>
-        [document.documentElement.scrollWidth, document.documentElement.clientWidth]);
-      expect(scrollWidth).toBeLessThanOrEqual(clientWidth);
+      await expectNoSidewaysScroll(page);
     }
   });
 });

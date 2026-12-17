@@ -1,4 +1,4 @@
-import { expect, settled, test } from "./fixtures";
+import { DESKTOP, expect, PHONE, settled, test } from "./fixtures";
 import type { Page } from "@playwright/test";
 
 // F05-T08: the career strip points to its cards. A stretch under the pointer (or a tap on a phone) names its
@@ -6,8 +6,6 @@ import type { Page } from "@playwright/test";
 // The strip stays hidden from screen readers, nothing moves under reduced motion, and without JavaScript the strip
 // and the cards are as before.
 
-const DESKTOP = { width: 1440, height: 900 };
-const PHONE = { width: 390, height: 844 };
 const STRIP = ".strip";
 const TIP = ".strip .strip-tip";
 const CARDS = ".roles li";

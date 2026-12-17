@@ -4,14 +4,11 @@
 // Run with: npm run test:build
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import path from "node:path";
 import { test } from "node:test";
 import { resultsView } from "../../src/lib/results.mjs";
-import { ROOT } from "./helpers.mjs";
+import { STRINGS } from "./helpers.mjs";
 
-const en = JSON.parse(readFileSync(path.join(ROOT, "src", "i18n", "en.json"), "utf8")).blog;
-const pt = JSON.parse(readFileSync(path.join(ROOT, "src", "i18n", "pt.json"), "utf8")).blog;
+const en = STRINGS.en.blog, pt = STRINGS.pt.blog;
 
 const NO_FAILURES = { rate_limited: 0, timeout: 0, empty: 0, schema_miss: 0, other: 0 };
 

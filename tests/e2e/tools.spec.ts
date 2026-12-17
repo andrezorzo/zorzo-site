@@ -11,6 +11,14 @@ async function ask(page: Page, name: "tools" | "tool-failures" | "contact" | "no
   await askQuestion(page, "What projects has he built?");
 }
 
+/** The focused element's tag and where it sits: in a tool source's item, in a chunk's, or outside the sources. */
+const focusStop = (page: Page) => page.evaluate(() => {
+  const el = document.activeElement!;
+  let where = "outside";
+  if (el.closest("#ansSources li")) where = el.closest("li")!.querySelector(".src--tool") ? "tool" : "chunk";
+  return { tag: el.tagName.toLowerCase(), where };
+});
+
 /** The steps-list lines right before the `tools` stage line, once the stream has ended. */
 async function toolLines(page: Page, count: number) {
   await expect(page.locator("#telemetry li").filter({ hasText: /^(latency|latência) · / })).toHaveCount(1);
@@ -144,10 +152,8 @@ for (const { locale, lang } of [{ locale: "en-US", lang: "en" as const }, { loca
       const stops: string[] = [];
       for (let i = 0; i < 3; i++) {
         await page.keyboard.press("Tab");
-        stops.push(await page.evaluate(() => {
-          const el = document.activeElement!;
-          return `${el.tagName.toLowerCase()} in ${el.closest("#ansSources li") ? el.closest("li")!.querySelector(".src--tool") ? "tool" : "chunk" : "outside"}`;
-        }));
+        const { tag, where } = await focusStop(page);
+        stops.push(`${tag} in ${where}`);
       }
       expect(stops.filter((stop) => stop.endsWith("in tool"))).toEqual(["a in tool"]);   // its link, nothing else
       await expect(tool.locator("a")).not.toBeFocused();   // focus moved on past it

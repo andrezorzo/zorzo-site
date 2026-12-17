@@ -1,4 +1,4 @@
-import { expect, indexedPostPaths, openCard, test, withoutWebGL } from "./fixtures";
+import { expect, expectNoSidewaysScroll, freezeClock, indexedPostPaths, openCard, test, withoutWebGL } from "./fixtures";
 import type { Page } from "@playwright/test";
 
 // The blog (F02-T14, AC3; F05-T01), built by Astro from the fixture rounds (tests/fixtures/rounds) into the site
@@ -7,7 +7,6 @@ import type { Page } from "@playwright/test";
 
 const FIRST = "2026-12-04-first-round";
 const SECOND = "2026-12-18-second-round";
-const CLOCK_LEAD_MS = 1_000;   // pauseAt takes a time ahead of the page's clock, which keeps moving until the call lands
 
 /** Opens the brain's card with the page clock running, then stops the clock: the brain's sway stops with it, so
  * the card holds still and a real click lands on its link. (The brain is not drawn under reduced motion, so
@@ -16,7 +15,7 @@ async function openStillCard(page: Page, path: string, title: string, labelText 
   await page.clock.install();
   await page.goto(path);
   const card = await openCard(page, title, labelText);
-  await page.clock.pauseAt(await page.evaluate((lead) => Date.now() + lead, CLOCK_LEAD_MS));
+  await freezeClock(page);
   return card;
 }
 
@@ -125,15 +124,13 @@ test.describe("on a 360 px screen", () => {
   // F05-T11, AC2: the corpus post pages too, with their contents, code, callout and figure; F05-T13: both rounds and
   // every post the index links, in each language, so a post's table that overflows fails here (no scroll box)
   test("the post and the index have no sideways scroll at 360 px", async ({ page }) => {
-    const pages = ["/blog/", "/pt/blog/", ...await indexedPostPaths(page)];
+    const pages = ["/blog/", "/pt/blog/", ...indexedPostPaths()];
     for (const urlPath of [`/blog/${FIRST}/`, `/blog/${SECOND}/`, "/blog/notes-on-the-site/"]) {
       for (const at of [urlPath, `/pt${urlPath}`]) expect(pages, `the index links ${at}`).toContain(at);
     }
     for (const urlPath of pages) {
       await page.goto(urlPath);
-      const [scrollWidth, clientWidth] = await page.evaluate(() =>
-        [document.documentElement.scrollWidth, document.documentElement.clientWidth]);
-      expect(scrollWidth, urlPath).toBeLessThanOrEqual(clientWidth);
+      await expectNoSidewaysScroll(page, urlPath);
       // body clips sideways overflow, so also check that nothing is cut off at the right edge
       const cut = await page.evaluate(() => [...document.querySelectorAll("main *")]
         .filter((el) => el.getClientRects().length > 0)
