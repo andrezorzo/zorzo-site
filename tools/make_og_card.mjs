@@ -29,10 +29,10 @@ html, body { margin: 0; width: ${WIDTH}px; height: ${HEIGHT}px; overflow: hidden
 .brain { position: absolute; right: 0px; top: 6px; height: 640px;
   -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 34%), linear-gradient(to top, transparent 0%, #000 22%);
   -webkit-mask-composite: source-in; mask-composite: intersect; }
-.credit { position: absolute; right: 24px; bottom: 16px; font-family: "Mono", monospace; font-weight: 600; font-size: 11px;
+.credit { position: absolute; right: 20px; bottom: 12px; font-family: "Mono", monospace; font-weight: 600; font-size: 9px;
   color: #4A5B85; }
 .text { position: absolute; left: 72px; bottom: 96px; font-family: "Mono", monospace; font-weight: 600; color: #E8EDF5; }
-.name { font-size: 46px; line-height: 1.15; max-width: 520px; letter-spacing: -0.01em; }
+.name { font-size: 38px; line-height: 1.15; white-space: nowrap; letter-spacing: -0.01em; }
 .host { margin-top: 22px; font-size: 26px; color: #9FE1CB; }
 </style></head><body>
 <img class="brain" src="data:image/webp;base64,${POSTER}" alt="">
