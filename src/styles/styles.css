@@ -546,6 +546,13 @@ html.reveal .block.is-in > * { opacity: 1; transform: none; }
 .series-nav a { min-width: 0; overflow-wrap: anywhere; }
 .series-nav a[rel="next"] { margin-left: auto; text-align: right; }
 .series-nav span { color: var(--muted); }
+/* a post's related posts (F05-T16): after the series links, in their style, above a rule */
+.post-related { margin-top: 3rem; padding-top: 1.5rem; border-top: 1px solid var(--rule); font-size: 14px; }
+.series-nav + .post-related { margin-top: 1.5rem; }
+.post-related h2 { margin: 0 0 8px; font-size: 14px; font-weight: 400; color: var(--muted); }
+.post-related ul { list-style: none; margin: 0; padding: 0; }
+.post-related li { padding: 4px 0; }
+.post-related a { overflow-wrap: anywhere; }
 /* every figure, raster or SVG, at most 30rem wide and centred in the article column (F05-T12): captures and diagrams
    are drawn for a phone's width, so their text stays near the body's size */
 .post figure { margin: 2.125rem auto 0; max-width: min(100%, 30rem); }

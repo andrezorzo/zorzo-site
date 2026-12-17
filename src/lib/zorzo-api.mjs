@@ -45,10 +45,10 @@ const POST_NAME = /^[a-z0-9][a-z0-9-]*-(?:en|pt)\.md$/;
  * The corpus files of kind `post`, by name: the kind in their front matter is the only mark of a blog post (zorzo-api
  * LLD "Configuration", "Domain values"), never the file name. A front matter that can't be read (a duplicated key
  * too, which the ingest's YAML reader would take silently) or a post whose name isn't a doc_key stops the build,
- * naming the file. Each file is read again only when its modification time changed (`markdownFile`).
+ * naming the file. Each file is read again only when its modification time changed (`markdownFile`). `corpus` is the
+ * corpus folder, the checkout's by default.
  */
-export function corpusPostFiles() {
-  const corpus = corpusDir();
+export function corpusPostFiles(corpus = corpusDir()) {
   return readdirSync(corpus).filter((name) => name.endsWith(".md")).sort().filter((name) => {
     const { front } = markdownFile(path.join(corpus, name));
     let kind;

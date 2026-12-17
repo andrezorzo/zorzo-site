@@ -1,4 +1,11 @@
-# The fixture round's subtitle and figure (F05-T12): a round's figures file sits in its round folder.
+# The fixture round's subtitle and figure (F05-T12): a round's figures file sits in its round folder. Its search title,
+# primary term and related post (F05-T16): a round names only a round, since the rounds build without the corpus posts
+# (fixtureRounds drops the line when the second round is left out).
+searchTitle:
+  en: "Which model routes the questions: a fixture round"
+  pt: "Qual modelo roteia as perguntas: uma rodada de teste"
+keyword: {en: fixture round, pt: rodada de teste}
+related: [2026-12-18-second-round]
 subtitle:
   en: "A fixture round with a subtitle and one figure."
   pt: "Uma rodada de teste com subtítulo e uma figura."

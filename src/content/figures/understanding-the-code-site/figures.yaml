@@ -2,8 +2,15 @@
 # tools/draw_figures.mjs from tools/figures/understanding-the-code-site/, and two captures taken by
 # tools/capture_figures.mjs in F05-T12's capture run, each closing the section it names.
 subtitle:
-  en: "zorzo-site, the front: a static Astro build, the blog, the 3D brain, the interface and the edge."
-  pt: "O zorzo-site, a frente: um build estático do Astro, o blog, o cérebro 3D, a interface e a borda."
+  en: "zorzo-site in code: a static Astro Three.js front, with the blog built from the corpus, the 3D brain, the question box and the edge on Cloudflare Pages."
+  pt: "O zorzo-site no código: um site estático em Astro Three.js, com o blog feito do corpus, o cérebro 3D, a caixa de pergunta e a borda no Cloudflare Pages."
+searchTitle:
+  en: "An Astro Three.js front: the static site and its 3D brain"
+  pt: "Uma frente em Astro Three.js: o site estático e o cérebro 3D"
+keyword:
+  en: "astro three.js"
+  pt: "astro three.js"
+related: [how-the-site-works, evals-the-activation-gate]
 cover:
   image: ./cover.webp
   alt:

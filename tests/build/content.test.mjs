@@ -7,10 +7,11 @@
 // Run with: npm run test:build
 
 import assert from "node:assert/strict";
-import { copyFileSync, cpSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { copyFileSync, cpSync, mkdirSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { after, before, describe, test } from "node:test";
 import { svgFindings } from "../../src/lib/figures.mjs";
+import { RELATED_MAX, SEARCH_TITLE_MAX_CHARS } from "../../src/lib/search-check.mjs";
 import { astro, cleanUp, dds, DOMAIN, edit, editResults, FIRST, fixtureApi, fixtureFigures, fixtureRounds, page, ROOT, tempDir } from "./helpers.mjs";
 
 after(() => cleanUp());
@@ -439,7 +440,7 @@ describe("a post's figures", () => {
     ["an SVG cover, even a clean one (a cover is the og:image's raster source)", svgCover(""), ["cover", "cover.svg is an SVG"]],
     ["an empty subtitle in one language", (f) => edit(figuresFile(f), 'pt: "Um post de teste com cada construção do corpo, para os testes de navegador."', 'pt: ""'), "subtitle"],
     ["a subtitle over SUBTITLE_MAX_CHARS", (f) => edit(figuresFile(f), 'en: "A fixture post with every body construct, for the browser tests."', `en: "${"word ".repeat(33)}"`), "subtitle"],
-    ["a figures file with no subtitle, cover or figures", (f) => writeFileSync(figuresFile(f), "notes: nothing here\n"), "subtitle, a cover or figures"],
+    ["a figures file with none of its keys", (f) => writeFileSync(figuresFile(f), "notes: nothing here\n"), "a subtitle, a cover, figures, a searchTitle, a keyword or related posts"],
     ["a folder that names no corpus post", (f) => {
       // a subtitle only, so no image's id prefix (which names the folder) is refused first
       writeFileSync(figuresFile(f), 'subtitle: {en: "A subtitle", pt: "Um subtítulo"}\n');
@@ -527,5 +528,51 @@ describe("a post's figures", () => {
     assert.equal(result.status, 0, result.output);
     assert.match(page(result.out, "/blog/notes-on-the-site/"), /data-cover="default"/);
     assert.match(page(result.out, `/blog/${FIRST}/`), /data-cover="default"/);
+  });
+});
+
+// zorzo-api F05-T16, AC1: a post's search title, primary term and related posts in its figures file (docs/lld.md,
+// "Blog", "Figures, cover and subtitle"), one change each to the fixture post's file; the refusal names the file.
+describe("a post's search texts and related posts", () => {
+  const FIGURES = "notes-on-the-site/figures.yaml";
+  const figuresFile = (f) => path.join(f, "notes-on-the-site", "figures.yaml");
+  const SEARCH_TITLE = '  en: "A fixture post with every body construct"\n  pt: "Um post de teste com cada construção do corpo"\n';
+  const SUBTITLE = '  en: "A fixture post with every body construct, for the browser tests."\n  pt: "Um post de teste com cada construção do corpo, para os testes de navegador."\n';
+  const RELATED = "related: [built-one, 2026-12-04-first-round]";
+  /** Syncs the fixture posts and figures after `change(figures)`: { status, output }. */
+  const sync = (change) => {
+    const figures = fixtureFigures();
+    change(figures);
+    return astro("sync", { rounds: fixtureRounds(), api: fixtureApi({ posts: true }).dir, figures });
+  };
+  for (const [id, change, why] of [
+    ["a searchTitle over SEARCH_TITLE_MAX_CHARS", (f) => edit(figuresFile(f), 'en: "A fixture post with every body construct"', `en: "fixture post ${"x".repeat(SEARCH_TITLE_MAX_CHARS)}"`), `the searchTitle is over ${SEARCH_TITLE_MAX_CHARS} characters in en`],
+    ["a searchTitle empty in one language", (f) => edit(figuresFile(f), 'pt: "Um post de teste com cada construção do corpo"', 'pt: ""'), "the searchTitle is empty or missing in pt"],
+    ["a keyword without a searchTitle", (f) => edit(figuresFile(f), `searchTitle:\n${SEARCH_TITLE}`, ""), "a keyword needs a searchTitle"],
+    ["a keyword without a subtitle", (f) => edit(figuresFile(f), `subtitle:\n${SUBTITLE}`, ""), "a keyword needs a subtitle"],
+    ["a keyword the searchTitle lacks in one language", (f) => edit(figuresFile(f), 'pt: "Um post de teste com cada construção do corpo"', 'pt: "Um texto com cada construção do corpo"'), 'the keyword "post de teste" is not in the searchTitle in pt'],
+    ["a keyword the subtitle lacks in one language", (f) => edit(figuresFile(f), 'en: "A fixture post with every body construct, for the browser tests."', 'en: "A post with every body construct, for the browser tests."'), 'the keyword "fixture post" is not in the subtitle in en'],
+    ["a related that is not a list", (f) => edit(figuresFile(f), RELATED, "related: built-one"), "related is a list of 1 to"],
+    ["an empty related", (f) => edit(figuresFile(f), RELATED, "related: []"), "related is a list of 1 to"],
+    ["a related that names the post itself", (f) => edit(figuresFile(f), RELATED, "related: [built-one, notes-on-the-site]"), "related names the post itself"],
+    ["a related that names a post twice", (f) => edit(figuresFile(f), RELATED, "related: [built-one, built-one]"), "related names a post twice"],
+    ["a related that names no post", (f) => edit(figuresFile(f), RELATED, "related: [built-one, no-such-post]"), "related names no-such-post, which is neither a corpus post nor a round"],
+    ["more related posts than RELATED_MAX", (f) => edit(figuresFile(f), RELATED, "related: [built-one, evaluated-one, series-one, 2026-12-04-first-round]"), `related names 4 posts, more than ${RELATED_MAX}`],
+  ]) {
+    test(`refuses ${id}`, () => {
+      const result = sync(change);
+      assert.notEqual(result.status, 0, `expected a refusal:\n${result.output}`);
+      for (const text of [FIGURES, why]) assert.ok(result.output.includes(text), `the error names ${text}:\n${result.output}`);
+    });
+  }
+
+  test("a keyword in another case and a related post of the post's own series sync", () => {
+    const result = sync((f) => {
+      edit(figuresFile(f), "keyword: {en: fixture post, pt: post de teste}", "keyword: {en: Fixture Post, pt: Post de Teste}");
+      // a figures file with only related posts, naming the other part of its series
+      mkdirSync(path.join(f, "series-one"));
+      writeFileSync(path.join(f, "series-one", "figures.yaml"), "related: [series-two]\n");
+    });
+    assert.equal(result.status, 0, result.output);
   });
 });

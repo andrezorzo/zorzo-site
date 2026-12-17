@@ -2,10 +2,14 @@
   "lang": "en",
   "name": "English",
   "head": {
-    "title": "André de Castro Zorzo",
-    "description": "Senior backend engineer. Python, AWS, distributed systems and AI integration (MCP). Remote for US teams since 2006.",
+    "title": "André de Castro Zorzo · Senior Backend Engineer (Python, AI)",
+    "description": "André de Castro Zorzo, senior backend engineer: Python, AWS, distributed systems, LLM integrations and MCP. Remote for US teams since 2006, from Brazil.",
+    "keyword": "andré de castro zorzo",
     "ogTitle": "André de Castro Zorzo — Backend Engineer",
-    "ogDescription": "Python, AWS, distributed systems and AI integration. Remote for US teams since 2006."
+    "ogDescription": "Python, AWS, distributed systems and AI integration. Remote for US teams since 2006.",
+    "jobTitle": "Senior Backend Engineer",
+    "knowsAbout": ["Python", "AWS", "Distributed systems", "Serverless APIs", "AI agents", "LLM integration", "Retrieval-augmented generation (RAG)", "Model Context Protocol (MCP)"],
+    "ogImageAlt": "André de Castro Zorzo and zorzo.dev.br beside a 3D brain made of points of light on a dark background"
   },
   "hero": {
     "typed": "building intelligent systems",
@@ -101,6 +105,19 @@
     "kinds": { "rate_limited": "rate limited", "timeout": "timeout", "empty": "empty", "schema_miss": "schema miss", "other": "other" },
     "decimal": ".",
     "cover": { "defaultAlt": "Mint and lilac ribbons of light over a dark background" },
-    "figure": { "replay": "Play again" }
+    "figure": { "replay": "Play again" },
+    "head": { "title": "RAG in production: build notes · André de Castro Zorzo", "description": "Build notes of a RAG in production: how an AI agent that answers questions about my work was built, evaluated and monitored, with its code explained.", "keyword": "rag in production" },
+    "seriesHead": {
+      "how-this-was-built": { "title": "Spec driven development with Claude Code, end to end", "description": "Spec driven development with Claude Code on a real project: from the product brief and the spec to tasks, plans, tests, the review loop and the merge.", "keyword": "spec driven development with claude code" },
+      "how-the-site-is-evaluated": { "title": "How to evaluate a RAG chatbot: the evals of a live site", "description": "How to evaluate a RAG chatbot before and after release: an eval set, metrics in three layers, a checked judge, a gate on every version and nightly runs.", "keyword": "how to evaluate a rag chatbot" },
+      "reading-the-dashboard": { "title": "An LLM observability dashboard example, read page by page", "description": "A public LLM observability dashboard example: an AI agent's questions, latency, spend, traces and defenses, and where each figure comes from.", "keyword": "llm observability dashboard example" },
+      "understanding-the-code": { "title": "A LangGraph RAG agent example, read file by file", "description": "A LangGraph RAG agent example, read in its code: FastAPI, hybrid search on pgvector, the ingest, the evals and an Astro front, with file and line references.", "keyword": "langgraph rag agent example" }
+    },
+    "seriesFallback": "{series}: a series of {n} posts by André de Castro Zorzo.",
+    "related": "Related posts",
+    "crumbs": { "home": "Home", "blog": "Blog" }
+  },
+  "llms": {
+    "summary": "André de Castro Zorzo is a senior backend engineer (Python, AWS, distributed systems, LLM integrations, MCP), remote for US teams since 2006. His site answers questions about his work with a RAG agent that cites a reviewed source for every claim; its blog tells how the site was built, evaluated and monitored, with its code explained."
   }
 }

@@ -9,12 +9,14 @@ import { existsSync, readdirSync, readFileSync, realpathSync } from "node:fs";
 import { imageMetadata } from "astro/assets/utils";
 import path from "node:path";
 import { isMap, isScalar, parseDocument } from "yaml";
-import { localePath, otherLocale } from "./i18n/index.mjs";
-import { seriesSlug } from "./lib/blog.mjs";
+import { otherLocale } from "./i18n/index.mjs";
+import { slugOf as seriesSlug } from "./lib/slug.mjs";
 import { HUB_SERIES } from "./scripts/hub-series.js";
 import { markdownFile } from "./lib/markdown-file.mjs";
 import { COVER_MIN_HEIGHT, COVER_MIN_WIDTH, COVER_RATIO, COVER_RATIO_TOLERANCE, SUBTITLE_MAX_CHARS, svgFindings } from "./lib/figures.mjs";
-import { SITE } from "./lib/site.mjs";
+import { RELATED_MAX, SEARCH_TITLE_MAX_CHARS } from "./lib/search-check.mjs";
+import { pageUrl } from "./lib/site.mjs";
+import { postSlugs } from "./lib/post-slugs.mjs";
 import { corpusDir, corpusPostFiles, domainDir, SECTION_NAMES } from "./lib/zorzo-api.mjs";
 
 const LANGS = ["en", "pt"] as const;
@@ -230,7 +232,7 @@ const sections = defineCollection({
 // "Published data", "Corpus posts on the blog"; docs/lld.md, "Blog"), and the ingest's other keys pass.
 const CORPUS_POST = /^(.+)-(en|pt)\.md$/;
 const SERIES_FOLDER = "series";   // /blog/series/<slug>/ holds the series pages
-const pageUrl = (base: string, lang: string) => `${SITE}${localePath(lang, `/blog/${base}/`)}`;
+const postUrl = (base: string, lang: string) => pageUrl(lang, `/blog/${base}/`);
 /** The id of a corpus post's other language: notes-en ↔ notes-pt. */
 const twinId = (id: string) => id.replace(/-(en|pt)$/, (_, lang) => `-${otherLocale(lang)}`);
 
@@ -289,7 +291,7 @@ function checkCorpusPost(filePath: string, data: z.infer<typeof corpusPostSchema
   expectLang(file, lang, data);
   if (data.doc_key !== `${base}-${lang}`) throw new Error(`${file}: doc_key must be the file's name (${base}-${lang})`);
   if (!isDate(data.updated)) throw new Error(`${file}: updated must be a real date written YYYY-MM-DD`);
-  if (data.source_url !== pageUrl(base, lang)) throw new Error(`${file}: source_url must be the post's page, ${pageUrl(base, lang)}`);
+  if (data.source_url !== postUrl(base, lang)) throw new Error(`${file}: source_url must be the post's page, ${postUrl(base, lang)}`);
   const { body } = markdownFile(filePath);
   if (headingsOf(body, 6).includes(data.title)) throw new Error(`${file}: a heading repeats the title; the page writes the title, and the post's sections start at #`);
   // the page writes each figure after the section of this heading, the i-th `#` being the i-th <h2>
@@ -351,7 +353,8 @@ const corpusPosts = defineCollection({
 
 // A post's cover, subtitle and figures (F05-T12; docs/lld.md, "Blog", "Figures"): a corpus post's in
 // src/content/figures/<base>/figures.yaml, a round's in its round folder's figures.yaml, the images beside the file.
-// Each figure closes the section it names in each language; the cover is the hero's art and the page's og:image.
+// Each figure closes the section it names in each language; the cover is the hero's art and the page's og:image. Its
+// search title, primary term and related posts (F05-T16) are what search results and the post's links show.
 const perLang = z.strictObject({ en: text, pt: text });
 const RASTER = /\.(png|jpe?g|webp|avif)$/i;
 const SVG = /\.svg$/i;
@@ -420,12 +423,56 @@ function checkPerLang(file: string, value: any, what: string, max?: number) {
   }
 }
 
+const FIGURES_KEYS = ["subtitle", "cover", "figures", "searchTitle", "keyword", "related"];
+const LOCALE_TAG = { en: "en", pt: "pt-BR" } as const;
+/** Whether `text` contains `term`, compared after toLocaleLowerCase in the text's language, accents as written. */
+const holds = (text: string, term: string, lang: "en" | "pt") => text.toLocaleLowerCase(LOCALE_TAG[lang]).includes(term.trim().toLocaleLowerCase(LOCALE_TAG[lang]));
+
+/**
+ * A figures file's search keys (F05-T16; docs/lld.md, "Blog", "Figures, cover and subtitle"): `searchTitle` non-empty
+ * and at most SEARCH_TITLE_MAX_CHARS in each language; `keyword` only with `searchTitle` and `subtitle`, each holding
+ * it in its language; `related` a list of 1 to RELATED_MAX slugs of other posts, each once (a post of its own series
+ * included). `slug` is the post the file belongs to.
+ */
+function searchChecks(file: string, raw: any, slug: string): (() => unknown)[] {
+  const checks: (() => unknown)[] = [];
+  if (raw.searchTitle !== undefined) checks.push(() => checkPerLang(file, raw.searchTitle, "the searchTitle", SEARCH_TITLE_MAX_CHARS));
+  if (raw.keyword !== undefined) {
+    checks.push(() => {
+      checkPerLang(file, raw.keyword, "the keyword");
+      for (const key of ["searchTitle", "subtitle"]) {
+        if (raw[key] === undefined) throw new Error(`${file}: a keyword needs a ${key}, which holds it`);
+        for (const lang of LANGS) {
+          if (typeof raw[key]?.[lang] === "string" && !holds(raw[key][lang], raw.keyword[lang], lang)) {
+            throw new Error(`${file}: the keyword "${raw.keyword[lang]}" is not in the ${key} in ${lang}`);
+          }
+        }
+      }
+    });
+  }
+  if (raw.related !== undefined) {
+    checks.push(() => {
+      const related = raw.related;
+      if (!Array.isArray(related) || !related.length || related.some((s) => typeof s !== "string")) {
+        throw new Error(`${file}: related is a list of 1 to ${RELATED_MAX} post slugs (a post with none leaves the key out)`);
+      }
+      if (related.length > RELATED_MAX) throw new Error(`${file}: related names ${related.length} posts, more than ${RELATED_MAX}`);
+      if (related.includes(slug)) throw new Error(`${file}: related names the post itself, ${slug}`);
+      if (hasDuplicates(related)) throw new Error(`${file}: related names a post twice`);
+      const slugs = postSlugs(roundsDir);
+      const unknown = related.filter((s: string) => !slugs.has(s));
+      if (unknown.length) throw new Error(`${file}: related names ${unknown.join(", ")}, which is neither a corpus post nor a round`);
+    });
+  }
+  return checks;
+}
+
 /** A figures file as written, before the schema, so each error names the file and the figure's number. */
 function checkFiguresFile(fileOf: (filePath: string) => string) {
   return async (filePath: string, raw: any) => {
     const file = fileOf(filePath);
-    if (!raw || typeof raw !== "object" || !["subtitle", "cover", "figures"].some((key) => raw[key] !== undefined)) {
-      throw new Error(`${file}: a figures file holds a subtitle, a cover or figures`);
+    if (!raw || typeof raw !== "object" || !FIGURES_KEYS.some((key) => raw[key] !== undefined)) {
+      throw new Error(`${file}: a figures file holds a subtitle, a cover, figures, a searchTitle, a keyword or related posts`);
     }
     // the checks, in the file's order, run side by side; the first that fails in that order is the one reported
     const checks: (() => unknown)[] = [];
@@ -451,6 +498,7 @@ function checkFiguresFile(fileOf: (filePath: string) => string) {
         } else checks.push(() => checkImage(file, filePath, image, `${what}'s image`));
       }
     }
+    checks.push(...searchChecks(file, raw, path.basename(path.dirname(filePath))));
     const results = await Promise.allSettled(checks.map(async (check) => check()));
     const failed = results.find((r): r is PromiseRejectedResult => r.status === "rejected");
     if (failed) throw failed.reason;
@@ -479,6 +527,9 @@ const figuresSchema = ({ image }: { image: () => z.ZodTypeAny }) => {
   const one = () => z.union([svgPath, image()]);
   return z.strictObject({
     subtitle: perLang.optional(),
+    searchTitle: perLang.optional(),
+    keyword: perLang.optional(),
+    related: z.array(text).min(1).max(RELATED_MAX).optional(),
     // a cover is a raster (checkImage refuses an SVG one) and an <img>, never inlined
     cover: z.strictObject({ image: image(), alt: perLang }).optional(),
     figures: z.array(z.strictObject({

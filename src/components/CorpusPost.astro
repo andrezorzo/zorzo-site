@@ -3,7 +3,7 @@
 // title, subtitle and series line), the contents, the prose from zorzo-api's corpus file through the post rules
 // (src/markdown/) with each figure from zorzo-site closing the section it names (PostProse.astro) and, after it, the
 // series links. The Markdown pipeline's heading ids are dropped and each h2 gets the page's own (src/lib/toc.mjs).
-// The post's own cover is its og:image (F05-T12).
+// The post's own cover is its og:image (F05-T12); its related posts follow the series links (F05-T16).
 import BlogShell from "./BlogShell.astro";
 import PostBody from "./PostBody.astro";
 import PostHero from "./PostHero.astro";
@@ -12,8 +12,8 @@ import SeriesLine from "./SeriesLine.astro";
 import SeriesNav from "./SeriesNav.astro";
 import { strings } from "../i18n/index.mjs";
 import type { Locale } from "../i18n/locale";
-import { figuresOf } from "../lib/blog.mjs";
-import { ogImageOf } from "../lib/og-image.mjs";
+import PostRelated from "./PostRelated.astro";
+import { postPage } from "../lib/blog.mjs";
 import { renderedHtml } from "../lib/rendered.mjs";
 import { withHeadingIds } from "../lib/toc.mjs";
 
@@ -24,10 +24,11 @@ const t = strings[locale].blog;
 const path = `/blog/${post.slug}/`;
 const date = entry.data.updated;
 const { html, toc } = withHeadingIds(renderedHtml(entry), entry.rendered.metadata.headings, `${entry.id}.md`);
-const { subtitle, cover, figures } = await figuresOf(post.slug, locale);
-const ogImage = await ogImageOf(cover);
+const { subtitle, cover, figures, related, head, ogImage, jsonLd } = await postPage(locale, {
+  slug: post.slug, title: entry.data.title, dateModified: date, series: post.series && { slug: post.series.slug, name: post.series.name },
+});
 ---
-<BlogShell locale={locale} path={path} title={entry.data.title} description={entry.data.title} ogType="article" ogImage={ogImage} footer={false}>
+<BlogShell locale={locale} path={path} title={head.title} description={head.description} ogType="article" ogImage={ogImage} jsonLd={jsonLd} footer={false}>
   <article class="post">
     <PostHero kind={t.posts} date={{ datetime: date, text: t.updated.replace("{date}", date) }} title={entry.data.title} locale={locale} cover={cover} subtitle={subtitle}>
       {post.series && <SeriesLine series={post.series} locale={locale} />}
@@ -35,6 +36,7 @@ const ogImage = await ogImageOf(cover);
     <PostBody toc={toc} locale={locale}>
       <PostProse html={html} sections={entry.data.sections} figures={figures} locale={locale} file={`${entry.id}.md`} />
       {post.series && <SeriesNav series={post.series} locale={locale} />}
+      <PostRelated related={related} locale={locale} />
     </PostBody>
   </article>
 </BlogShell>

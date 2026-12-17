@@ -1,0 +1,16 @@
+---
+// A post's related posts (F05-T16; docs/lld.md, "Blog", "Output"): chosen by hand in its figures file, linked in the
+// file's order by their titles in the page's language, after the series links (or a round's measurements) and before
+// the byline. A post without related posts writes nothing. The heading's id is the page's own (PAGE_IDS), with no
+// contents entry, as the series links have none.
+import { localePath, strings } from "../i18n/index.mjs";
+import type { Locale } from "../i18n/locale";
+import { RELATED_ID } from "../lib/toc.mjs";
+
+interface Props { related: { slug: string; title: string }[]; locale: Locale }
+const { related, locale } = Astro.props;
+---
+{related.length > 0 && <nav class="post-related" aria-labelledby={RELATED_ID}>
+  <h2 id={RELATED_ID}>{strings[locale].blog.related}</h2>
+  <ul>{related.map(({ slug, title }) => <li><a href={localePath(locale, `/blog/${slug}/`)}>{title}</a></li>)}</ul>
+</nav>}

@@ -6,7 +6,7 @@
 
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, readdirSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { after, test } from "node:test";
 import { astro, cleanUp, DOMAIN, fixtureApi, fixtureFigures, fixtureRounds, page, ROOT, tempDir } from "./helpers.mjs";
@@ -46,6 +46,20 @@ test("the test build adds the fixture post and its figure, recording the checkou
   assert.equal(execFileSync("git", ["-C", api.dir, "status", "--porcelain"], { encoding: "utf8" }), "");
   assert.ok(!existsSync(path.join(api.dir, DOMAIN, "corpus", "notes-on-the-site-en.md")));
   assert.deepEqual(overlays(), before);
+});
+
+// F05-T16: a real post may name the real round as related, and the fixture rounds lack it; the test build drops it
+test("the test build drops a related post it lacks from every figures file", () => {
+  const api = fixtureApi({ posts: [] });
+  const figures = fixtureFigures({ empty: true });
+  mkdirSync(path.join(figures, "built-one"));
+  writeFileSync(path.join(figures, "built-one", "figures.yaml"), "subtitle: {en: A hub post, pt: Um post do hub}\nrelated: [2026-12-07-a-round-this-build-lacks]\n");
+  // a file left with nothing once pruned is dropped, as a post without a figures file
+  mkdirSync(path.join(figures, "evaluated-one"));
+  writeFileSync(path.join(figures, "evaluated-one", "figures.yaml"), "related: [2026-12-07-a-round-this-build-lacks]\n");
+  const { status, output, out } = buildTest(api.dir, { SITE_FIGURES: figures });
+  assert.equal(status, 0, output);
+  assert.match(page(out, NOTES), /<figure>/);
 });
 
 test("the test build refuses a checkout that already has a post of the fixture's name", () => {

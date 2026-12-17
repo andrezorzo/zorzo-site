@@ -247,14 +247,17 @@ describe("the fixture site", () => {
       const tags = startTags(html);
       const robots = tags.filter(({ tag, attrs }) => tag === "meta" && attrs.name === "robots");
       const ogUrl = tags.filter(({ tag, attrs }) => tag === "meta" && attrs.property === "og:url");
-      const alternates = tags.filter(({ tag, attrs }) => tag === "link" && attrs.rel === "alternate");
+      // the hreflang alternates only: the feed link is also rel="alternate" (F05-T16)
+      const alternates = tags.filter(({ tag, attrs }) => tag === "link" && attrs.rel === "alternate" && attrs.hreflang);
+      const canonical = tags.filter(({ tag, attrs }) => tag === "link" && attrs.rel === "canonical");
       if (file.endsWith("404.html")) {
         assert.deepEqual(robots.map(({ attrs }) => attrs.content), ["noindex"], `${file} robots`);
-        assert.equal(ogUrl.length + alternates.length, 0, `${file} og:url and alternates`);
+        assert.equal(ogUrl.length + alternates.length + canonical.length, 0, `${file} og:url, alternates and canonical`);
         assert.ok(tags.some(({ tag, attrs }) => tag === "meta" && attrs.property === "og:title"), `${file} keeps og:title`);
       } else {
         assert.equal(robots.length, 0, `${file} robots`);
         assert.equal(ogUrl.length, 1, `${file} og:url`);
+        assert.equal(canonical.length, 1, `${file} canonical`);
         assert.deepEqual(alternates.map(({ attrs }) => attrs.hreflang).sort(), ["en", "pt-BR", "x-default"], `${file} alternates`);
       }
     }
@@ -522,25 +525,37 @@ describe("corpus posts", () => {
     }
   });
 
+  /** A page's og:image tags, checked as a 1200 × 630 JPEG within OG_IMAGE_MAX_BYTES with this alt text. */
+  function expectOgImage(html, alt) {
+    const meta = Object.fromEntries([...html.matchAll(/<meta property="(og:image[^"]*)" content="([^"]*)">/g)].map(([, k, v]) => [k, v]));
+    assert.match(meta["og:image"] ?? "", /^https:\/\/zorzo\.dev\.br\/_astro\/\S+\.jpg$/);
+    assert.equal(meta["og:image:width"], "1200");
+    assert.equal(meta["og:image:height"], "630");
+    assert.equal(meta["og:image:type"], "image/jpeg");
+    assert.equal(meta["og:image:alt"], alt);
+    const file = path.join(out, new URL(meta["og:image"]).pathname);
+    const bytes = readFileSync(file);
+    assert.ok(bytes.length <= OG_IMAGE_MAX_BYTES, `${file} is ${bytes.length} bytes`);
+    assert.deepEqual([bytes[0], bytes[1]], [0xff, 0xd8], "a JPEG");
+    const { width, height } = jpegSize(bytes);
+    assert.deepEqual([width, height], [1200, 630]);
+    return meta["og:image"];
+  }
+
   test("a post's cover is its og:image", () => {
     for (const [locale, alt] of [["en", "A test cover of ribbons of light"], ["pt", "Uma capa de teste com fitas de luz"]]) {
       const html = page(out, at(locale, NOTES));
-      const meta = Object.fromEntries([...html.matchAll(/<meta property="(og:image[^"]*)" content="([^"]*)">/g)].map(([, k, v]) => [k, v]));
-      assert.match(meta["og:image"] ?? "", /^https:\/\/zorzo\.dev\.br\/_astro\/\S+\.jpg$/);
-      assert.equal(meta["og:image:width"], "1200");
-      assert.equal(meta["og:image:height"], "630");
-      assert.equal(meta["og:image:type"], "image/jpeg");
-      assert.equal(meta["og:image:alt"], alt);
-      const file = path.join(out, new URL(meta["og:image"]).pathname);
-      const bytes = readFileSync(file);
-      assert.ok(bytes.length <= OG_IMAGE_MAX_BYTES, `${file} is ${bytes.length} bytes`);
-      assert.deepEqual([bytes[0], bytes[1]], [0xff, 0xd8], "a JPEG");
-      const { width, height } = jpegSize(bytes);
-      assert.deepEqual([width, height], [1200, 630]);
+      expectOgImage(html, alt);
       assert.match(html, /data-cover="own"/);
     }
-    // a page without its own cover has none
-    for (const urlPath of [`/blog/${FIRST}/`, "/blog/built-one/"]) assert.doesNotMatch(page(out, urlPath), /og:image/);
+    // F05-T16: a page without its own cover, and every other page, has the default social card, its alt text in the
+    // page's language
+    for (const locale of ["en", "pt"]) {
+      const cards = new Set([`/blog/${FIRST}/`, "/blog/built-one/", "/", "/blog/", "/blog/series/a-fixture-series/"]
+        .map((urlPath) => expectOgImage(page(out, at(locale, urlPath)), STRINGS[locale].head.ogImageAlt)));
+      cards.add(expectOgImage(readFileSync(path.join(out, locale === "en" ? "404.html" : "pt/404.html"), "utf8"), STRINGS[locale].head.ogImageAlt));
+      assert.equal(cards.size, 1, `${locale}: one default card`);
+    }
   });
 
   test("a series shows its name and links its parts in order in each language", () => {

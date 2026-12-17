@@ -3,10 +3,11 @@
 
 import { slugOf } from "./slug.mjs";
 
-/** The ids a post page writes itself: the results section's h2 and the series links. */
+/** The ids a post page writes itself: the results section's h2, the series links and the related posts' h2. */
 export const RESULTS_ID = "results";
 export const SERIES_NAV_ID = "series-nav";
-export const PAGE_IDS = [RESULTS_ID, SERIES_NAV_ID];
+export const RELATED_ID = "related";
+export const PAGE_IDS = [RESULTS_ID, SERIES_NAV_ID, RELATED_ID];
 const FALLBACK_ID = "section";
 /** An <h2> opening tag, with or without attributes (the split of a corpus post's sections uses it too). */
 export const H2_OPEN = /<h2(?=[\s>])/g;

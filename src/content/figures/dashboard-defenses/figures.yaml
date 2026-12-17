@@ -1,8 +1,15 @@
 # The subtitle of the corpus post dashboard-defenses (F05-T12); its cover is imported by tools/import_cover.mjs.
 # Its figures are captures of F05-T12's capture run (zorzo-api tools/browser-check/figures.mjs --lang).
 subtitle:
-  en: "The defenses page: what the agent's defense layers blocked on the live site, and how it did on the attacks of its tests."
-  pt: "A página de defesas: o que as camadas de defesa do agente bloquearam no site no ar, e como ele foi nos ataques dos testes."
+  en: "The prompt injection defense layers: what each one blocked on the live site and, in the tests, the attacks and how often harmless questions were blocked."
+  pt: "Como evitar prompt injection em camadas: o que cada defesa barrou no site no ar e, nos testes, os ataques e as perguntas inofensivas barradas por engano."
+searchTitle:
+  en: "Prompt injection defense layers, and what they blocked"
+  pt: "Como evitar prompt injection: o que cada camada barrou"
+keyword:
+  en: "prompt injection defense layers"
+  pt: "como evitar prompt injection"
+related: [how-the-site-works, evals-the-eval-set, understanding-the-code-request]
 cover:
   image: ./cover.webp
   alt:

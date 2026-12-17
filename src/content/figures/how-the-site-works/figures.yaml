@@ -1,8 +1,15 @@
 # The cover, subtitle and figures of the corpus post how-the-site-works (F05-T12). The diagrams are drawn by
 # tools/draw_figures.mjs from tools/figures/how-the-site-works/; redraw them there, never by hand.
 subtitle:
-  en: "An AI agent answers questions about André's work from documents he reviewed, citing a source for every claim."
-  pt: "Um agente de IA responde perguntas sobre o trabalho do André a partir de documentos que ele revisou, citando uma fonte para cada afirmação."
+  en: "This AI portfolio chatbot is a RAG agent: it answers questions about André's work from documents he reviewed, citing a source for every claim."
+  pt: "Um chatbot com RAG: um agente de IA responde perguntas sobre o trabalho do André a partir de documentos que ele revisou, com uma fonte para cada afirmação."
+searchTitle:
+  en: "How the site works: an AI portfolio chatbot with sources"
+  pt: "Como o site funciona: um chatbot com RAG que cita fontes"
+keyword:
+  en: "ai portfolio chatbot"
+  pt: "chatbot com rag"
+related: [how-this-was-built-idea-to-spec, understanding-the-code-request, reading-the-dashboard]
 cover:
   image: ./cover.webp
   alt:

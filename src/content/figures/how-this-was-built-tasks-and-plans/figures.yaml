@@ -1,8 +1,15 @@
 # The subtitle and figures of the corpus post how-this-was-built-tasks-and-plans (F05-T12); the diagrams are drawn
 # by tools/draw_figures.mjs from tools/figures/how-this-was-built-tasks-and-plans/.
 subtitle:
-  en: "From a feature's spec to tasks cut as tracer bullets, planned in waves, each with a plan André approves before any code."
-  pt: "Da spec de uma funcionalidade a tarefas cortadas como tracer bullets, planejadas em ondas, cada uma com um plano que o André aprova antes do código."
+  en: "Claude Code planning in files: a spec cut into tasks, planned in parallel waves, each plan approved by André and committed before any code is written."
+  pt: "Na programação com agentes de IA, o plano vem antes do código: a spec vira tarefas, planejadas em ondas paralelas, e cada plano é aprovado pelo André."
+searchTitle:
+  en: "Claude Code planning: tasks, parallel waves, approved plans"
+  pt: "Tarefas e planos: programação com agentes de IA"
+keyword:
+  en: "claude code planning"
+  pt: "programação com agentes de ia"
+related: [how-the-site-works, understanding-the-code-backend]
 cover:
   image: ./cover.webp
   alt:

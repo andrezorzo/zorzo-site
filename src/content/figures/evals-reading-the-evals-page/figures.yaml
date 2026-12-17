@@ -1,8 +1,15 @@
 # The subtitle of the corpus post evals-reading-the-evals-page (F05-T12); its cover is imported by tools/import_cover.mjs.
 # Its figures are captures of F05-T12's capture run (zorzo-api tools/browser-check/figures.mjs --lang).
 subtitle:
-  en: "How to read the evals page: the current run, its metrics, the live results, the trend and the failures."
-  pt: "Como ler a página de evals: a rodada atual, as métricas, os resultados ao vivo, a tendência e as falhas."
+  en: "How to read a public LLM evals dashboard: the run behind the live version, its metrics by layer and language, the nightly results, the trend and the failures."
+  pt: "Os testes de LLM em público: a rodada que pôs a versão no ar, as métricas por camada e língua, os resultados noturnos, a tendência e as falhas."
+searchTitle:
+  en: "Reading an LLM evals dashboard: runs, metrics, failures"
+  pt: "Testes de LLM em público: como ler a página de evals"
+keyword:
+  en: "llm evals dashboard"
+  pt: "testes de llm"
+related: [reading-the-dashboard, dashboard-defenses]
 cover:
   image: ./cover.webp
   alt:

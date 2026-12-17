@@ -1,6 +1,7 @@
 // AC3 of zorzo-api F05-T02: the fixture build (dist-test/) behind Pages' local runtime with this repository's
 // functions/, edge/ and wrangler.toml (tests/edge/runtime.mjs). Which paths run the edge function and which are
-// static files is the contract in docs/lld.md, "Edge function".
+// static files is the contract in docs/lld.md, "Edge function". zorzo-api F05-T16, AC2: the crawl files are static
+// files too, the text ones served as text and the XML ones as XML.
 
 import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
@@ -69,6 +70,18 @@ test("every other path is a static file and runs no function code", async () => 
     ["/assets/data/brain.json", "assets/data/brain.json"],
   ];
   for (const [urlPath, relative] of files) await assertStatic(urlPath, 200, relative);
+  // the crawl files (F05-T16)
+  const crawl = [
+    ["/robots.txt", "robots.txt", /^text\/plain\b/],
+    ["/llms.txt", "llms.txt", /^text\/plain\b/],
+    ["/sitemap-index.xml", "sitemap-index.xml", /^(application|text)\/xml\b/],
+    ["/rss.xml", "rss.xml", /^(application|text)\/xml\b/],
+    ["/pt/rss.xml", "pt/rss.xml", /^(application|text)\/xml\b/],
+  ];
+  for (const [urlPath, relative, type] of crawl) {
+    await assertStatic(urlPath, 200, relative);
+    assert.match((await get(urlPath)).headers.get("content-type") ?? "", type, `${urlPath}'s content type`);
+  }
   // a path that only starts like a prefix is not under it
   await assertStatic("/apix", 404, "404.html");
 });

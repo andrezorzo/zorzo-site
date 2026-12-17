@@ -1,8 +1,15 @@
 # The figure of the corpus post dashboard-overview-activity (zorzo-api F04-T12, recaptured in F02-T38), and its
 # subtitle (F05-T12). The existing captures are retaken per language in F05-T12's capture run.
 subtitle:
-  en: "The overview's activity figures: how much the agent is asked, how fast it answers and how often it succeeds."
-  pt: "Os números de atividade da visão geral: quanto o agente recebe de perguntas, com que rapidez responde e com que frequência acerta."
+  en: "The AI agent performance metrics on the overview: how much it is asked, how fast it answers, how each question ends, its topics and most cited sources."
+  pt: "Um dashboard de IA lido por partes: quantas perguntas o agente recebe, com que rapidez responde, como cada uma termina, os temas e as fontes mais citadas."
+searchTitle:
+  en: "AI agent performance metrics: questions, speed, outcomes"
+  pt: "Dashboard de IA: perguntas, tempo e resultados do agente"
+keyword:
+  en: "ai agent performance metrics"
+  pt: "dashboard de ia"
+related: [how-the-site-works, dashboard-trace-and-sources]
 cover:
   image: ./cover.webp
   alt:

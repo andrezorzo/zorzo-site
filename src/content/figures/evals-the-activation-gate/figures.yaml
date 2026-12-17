@@ -1,8 +1,15 @@
 # The subtitle and figure of the corpus post evals-the-activation-gate (F05-T12). The diagram is drawn by
 # tools/draw_figures.mjs from tools/figures/evals-the-activation-gate/.
 subtitle:
-  en: "How a new corpus version goes from André's documents to the live site, and the one check it must pass to get there."
-  pt: "Como uma versão nova do corpus vai dos documentos de André ao site no ar, e a única checagem que precisa passar para chegar lá."
+  en: "How André's documents become the live corpus: the ingest checks and embeds them, and an eval gate lets a new version go live only after a passing run."
+  pt: "Como os documentos do André viram o corpus no ar: o ingest checa e gera os embeddings, e as evals de IA são o gate que só ativa uma versão aprovada."
+searchTitle:
+  en: "An eval gate on every release: from corpus to live site"
+  pt: "Evals de IA como gate: do corpus novo ao site no ar"
+keyword:
+  en: "eval gate"
+  pt: "evals de ia"
+related: [understanding-the-code-backend, how-this-was-built-code-to-merge]
 cover:
   image: ./cover.webp
   alt:

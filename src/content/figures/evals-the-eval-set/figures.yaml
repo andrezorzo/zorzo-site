@@ -1,8 +1,15 @@
 # The subtitle and figures of the corpus post evals-the-eval-set (F05-T12). The diagrams are drawn by
 # tools/draw_figures.mjs from tools/figures/evals-the-eval-set/.
 subtitle:
-  en: "No change reaches visitors without a measured comparison: what the evals measure, and the questions they ask."
-  pt: "Nenhuma mudança chega aos visitantes sem uma comparação medida: o que as evals medem, e as perguntas que fazem."
+  en: "No change reaches visitors without a measured comparison: the RAG evaluation dataset, from golden questions to attacks and conversations, and how a case runs."
+  pt: "Nenhuma mudança chega aos visitantes sem comparação medida: o eval set, do golden dataset às perguntas fora do corpus, aos ataques e às conversas."
+searchTitle:
+  en: "A RAG evaluation dataset: what is measured, and how"
+  pt: "Golden dataset e eval set: o que é medido no site"
+keyword:
+  en: "rag evaluation dataset"
+  pt: "golden dataset"
+related: [how-the-site-works, dashboard-defenses]
 cover:
   image: ./cover.webp
   alt:

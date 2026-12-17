@@ -1,8 +1,15 @@
 # The subtitle and figures of the corpus post how-this-was-built-code-to-merge (F05-T12); the diagrams are drawn by
 # tools/draw_figures.mjs from tools/figures/how-this-was-built-code-to-merge/.
 subtitle:
-  en: "A task from its plan commit to merged code: tests first, a review loop that ends only on a clean round, and a merge by risk tier."
-  pt: "Uma tarefa do plan commit ao código integrado: testes primeiro, um ciclo de revisão que só acaba numa rodada limpa, e um merge por faixa de risco."
+  en: "A task from plan to merge: Claude Code TDD, a review loop that ends only on a clean round, and a merge André decides by risk tier."
+  pt: "Uma tarefa do plano ao merge: TDD com Claude Code, code review com IA até uma rodada limpa, e o merge que o André decide por faixa de risco."
+searchTitle:
+  en: "From code to merge: Claude Code TDD and an AI review loop"
+  pt: "Do código ao merge: TDD e code review com IA"
+keyword:
+  en: "claude code tdd"
+  pt: "code review com ia"
+related: [evals-the-activation-gate, understanding-the-code-backend, how-the-site-works]
 cover:
   image: ./cover.webp
   alt:

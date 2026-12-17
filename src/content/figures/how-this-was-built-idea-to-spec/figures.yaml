@@ -1,8 +1,15 @@
 # The subtitle and figures of the corpus post how-this-was-built-idea-to-spec (F05-T12); the diagrams are drawn by
 # tools/draw_figures.mjs from tools/figures/how-this-was-built-idea-to-spec/.
 subtitle:
-  en: "How AI coding agents build the site along one path, and the documents that come before any feature."
-  pt: "Como agentes de código com IA constroem o site por um caminho só, e os documentos que vêm antes de qualquer funcionalidade."
+  en: "Before any code: the product brief, the HLD and LLD, a Claude Code PRD for each feature, its stress test, and the spec, each one written with its own skill."
+  pt: "Antes de qualquer código: o product brief, a arquitetura em HLD e LLD, um PRD por funcionalidade, o grilling e a spec, cada um escrito com a sua skill."
+searchTitle:
+  en: "From idea to spec: the brief, a Claude Code PRD, the spec"
+  pt: "Da ideia à spec: product brief, PRD, HLD e LLD"
+keyword:
+  en: "claude code prd"
+  pt: "hld e lld"
+related: [how-the-site-works, understanding-the-code-request]
 cover:
   image: ./cover.webp
   alt:

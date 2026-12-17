@@ -1,8 +1,15 @@
 # The subtitle and figures of the corpus post understanding-the-code-backend (F05-T12): two diagrams drawn by
 # tools/draw_figures.mjs from tools/figures/understanding-the-code-backend/, each closing the section it names.
 subtitle:
-  en: "The rest of zorzo-api: the tool loop, the ingest, the evals, the dashboard, the domain package and the tests."
-  pt: "O resto do zorzo-api: o laço de ferramentas, o ingest, os evals, o dashboard, o pacote de domínio e os testes."
+  en: "The RAG ingestion pipeline in code, from reviewed Markdown to a corpus version, plus the tool loop, the eval harness, the Django dashboard and the tests."
+  pt: "A ingestão de documentos no código, do Markdown revisado a uma versão do corpus, e também o laço de ferramentas, as evals, o dashboard em Django e os testes."
+searchTitle:
+  en: "A RAG ingestion pipeline, evals and dashboard, in code"
+  pt: "Ingestão de documentos, evals e dashboard no código"
+keyword:
+  en: "rag ingestion pipeline"
+  pt: "ingestão de documentos"
+related: [evals-the-activation-gate, evals-the-eval-set, reading-the-dashboard]
 cover:
   image: ./cover.webp
   alt:

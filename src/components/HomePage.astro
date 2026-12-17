@@ -1,13 +1,17 @@
 ---
 // The home page in one language (docs/lld.md, "Modules"): the brain and the question box above, the career,
-// projects, FAQ and contact below. Its text comes from src/i18n/<locale>.json and the corpus sections.
+// projects, FAQ and contact below. Its text comes from src/i18n/<locale>.json and the corpus sections. Its structured
+// data is the person, in full (F05-T16).
+import { getImage } from "astro:assets";
 import Base from "../layouts/Base.astro";
+import photo from "../assets/author-photo.jpeg";
 import CorpusSection from "./CorpusSection.astro";
 import LangSwitch from "./LangSwitch.astro";
 import PathHeading from "./PathHeading.astro";
 import { localePath, strings } from "../i18n/index.mjs";
 import { seriesList } from "../lib/blog.mjs";
 import { AUTHOR, PROFILES } from "../lib/site.mjs";
+import { homeGraph } from "../lib/structured-data.mjs";
 import { HUB_SERIES } from "../scripts/hub-series.js";
 import type { Locale } from "../i18n/locale";
 
@@ -28,8 +32,13 @@ const PROJECTS = [
 // with posts without them; a missing one (no post at all, or a rename `astro dev` reloads without that check) is left out
 const allSeries = await seriesList();
 const hubSeries = Object.values(HUB_SERIES).flatMap((slug) => allSeries.filter((series) => series.slug === slug).slice(0, 1));
+// the person's image: the author photo's 80 px file a post's byline already publishes (PostAuthor's 2x, the same
+// options), so no larger copy of the photo is exposed
+const AVATAR_PX = 40;
+const avatar = await getImage({ src: photo, width: AVATAR_PX, height: AVATAR_PX, densities: [1, 2] });
+const photoUrl = avatar.srcSet.values.find(({ descriptor }) => descriptor === "2x")?.url ?? avatar.src;
 ---
-<Base locale={locale} path="/" title={t.head.title} description={t.head.description} ogTitle={t.head.ogTitle} ogDescription={t.head.ogDescription} ogType="profile" redirect={locale === "en"}>
+<Base locale={locale} path="/" title={t.head.title} description={t.head.description} ogTitle={t.head.ogTitle} ogDescription={t.head.ogDescription} ogType="profile" redirect={locale === "en"} jsonLd={homeGraph(locale, { photo: photoUrl })}>
   <Fragment slot="head">
     <noscript><style is:inline>.stage .ask, .stage .ask-below { display: none; } .stage .hub-list { display: flex; } #typed::before { content: attr(data-text); } @media (max-aspect-ratio: 17/20) { .stage .intro { top: auto; bottom: calc(var(--nav-bottom) + var(--nav-clear)); } }</style></noscript>
   </Fragment>
