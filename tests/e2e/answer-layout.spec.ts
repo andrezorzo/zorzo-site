@@ -65,3 +65,25 @@ for (const { name, use } of VIEWPORTS) {
     });
   });
 }
+
+// F05-T18, AC1: on a phone the restart link and the contact options are as large as the panel's other secondary text
+test.describe("on phone, secondary text sizes", () => {
+  test.use({ viewport: PHONE, hasTouch: true, isMobile: true });
+
+  test("at 390 px the contact options and the restart link are as large as the panel's other secondary text", async ({ page }) => {
+    await askLong(page);
+    const size = (selector: string) =>
+      page.locator(selector).evaluateAll((els) => els.map((el) => parseFloat(getComputedStyle(el).fontSize)));
+    const first = (selector: string) =>
+      page.locator(selector).first().evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+    const references = await Promise.all(
+      ["#answer .ans-trace", "#ansSources .src-top", "#ansSources .src-link", "#ansSources h4"].map(first),
+    );
+    const largest = Math.max(...references);
+    const restart = await size("#ansNew");
+    const contacts = await size("#answer .ans-contact a");
+    expect(restart).toHaveLength(1);
+    expect(contacts).toHaveLength(3);
+    for (const fontSize of [...restart, ...contacts]) expect(fontSize).toBeGreaterThanOrEqual(largest);
+  });
+});
