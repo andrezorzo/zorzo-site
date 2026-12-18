@@ -480,7 +480,8 @@ html.reveal .block.is-in > * { opacity: 1; transform: none; }
 .content .links a.primary { border-color: rgba(245, 213, 138, .55); color: var(--amber); }
 .foot { padding: 96px 0 40px; color: var(--muted); font-size: 13px; }
 .foot p { margin: 0; }
-.foot .foot-privacy, .foot .foot-credit { max-width: var(--measure); margin-top: 8px; }
+/* the footer runs to the column's edge, like the sections; no reading measure */
+.foot .foot-privacy, .foot .foot-credit { margin-top: 8px; }
 @media (max-aspect-ratio: 17/20) { .sections { bottom: var(--nav-bottom); } }
 /* the hero's glow fades into the page below (no hard edge where the stage ends) */
 .stage::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 16%; background: linear-gradient(rgba(0, 1, 4, 0), var(--ink-0)); pointer-events: none; }
