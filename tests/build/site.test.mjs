@@ -73,7 +73,6 @@ describe("the fixture site", () => {
     }
   });
 
-  // a corpus with no post has no series: the hub list leaves the two series links out
   // F05-T21, AC1: the hiring line right after the remote-work line, in the page's language
   test("the hiring line follows the remote-work line in each language", () => {
     for (const locale of ["en", "pt"]) {
@@ -103,6 +102,7 @@ describe("the fixture site", () => {
     assert.equal(STRINGS.pt.career.available, "Disponível agora para um novo contrato.");
   });
 
+  // a corpus with no post has no series: the hub list leaves the two series links out
   test("without corpus posts the home page's hub list links no series", () => {
     for (const locale of ["en", "pt"]) assert.doesNotMatch(byId(page(out, at(locale, "/")), "hubList"), /\/blog\/series\//);
   });

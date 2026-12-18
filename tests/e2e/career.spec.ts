@@ -131,8 +131,8 @@ test.describe("on a desktop", () => {
     await expect(page.locator(LEAD_IN)).not.toHaveClass(LIT);
     await card(page, "titan").focus();
     await expect(page.locator(LEAD_IN)).toHaveClass(LIT);
-    await page.locator(LEAD_IN).evaluate((el) => (el as HTMLElement).blur());
-    await page.mouse.move(5, 5);
+    await card(page, "titan").blur();
+    await expect(page.locator(LEAD_IN)).not.toHaveClass(LIT);
     // the lead-in lies under Aleo's stretch: the pointer over it picks Aleo, not Titan Shark
     const box = (await page.locator(LEAD_IN).boundingBox())!;
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
