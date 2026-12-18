@@ -40,8 +40,9 @@ env:
 #   SwiftShader draws the brain on the CPU, so more workers per shard make each test slower, and more shards add
 #   CPUs instead. Four keep the longest shard below build-tests. The tests run headless, which launches
 #   Chromium's headless shell only, so the shards install just that (--only-shell).
-# - browser-tests: only aggregates. It passes when every other job passed, and is the one check to read before a
-#   merge; if: always() makes it run, and fail, when a job before it failed or was cancelled.
+# - browser-tests: only aggregates. It passes when every other job passed, and is the one check of this workflow to
+#   read before a merge, beside `Dependency audit` (dependency-audit.yml); if: always() makes it run, and fail,
+#   when a job before it failed or was cancelled.
 jobs:
   build-tests:
     runs-on: ubuntu-latest
