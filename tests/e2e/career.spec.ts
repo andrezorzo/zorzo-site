@@ -12,6 +12,7 @@ const CARDS = ".roles li";
 const LIT = /(^|\s)is-lit(\s|$)/;
 const LIT_STRETCHES = `${STRIP} .seg.is-lit`;
 const LIT_CARDS = `${CARDS}.is-lit`;
+const LEAD_IN = `${STRIP} .seg-part[data-role="titan"]`;
 // a pen tip sliding this far while it touches is still a tap; this far from the lift point, it hovers
 const PEN_DRIFT_PX = 6;
 const PEN_AWAY_PX = 10;
@@ -26,8 +27,8 @@ const PAGES = [
       ["government", "Rio Grande do Sul State Government · 2002"],
       ["instrodi", "InStrodi · 2003 – 2006"],
       ["alert", "Alert Logic · 2006 – 2024"],
-      ["aleo", "Aleo · 2024 – 2025"],
-      ["titan", "Titan Shark Technology Group · 2025 – present"],
+      ["aleo", "Aleo Network Foundation · 2024 – 2025"],
+      ["titan", "Titan Shark Technology Group · 2024 – 2026"],
     ],
   },
   {
@@ -36,8 +37,8 @@ const PAGES = [
       ["government", "Governo do Estado do RS · 2002"],
       ["instrodi", "InStrodi · 2003 – 2006"],
       ["alert", "Alert Logic · 2006 – 2024"],
-      ["aleo", "Aleo · 2024 – 2025"],
-      ["titan", "Titan Shark Technology Group · 2025 – atual"],
+      ["aleo", "Aleo Network Foundation · 2024 – 2025"],
+      ["titan", "Titan Shark Technology Group · 2024 – 2026"],
     ],
   },
 ];
@@ -56,10 +57,9 @@ async function openStrip(page: Page, path: string) {
   await page.goto(path);
   await expect(page.locator(`${CARDS}[tabindex="0"]`)).toHaveCount(5);
   await centerStrip(page);
-  // the "now" stretch's pulse never ends, so its animation is left out of the wait
   await expect.poll(() => page.locator("#career").evaluate((b) =>
     !document.documentElement.classList.contains("reveal") || b.classList.contains("is-in"))).toBe(true);
-  await settled(page.locator("#career"), ".seg.now");
+  await settled(page.locator("#career"));
 }
 
 /** The center of a stretch, in page coordinates of the viewport. */
@@ -120,6 +120,24 @@ test.describe("on a desktop", () => {
       await page.mouse.move(5, 5);
       await expectCleared(page);
     }
+  });
+
+  test("Titan Shark's card lights its lead-in, and the lead-in never takes the pointer", async ({ page }) => {
+    await openStrip(page, "/");
+    await card(page, "titan").hover();
+    await expect(stretch(page, "titan")).toHaveClass(LIT);
+    await expect(page.locator(LEAD_IN)).toHaveClass(LIT);
+    await page.mouse.move(5, 5);
+    await expect(page.locator(LEAD_IN)).not.toHaveClass(LIT);
+    await card(page, "titan").focus();
+    await expect(page.locator(LEAD_IN)).toHaveClass(LIT);
+    await card(page, "titan").blur();
+    await expect(page.locator(LEAD_IN)).not.toHaveClass(LIT);
+    // the lead-in lies under Aleo's stretch: the pointer over it picks Aleo, not Titan Shark
+    const box = (await page.locator(LEAD_IN).boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await expectShown(page, "aleo", "Aleo Network Foundation · 2024 – 2025");
+    await expect(page.locator(LEAD_IN)).not.toHaveClass(LIT);
   });
 
   test("a pen tap on a stretch shows it", async ({ page }) => {
@@ -206,7 +224,7 @@ test.describe("on a phone", () => {
     await tap(page, "alert");
     await expectShown(page, "alert", "Alert Logic · 2006 – 2024");
     await tap(page, "aleo");
-    await expectShown(page, "aleo", "Aleo · 2024 – 2025");
+    await expectShown(page, "aleo", "Aleo Network Foundation · 2024 – 2025");
     const lede = (await page.locator("#career .lede").boundingBox())!;
     await page.touchscreen.tap(lede.x + 20, lede.y + 10);
     await expectCleared(page);

@@ -339,7 +339,12 @@ the section's heading 24 px from the top of the screen; a last section shorter t
 scroll that far, and its link lands with the page scrolled to its end and the heading in view. Section text has no reading measure: it runs to the
 1120 px column's edge, which the career strip spans. Sections keep their own height (no fold to the screen's).
 Projects is a list of native `<details>`, the name, line and language in the summary, the longer text and the
-public links inside; the FAQ and the narrative get theirs from the build (section 6).
+public links inside; the FAQ and the narrative get theirs from the build (section 6). The career section opens
+with the lede, the remote-work line (`.lede-sub`) and, right under it, the hiring line (`p.hire`, F05-T21): the
+availability first, in `<b>` (`career.available`), then the time zone, the English level and the hiring model
+(`career.hire`), from the strings file. In the contact section, the one paragraph (`contact.body`) is followed by
+the two offers (`ul.offers`, one `<li>` each, its title in `<b>`: `contact.offers.long`, `contact.offers.short`),
+then the links.
 
 - **Parts** (`ui/disclose.js`, `initDisclose(root)`): a click on a part's summary (Enter and Space click it too) is
   taken over: the part's height and its content's opacity animate with the Web Animations API over 240 ms, and
@@ -365,7 +370,12 @@ public links inside; the FAQ and the narrative get theirs from the build (sectio
   closes it, and the page never scrolls to the card. A change of the layout's width (`clientWidth`) closes it; a
   change of height alone (a phone's address bar) or a pinch zoom doesn't. A card under the pointer or with focus
   lights its stretch; the module gives each card `tabindex="0"`. Transitions take 150 ms, none with reduced motion;
-  without JavaScript the pop-up never shows and the cards aren't focusable.
+  without JavaScript the pop-up never shows and the cards aren't focusable. No stretch or card is marked current:
+  the strip ends where the last contract ended, and its end label is that year, as the other labels are
+  (F05-T21). A role's part-time phase that overlaps another role's stretch is drawn as a lead-in (`.seg-part`, the
+  role's `data-role`, not a `.seg`): a thin dashed line under the overlapped stretch, up to the role's own
+  stretch; the pointer never picks it (the pick reads only `.seg[data-role]`, so the stretch above it keeps its
+  hits), and it lights with its role (`titan`: its part-time contract from March 2024, under `aleo`).
 - All three start in `main.js` before the published data and the brain, so none waits for them.
 
 **Example questions.** A list under the question box, in the page's language, hidden while an answer is

@@ -29,12 +29,12 @@
     "heading": "carreira",
     "lede": "Engenheiro backend sênior. Construo sistemas que não podem cair: pipelines em tempo real, APIs serverless na AWS e a integração que deixa agentes de IA usarem essas APIs.",
     "ledeSub": "Passo Fundo, RS. Trabalho remoto com times dos EUA desde 2006.",
+    "available": "Disponível agora para um novo contrato.",
+    "hire": "Fuso GMT-3, com horário em comum com o leste e o centro dos EUA. Inglês fluente (C1). PJ, não CLT: contratos remotos B2B em dólar ou euro, de longo prazo ou projetos curtos e freelance.",
     "strip": "24 anos, em escala",
     "years": "anos",
-    "now": "hoje",
-    "present": "atual",
     "roles": {
-      "titan": "Backend AWS do zero para um construtor de sites e CMS no-code. API REST serverless, integração MCP para edição assistida por IA.",
+      "titan": "Backend AWS do zero para um construtor de sites e CMS no-code. API REST serverless, integração MCP para edição assistida por IA. Meio período desde março de 2024, junto com a Aleo; tempo integral de abril de 2025 a novembro de 2026.",
       "aleo": "Ferramentas para uma Layer 1 de conhecimento zero: ingestão de dados on-chain em Python, API REST e explorer públicos, monitoramento da rede.",
       "alert": "Do console do cliente em PHP à plataforma Python cloud-native por trás de um SOC 24/7 que protege mais de 4.000 organizações.",
       "instrodi": "Co-desenvolvi o Cyclos, plataforma open-source para moedas comunitárias, em PHP e depois em Java. Sistemas PHP/MySQL e o CMS da empresa.",
@@ -55,7 +55,11 @@
   "faq": { "heading": "perguntas" },
   "contact": {
     "heading": "contato",
-    "body": "Está construindo algo que precisa de um engenheiro backend que mantém sistemas no ar há duas décadas? Me manda uma mensagem.",
+    "body": "Está construindo algo que precisa de um engenheiro backend que mantém sistemas no ar há duas décadas? Estou disponível agora, de duas formas:",
+    "offers": {
+      "long": { "title": "Contrato remoto de longo prazo:", "text": "backend sênior em Python e AWS, infraestrutura de IA, backends de MCP e de agentes." },
+      "short": { "title": "Projeto curto ou freelance:", "text": "revisão de arquitetura, migração de sistemas legados para a nuvem, pipelines de RAG ou de agentes em produção." }
+    },
     "email": "Enviar e-mail",
     "resume": "Baixar currículo (PDF)"
   },

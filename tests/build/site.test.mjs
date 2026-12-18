@@ -25,7 +25,7 @@ const ROUND_FILES = Object.fromEntries([FIRST, SECOND].map((round) => {
 /** What only a page of this locale says, per page kind. */
 function ownText(locale, urlPath) {
   const t = STRINGS[locale];
-  if (urlPath === "/") return [t.career.lede, t.hero.privacy, t.footer.privacy, t.contact.body];
+  if (urlPath === "/") return [t.career.lede, t.career.available, t.career.hire, t.hero.privacy, t.footer.privacy, t.contact.body];
   if (urlPath === "/blog/") return [t.blog.blurb];
   return [t.blog.results, t.blog.candidate, t.blog.provenance.split(" {")[0]];
 }
@@ -71,6 +71,35 @@ describe("the fixture site", () => {
         for (const foreign of ownText(other, urlPath)) assert.ok(!text.includes(foreign), `${at(locale, urlPath)} doesn't say "${foreign}"`);
       }
     }
+  });
+
+  // F05-T21, AC1: the hiring line right after the remote-work line, in the page's language
+  test("the hiring line follows the remote-work line in each language", () => {
+    for (const locale of ["en", "pt"]) {
+      const t = STRINGS[locale];
+      const career = byId(page(out, at(locale, "/")), "career");
+      const subs = [...career.matchAll(/<p class="lede-sub"[^>]*>[\s\S]*?<\/p>\s*<p class="hire"[^>]*>([\s\S]*?)<\/p>/g)];
+      assert.equal(subs.length, 1, `${locale}: p.hire right after p.lede-sub`);
+      assert.equal(textOf(subs[0][1]), `${t.career.available} ${t.career.hire}`);
+      assert.match(subs[0][1], /<b>/);
+    }
+  });
+
+  // F05-T21, AC4: no role is marked current; the periods and the strip's end label are years
+  test("no role shows as current and the page says he is available", () => {
+    for (const locale of ["en", "pt"]) {
+      const t = STRINGS[locale];
+      const career = byId(page(out, at(locale, "/")), "career");
+      const roles = career.slice(career.indexOf('<ol class="roles"'));
+      assert.doesNotMatch(roles, /<li[^>]*class="[^"]*\bcurrent\b/, `${locale}: no li.current`);
+      assert.doesNotMatch(career, /class="[^"]*\bseg\b[^"]*\bnow\b/, `${locale}: no .seg.now`);
+      const whens = [...career.matchAll(/<span class="when"[^>]*>([^<]*)<\/span>/g)].map(([, w]) => w);
+      assert.deepEqual(whens, ["2024 – 2026", "2024 – 2025", "2006 – 2024", "2003 – 2006", "2002"], `${locale}: periods`);
+      assert.match(career, /<span class="end"[^>]*>2026<\/span>/, `${locale}: end label`);
+      assert.ok(textOf(career).includes(t.career.available));
+    }
+    assert.equal(STRINGS.en.career.available, "Available now for a new contract.");
+    assert.equal(STRINGS.pt.career.available, "Disponível agora para um novo contrato.");
   });
 
   // a corpus with no post has no series: the hub list leaves the two series links out

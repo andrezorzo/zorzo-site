@@ -101,12 +101,9 @@ export async function openCard(page: Page, title: string, labelText = title) {
   return card;
 }
 
-/** Waits until no animation runs in the locator's elements or their descendants. `ignoring` is a selector for
- * animation targets that never end (a pulse) and are left out of the wait. */
-export async function settled(locator: Locator, ignoring = "") {
-  await expect.poll(() => locator.evaluateAll((els, skip) => els
-    .flatMap((el) => el.getAnimations({ subtree: true }))
-    .filter((a) => !skip || !(a.effect as KeyframeEffect)?.target?.matches(skip)).length, ignoring)).toBe(0);
+/** Waits until no animation runs in the locator's elements or their descendants. */
+export async function settled(locator: Locator) {
+  await expect.poll(() => locator.evaluateAll((els) => els.flatMap((el) => el.getAnimations({ subtree: true })).length)).toBe(0);
 }
 
 /** Runs `fn` on a CDP session, with the DOM node of the `index`th element matching `selector`. */
