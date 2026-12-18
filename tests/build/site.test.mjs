@@ -73,6 +73,32 @@ describe("the fixture site", () => {
     }
   });
 
+  // F05-T20, AC1: the footer names what the Llama credit credits, next to the free-tier paragraph
+  test("the footer names the injection filter next to Built with Llama in each language", () => {
+    const sentences = {
+      en: "Prompt injection filter: Llama Prompt Guard 2, under the Llama 4 Community License. Built with Llama.",
+      pt: "Filtro contra prompt injection: Llama Prompt Guard 2, sob a Llama 4 Community License. Built with Llama.",
+    };
+    for (const locale of ["en", "pt"]) {
+      const html = page(out, at(locale, "/"));
+      const credit = byId(html, "footCredit");
+      assert.notEqual(credit, null, `${locale}: #footCredit exists`);
+      assert.equal(textOf(credit.replace(/<\/?(?:a|span)\b[^>]*>/g, "")), sentences[locale], `${locale}: the credit's text`);
+      const link = startTags(credit).find(({ tag }) => tag === "a");
+      assert.ok(link, `${locale}: the credit holds a link`);
+      assert.equal(link.attrs.href, "https://www.llama.com/llama4/license/");
+      assert.equal(link.attrs.target, "_blank");
+      assert.equal(link.attrs.rel, "noopener");
+      assert.match(credit, /<a\b[^>]*>Llama 4 Community License<\/a>/);
+      assert.match(credit, /<span lang="en">Built with Llama\.<\/span>/);
+      const footer = /<footer class="foot">([\s\S]*?)<\/footer>/.exec(html)[1];
+      const from = footer.indexOf('id="footPrivacy"'), to = footer.indexOf('id="footCredit"');
+      assert.ok(from >= 0 && to > from, `${locale}: the privacy paragraph comes before the credit`);
+      assert.equal((footer.slice(from, to).match(/<p\b/g) ?? []).length, 1, `${locale}: no paragraph between them`);
+      assert.equal(textOf(html).split("Built with Llama").length - 1, 1, `${locale}: the phrase appears once`);
+    }
+  });
+
   // F05-T21, AC1: the hiring line right after the remote-work line, in the page's language
   test("the hiring line follows the remote-work line in each language", () => {
     for (const locale of ["en", "pt"]) {
