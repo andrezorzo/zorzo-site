@@ -362,6 +362,8 @@ svg.cite-lines circle { fill: none; stroke: var(--amber); stroke-width: 1.3; }
 
 .lede { max-width: var(--measure); margin: 0; font-size: clamp(17px, 1.6vw, 19px); line-height: 1.6; color: var(--mint-hi); }
 .lede-sub { max-width: var(--measure); margin: 10px 0 0; color: var(--muted); }
+.hire { margin: 10px 0 0; color: var(--muted); }
+.hire b { font-weight: 500; color: var(--amber); }
 
 /* career strip: widths proportional to time (from the old page) */
 .career { margin-top: clamp(40px, 6vw, 64px); }
@@ -372,13 +374,11 @@ svg.cite-lines circle { fill: none; stroke: var(--amber); stroke-width: 1.3; }
   background: linear-gradient(90deg, rgba(159, 225, 203, .55), rgba(142, 139, 190, .55)); color: #04060E;
   display: flex; align-items: center; padding: 0 12px; font-size: 13px; font-weight: 500; white-space: nowrap; overflow: hidden;
 }
-.seg.now { background: var(--amber); }
-.seg.now::after {
-  content: ""; position: absolute; right: -4px; top: 50%; width: 8px; height: 8px; margin-top: -4px; border-radius: 50%;
-  background: var(--amber); animation: now-pulse 2.4s ease-out infinite;
+/* Titan Shark's part-time phase, drawn under Aleo's stretch: never picked by the pointer (ui/career.js), lit with its role */
+.seg-part {
+  position: absolute; bottom: 6px; height: 2px;
+  background: repeating-linear-gradient(90deg, rgba(192, 192, 224, .6) 0 4px, transparent 4px 7px);
 }
-@keyframes now-pulse { 0% { box-shadow: 0 0 0 0 rgba(245, 213, 138, .6); } 100% { box-shadow: 0 0 0 12px rgba(245, 213, 138, 0); } }
-@media (prefers-reduced-motion: reduce) { .seg.now::after { animation: none; } }
 .years { position: relative; height: 1.5em; margin-top: 8px; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
 .years span { position: absolute; transform: translateX(-50%); }
 .years span:first-child { transform: none; }
@@ -389,18 +389,17 @@ svg.cite-lines circle { fill: none; stroke: var(--amber); stroke-width: 1.3; }
 @media (min-width: 1040px) { .roles { grid-template-columns: repeat(3, 1fr); } }
 .roles li { padding-left: 14px; border-left: 2px solid rgba(192, 192, 224, .28); }
 .roles li.alert { border-left-color: var(--lilac); }
-.roles li.current { border-left-color: var(--amber); }
 .roles b { display: block; font-weight: 500; color: var(--mint-hi); }
 .roles .when { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
 .roles p { margin: 6px 0 0; font-size: 14.5px; }
 
 /* the strip points to its cards (ui/career.js): a stretch and its card light together, and a pop-up above the
    stretch names the company and its period; without JavaScript the pop-up never shows */
-.seg { transition: filter .15s ease-out; }
+.seg, .seg-part { transition: filter .15s ease-out; }
 .roles li { transition: border-left-color .15s ease-out; }
 .roles b { transition: color .15s ease-out; }
-/* keep after .roles li.alert and .current: same specificity, so source order wins */
-.seg.is-lit { filter: brightness(1.6); }
+/* keep after .roles li.alert: same specificity, so source order wins */
+.seg.is-lit, .seg-part.is-lit { filter: brightness(1.6); }
 .roles li.is-lit { border-left-color: var(--amber); }
 .roles li.is-lit b { color: var(--amber); }
 .strip-tip {
@@ -410,7 +409,7 @@ svg.cite-lines circle { fill: none; stroke: var(--amber); stroke-width: 1.3; }
 }
 .strip-tip.is-on { visibility: visible; opacity: 1; }
 .strip-tip.below { bottom: auto; top: calc(100% + 6px); }
-@media (prefers-reduced-motion: reduce) { .seg, .roles li, .roles b, .strip-tip { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .seg, .seg-part, .roles li, .roles b, .strip-tip { transition: none; } }
 
 .repos { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--rule); }
 .repos li { padding: 16px 0; border-bottom: 1px solid var(--rule); }
@@ -470,6 +469,8 @@ html.reveal .block.is-in > * { opacity: 1; transform: none; }
 @media print { html.reveal .block > * { opacity: 1; transform: none; transition: none; } }
 
 .contact p { max-width: var(--measure); margin: 0; font-size: 17px; color: var(--mint-hi); }
+.offers { list-style: none; margin: 16px 0 0; padding: 0; display: grid; gap: 8px; max-width: var(--measure); font-size: 16px; color: var(--mint-hi); }
+.offers b { font-weight: 500; color: var(--lilac); }
 .links { display: flex; flex-wrap: wrap; gap: 10px; margin: 28px 0 0; padding: 0; list-style: none; }
 .content .links a {
   display: inline-block; padding: 10px 16px; border: 1px solid rgba(192, 192, 224, .3); border-radius: 6px;

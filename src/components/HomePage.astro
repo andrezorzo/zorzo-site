@@ -101,6 +101,7 @@ const photoUrl = avatar.srcSet.values.find(({ descriptor }) => descriptor === "2
       <PathHeading level={2} id="career-sec-h">{t.career.heading}</PathHeading>
       <p class="lede">{t.career.lede}</p>
       <p class="lede-sub">{t.career.ledeSub}</p>
+      <p class="hire"><b>{t.career.available}</b> {t.career.hire}</p>
       <div class="career" aria-labelledby="career-h">
         <h3 id="career-h" class="strip-h">{t.career.strip}</h3>
         <div class="strip" aria-hidden="true">
@@ -108,15 +109,16 @@ const photoUrl = avatar.srcSet.values.find(({ descriptor }) => descriptor === "2
           <div class="seg" data-role="instrodi" style="left:5%;width:12%"></div>
           <div class="seg big" data-role="alert" style="left:17.1%;width:72.4%">Alert Logic · 18 {NBSP + t.career.years}</div>
           <div class="seg" data-role="aleo" style="left:89.6%;width:3.6%"></div>
-          <div class="seg now" data-role="titan" style="left:93.4%;width:6.6%"></div>
+          <div class="seg" data-role="titan" style="left:93.4%;width:6.6%"></div>
+          <div class="seg-part" data-role="titan" style="left:89.2%;width:4.2%"></div>
           <div class="strip-tip"></div>
         </div>
-        <div class="years" aria-hidden="true"><span style="left:0">2002</span><span style="left:17.1%">2006</span><span style="left:49.3%">2014</span><span style="left:89.5%;transform:translateX(-100%)">2024</span><span class="end">{t.career.now}</span></div>
+        <div class="years" aria-hidden="true"><span style="left:0">2002</span><span style="left:17.1%">2006</span><span style="left:49.3%">2014</span><span style="left:89.5%;transform:translateX(-100%)">2024</span><span class="end">2026</span></div>
 
         <ol class="roles">
-          <li class="current" data-role="titan">
+          <li data-role="titan">
             <b>Titan Shark Technology Group</b>
-            <span class="when">2025 – {t.career.present}</span>
+            <span class="when">2024 – 2026</span>
             <p>{t.career.roles.titan}</p>
           </li>
           <li data-role="aleo">
@@ -176,6 +178,10 @@ const photoUrl = avatar.srcSet.values.find(({ descriptor }) => descriptor === "2
     <section class="block contact" id="contact" aria-labelledby="contact-h">
       <PathHeading level={2} id="contact-h">{t.contact.heading}</PathHeading>
       <p>{t.contact.body}</p>
+      <ul class="offers">
+        <li><b>{t.contact.offers.long.title}</b> {t.contact.offers.long.text}</li>
+        <li><b>{t.contact.offers.short.title}</b> {t.contact.offers.short.text}</li>
+      </ul>
       <ul class="links">
         <li><a class="primary" href="mailto:andre_zorzo@yahoo.com">{t.contact.email}</a></li>
         <li><a href={PROFILES.linkedin}>LinkedIn</a></li>

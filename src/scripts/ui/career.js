@@ -5,7 +5,8 @@
 // stretch or one outside the strip closes it; a pen tap shows it too. The pop-up sits above the stretch, or below the
 // strip when the strip is at the top of the screen, and a change of the layout's width closes it. A card under the
 // pointer or with focus lights its stretch; the module makes each card focusable, so without JavaScript the cards
-// stay as they are. The strip stays aria-hidden.
+// stay as they are. A part-time lead-in (`.seg-part`) lights with its role and never takes the pointer. The strip stays
+// aria-hidden.
 
 import { clamp } from "../util.js";
 
@@ -22,7 +23,9 @@ export function initCareer(root) {
   if (!tip) return;
   const segs = [...strip.querySelectorAll(".seg[data-role]")];
   const cards = new Map([...root.querySelectorAll(".roles li[data-role]")].map((li) => [li.dataset.role, li]));
-  const lightable = [...segs, ...cards.values()];
+  // the part-time lead-in is lit with its role but never picked: it is no `.seg`, so a pointer over it picks the stretch under it
+  const parts = [...strip.querySelectorAll(".seg-part[data-role]")];
+  const lightable = [...segs, ...parts, ...cards.values()];
   let shown = null;   // the role the pop-up names
   // where a pen tap opened it, then where it lifted: that pen leaving the strip as it lifts doesn't close it, until it
   // hovers
