@@ -2,5 +2,5 @@
 # function"). With pages_build_output_dir set, this file is the source of truth for the fields it holds.
 name = "zorzo-site"
 pages_build_output_dir = "dist"
-# the date of the workerd that wrangler 4.167.0 pins
+# the workerd date the edge function was verified against; a wrangler bump doesn't move it (docs/lld.md, "9. Edge function")
 compatibility_date = "2026-11-23"

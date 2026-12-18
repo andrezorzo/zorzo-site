@@ -100,6 +100,17 @@ This project's Baseline target is Baseline Widely available.
 A new vendored library or test dependency is pinned to a release at least two weeks old, with its license
 file next to it.
 
+The `Dependency audit` workflow scans every lockfile, dev dependencies included (all of this repository's are dev
+ones), on each pull request and daily on `main`, and every advisory fails it, whatever its severity. The tool, the
+threshold and the schedule are in zorzo-api `docs/lld.md`, section 1, "Dependency audit". An advisory is fixed by
+a bump to a release at least two weeks old; until then, or when no release fixes it, it is accepted by an entry in
+`.github/osv-scanner.toml` with its `id` (aliases in a comment above), a `reason` (why, where the package runs and
+what reaches it, read in the installed code, and what ends it) and an `effectiveUntil` at most 30 days ahead; on that
+date the audit fails again and the entry is bumped or renewed with what was checked. For a high or critical advisory
+in code that runs in production, the owner may waive the two weeks and bump at once, per advisory, in the pull
+request. An entry that no longer matches is removed in the pull request that ends it. A change to the file is high
+risk tier.
+
 ## Library documentation
 
 When you need a library's documentation, use context7 for current and accurate information.
