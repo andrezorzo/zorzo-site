@@ -27,7 +27,7 @@ const PAGES = [
       ["government", "Rio Grande do Sul State Government · 2002"],
       ["instrodi", "InStrodi · 2003 – 2006"],
       ["alert", "Alert Logic · 2006 – 2024"],
-      ["aleo", "Aleo · 2024 – 2025"],
+      ["aleo", "Aleo Network Foundation · 2024 – 2025"],
       ["titan", "Titan Shark Technology Group · 2024 – 2026"],
     ],
   },
@@ -37,7 +37,7 @@ const PAGES = [
       ["government", "Governo do Estado do RS · 2002"],
       ["instrodi", "InStrodi · 2003 – 2006"],
       ["alert", "Alert Logic · 2006 – 2024"],
-      ["aleo", "Aleo · 2024 – 2025"],
+      ["aleo", "Aleo Network Foundation · 2024 – 2025"],
       ["titan", "Titan Shark Technology Group · 2024 – 2026"],
     ],
   },
@@ -136,7 +136,7 @@ test.describe("on a desktop", () => {
     // the lead-in lies under Aleo's stretch: the pointer over it picks Aleo, not Titan Shark
     const box = (await page.locator(LEAD_IN).boundingBox())!;
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-    await expectShown(page, "aleo", "Aleo · 2024 – 2025");
+    await expectShown(page, "aleo", "Aleo Network Foundation · 2024 – 2025");
     await expect(page.locator(LEAD_IN)).not.toHaveClass(LIT);
   });
 
@@ -224,7 +224,7 @@ test.describe("on a phone", () => {
     await tap(page, "alert");
     await expectShown(page, "alert", "Alert Logic · 2006 – 2024");
     await tap(page, "aleo");
-    await expectShown(page, "aleo", "Aleo · 2024 – 2025");
+    await expectShown(page, "aleo", "Aleo Network Foundation · 2024 – 2025");
     const lede = (await page.locator("#career .lede").boundingBox())!;
     await page.touchscreen.tap(lede.x + 20, lede.y + 10);
     await expectCleared(page);
