@@ -74,13 +74,11 @@ test.describe("on phone, secondary text sizes", () => {
     await askLong(page);
     const size = (selector: string) =>
       page.locator(selector).evaluateAll((els) => els.map((el) => parseFloat(getComputedStyle(el).fontSize)));
-    const references = [
-      ...(await size("#answer .ans-trace")).slice(0, 1),
-      ...(await size("#ansSources .src-top")).slice(0, 1),
-      ...(await size("#ansSources .src-link")).slice(0, 1),
-      ...(await size("#ansSources h4")).slice(0, 1),
-    ];
-    expect(references).toHaveLength(4);
+    const first = (selector: string) =>
+      page.locator(selector).first().evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+    const references = await Promise.all(
+      ["#answer .ans-trace", "#ansSources .src-top", "#ansSources .src-link", "#ansSources h4"].map(first),
+    );
     const largest = Math.max(...references);
     const restart = await size("#ansNew");
     const contacts = await size("#answer .ans-contact a");
