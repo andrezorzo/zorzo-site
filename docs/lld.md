@@ -1,6 +1,6 @@
 # LLD — zorzo.dev.br (zorzo-site)
 
-2026-12-17 · André de Castro Zorzo · Status: draft
+2026-12-18 · André de Castro Zorzo · Status: draft
 
 Scope: how the static front is built and how it renders, including the 3D brain. What the system does, the
 API contract and how the front behaves against the API live in zorzo-api: `docs/lld.md`, section "8. Client",
@@ -34,7 +34,8 @@ Status labels used below: **existing**, **planned**, **to detail**.
 | Three.js 0.170.0, vendored in `src/vendor/three/` (license in `public/assets/vendor/three/`) | The brain, bundled with the modules. Served from this site (zorzo-api ADR 0003, single origin): no request to a CDN on page load |
 | JetBrains Mono 400, 500 and 600 (latin, latin-ext), vendored in `public/assets/fonts/` | The only typeface. From `@fontsource/jetbrains-mono` 5.3.0, OFL-1.1. The 600 face draws a blog page's title, `h2`s and bar logo (section 7); a face downloads only on a page that draws text in it, so the home page never loads it, and the preload stays the 400 face. No 700: the mock's bold is drawn in 600 |
 | Playwright and `node:test`, through npm, for tests only | Browser tests against the built site with recorded data and no backend (zorzo-api spec F01, seam 2); build tests that run `astro build` and `astro sync` on fixture content |
-| wrangler 4.167.0, through npm, for tests only | `wrangler pages dev`, Pages' local runtime, runs the edge function and applies `_routes.json` as production does, so the edge tests check the routing without a deploy (section 9). It pins workerd 1.20261123.1, whose date is `wrangler.toml`'s `compatibility_date` |
+| wrangler 4.171.0, through npm, for tests only | `wrangler pages dev`, Pages' local runtime, runs the edge function and applies `_routes.json` as production does, so the edge tests check the routing without a deploy (section 9). It pins workerd 1.20261201.1 and brings `ws` 8.23.1, the first release outside the audit's advisory GHSA-37g9-w4hg-h9qr. `wrangler.toml`'s `compatibility_date` stays `2026-11-23` (the date of the previous workerd), so the production function's runtime doesn't change; only the local runtime of the edge tests moves to the new workerd |
+| Dependency audit (F05-T22) | The `Dependency audit` workflow (`.github/workflows/dependency-audit.yml`) and its accepted list (`.github/osv-scanner.toml`) are the same as zorzo-api's: the tool, the threshold and the verdicts on the alternatives are in zorzo-api `docs/lld.md`, section 1, "Dependency audit"; the schedule and what fails the run, in its section 7, "Background processes". How an advisory is accepted: this repository's `AGENTS.md`, "Dependencies" |
 | Cloudflare Turnstile, loaded from `challenges.cloudflare.com` | The bot check every question carries (zorzo-api LLD "Security"). Cloudflare forbids serving the script from anywhere else, so it is the one exception below |
 
 The page loads nothing from another origin except Turnstile's script, and that only on the first interaction with
