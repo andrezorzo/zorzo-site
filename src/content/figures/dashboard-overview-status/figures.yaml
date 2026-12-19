@@ -1,5 +1,6 @@
 # The figure of the corpus post dashboard-overview-status (zorzo-api F04-T12, recaptured in F02-T38), and its
-# subtitle (F05-T12). The existing captures are retaken per language in F05-T12's capture run.
+# subtitle (F05-T12). The existing captures are retaken per language in F05-T12's capture run; the two with a cost
+# are retaken in F02-T53, with the estimated cost, and their alt texts and one caption say so.
 subtitle:
   en: "LLM cost tracking in public: whether the agent can answer now, with which models, and its paid spend against a daily cap of US$0.10."
   pt: "O custo de LLM à vista: se o agente consegue responder agora, com quais modelos, e o gasto pago diante de um teto diário de US$0,10."
@@ -19,16 +20,16 @@ figures:
   - image: {en: ./overview-status-en.png, pt: ./overview-status-pt.png}
     section: {en: "Today's budget", pt: "Orçamento de hoje"}
     alt:
-      en: "The right column of the dashboard overview: the status panel with the mode, the uptime over 30 days and the providers, the active chain with each stage's models in fallback order and the paid entry last, and the budget gauge with the paid cutoff marked."
-      pt: "A coluna da direita da visão geral do painel: o painel de status com o modo, o uptime de 30 dias e os provedores, a cadeia ativa com os modelos de cada stage em ordem de fallback e a entrada paga por último, e o medidor de orçamento com o corte do pago marcado."
+      en: "The right column of the dashboard overview: the status panel with the mode, the uptime over 30 days and the providers, the active chain with each stage's models in fallback order and the paid entry last, and the budget gauge with the paid cutoff marked, the average and the estimated cost per answer, and a line naming the paid price the estimate uses."
+      pt: "A coluna da direita da visão geral do painel: o painel de status com o modo, o uptime de 30 dias e os provedores, a cadeia ativa com os modelos de cada stage em ordem de fallback e a entrada paga por último, e o medidor de orçamento com o corte do pago marcado, o custo médio e o custo estimado por resposta, e uma linha com o preço pago que a estimativa usa."
     caption:
       en: "Status, active chain and today's budget. Example data from a local test database, not the live site."
       pt: "Status, cadeia ativa e orçamento de hoje. Dados de exemplo de um banco de teste local, não do site no ar."
   - image: {en: ./daily-spending-en.png, pt: ./daily-spending-pt.png}
     section: {en: "Daily spending", pt: "Gasto diário"}
     alt:
-      en: "The daily spending chart on a phone: one column per day of the last 14, in US dollars, under the dashed line of the daily cap, with the cap's value in the panel's corner."
-      pt: "O gráfico de gasto diário no celular: uma coluna por dia dos últimos 14, em dólares, sob a linha tracejada do teto diário, com o valor do teto no canto do painel."
+      en: "The daily spending chart on a phone: one column per day of the last 14, in US dollars, under the dashed line of the daily cap, each day's spending as a small filled column and its estimated cost at the paid price as a taller outlined column, with a legend naming both, the cap's value in the panel's corner and a line naming the price the estimate uses."
+      pt: "O gráfico de gasto diário no celular: uma coluna por dia dos últimos 14, em dólares, sob a linha tracejada do teto diário, o gasto de cada dia como uma coluna cheia pequena e o custo estimado ao preço pago como uma coluna só com contorno, mais alta, com uma legenda que nomeia os dois, o valor do teto no canto do painel e uma linha com o preço que a estimativa usa."
     caption:
-      en: "The daily spending against the cap. Example data from a local test database, not the live site."
-      pt: "O gasto diário contra o teto. Dados de exemplo de um banco de teste local, não do site no ar."
+      en: "The daily spending against the cap, with the estimated cost outlined. Example data from a local test database, not the live site."
+      pt: "O gasto diário contra o teto, com o custo estimado em contorno. Dados de exemplo de um banco de teste local, não do site no ar."
