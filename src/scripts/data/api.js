@@ -1,19 +1,20 @@
 // The API client (zorzo-api LLD "Front against the API"): health, the conversation id and its idle reset, and
-// the question as a stream. Same origin as the page (ADR 0003, CloudFront in production, tools/serve.py locally), so the paths
-// are relative. Each stream event becomes {kind, ...data}, the shape the interface reads.
+// the question as a stream. Same origin as the page (ADR 0003; the edge function in production, tools/serve.py
+// locally), so the paths are relative. Each stream event becomes {kind, ...data}, the shape the interface reads.
 
 const SESSION_KEY = "conversation";
 const ASKED_KEY = "conversation-asked";   // when the conversation's last question was sent (ms since the epoch)
 // SESSION_TTL (LLD "Values and configuration"): idle this long, it starts over. The API keeps its own copy,
 // `session_ttl` in zorzo-api's limits.yaml: change both together.
 const SESSION_TTL = 30 * 60 * 1000;
-// 503 from the API; 502 and 504 from CloudFront or Caddy when the API doesn't answer (LLD "Front against the API")
-const OFFLINE_STATUS = new Set([502, 503, 504]);
+// 503 from the API or the edge function; 502 from the edge function when the Tunnel can't be reached; 504, 524 and 530
+// from Cloudflare when the API doesn't answer or the Tunnel is down (LLD "Front against the API")
+const OFFLINE_STATUS = new Set([502, 503, 504, 524, 530]);
 const HEALTH_TIMEOUT = 10_000;   // a check that hangs counts as offline, so the next one can run
 
 /**
  * Why a question got no answer: the gate refused it (invalid: 422; bot: 403, or no bot-check token; limited: 429,
- * with `retryAfter` in seconds), offline (502, 503, 504 or no network), dropped (the stream ended before `done`),
+ * with `retryAfter` in seconds), offline (an OFFLINE_STATUS or no network), dropped (the stream ended before `done`),
  * failed (any other status, a frame that isn't JSON, or an `error` event, whose `done` gives the trace id).
  */
 export class AskError extends Error {
