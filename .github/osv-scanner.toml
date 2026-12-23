@@ -29,3 +29,39 @@ reason = "Build time only: css-what reaches the build through Astro's svgo (svgo
 id = "GHSA-9j36-46c5-8qff"
 effectiveUntil = 2027-01-17
 reason = "Build time only: css-what reaches the build through Astro's svgo (svgo 4.1.0, css-select 6.0.0), on the repository's own SVG files; nothing of it reaches a page. The fix needs css-what 8.1.0, which svgo 4.1.0's css-select ^6 doesn't take, so an override would cross a major under svgo. Ends when Astro or svgo moves to css-select 7."
+
+# domutils: CPU use in removeSubsets() on many or deeply nested nodes. Alias: CVE-2026-145165
+[[IgnoredVulns]]
+id = "GHSA-42h4-gpjh-8xhf"
+effectiveUntil = 2027-01-22
+reason = "Build time only, and a denial of service on a crafted document: domutils reaches the build through Astro's svgo (svgo 4.1.0, css-select 6.0.0, domutils 3.2.2), which reads only the repository's own SVG files; no visitor input reaches it and nothing of it reaches a page. The fix is domutils 4.1.0, which css-select 6's ^3.2.2 doesn't take, so an override would cross a major under svgo. Ends when Astro or svgo moves to a css-select on domutils 4."
+
+# domutils: call stack overflow in findOne(), existsOne(), getElementById() on deep nesting. Alias: CVE-2026-145166
+[[IgnoredVulns]]
+id = "GHSA-5pwf-qwq7-cwxj"
+effectiveUntil = 2027-01-22
+reason = "Build time only, and a denial of service on a crafted document: domutils reaches the build through Astro's svgo (svgo 4.1.0, css-select 6.0.0, domutils 3.2.2), which reads only the repository's own SVG files; no visitor input reaches it and nothing of it reaches a page. The fix is domutils 4.1.0, which css-select 6's ^3.2.2 doesn't take, so an override would cross a major under svgo. Ends when Astro or svgo moves to a css-select on domutils 4."
+
+# domutils: getFeed() multiplies media objects on nested feed items. Alias: CVE-2026-145164
+[[IgnoredVulns]]
+id = "GHSA-67qx-9g9r-35qr"
+effectiveUntil = 2027-01-22
+reason = "Build time only, and a denial of service on a crafted document: domutils reaches the build through Astro's svgo (svgo 4.1.0, css-select 6.0.0, domutils 3.2.2), which reads only the repository's own SVG files; no visitor input reaches it and nothing of it reaches a page. The fix is domutils 4.1.0, which css-select 6's ^3.2.2 doesn't take, so an override would cross a major under svgo. Ends when Astro or svgo moves to a css-select on domutils 4."
+
+# domutils: call stack overflow in text extraction on deep nesting. Alias: CVE-2026-145167
+[[IgnoredVulns]]
+id = "GHSA-f3vc-4w2g-4762"
+effectiveUntil = 2027-01-22
+reason = "Build time only, and a denial of service on a crafted document: domutils reaches the build through Astro's svgo (svgo 4.1.0, css-select 6.0.0, domutils 3.2.2), which reads only the repository's own SVG files; no visitor input reaches it and nothing of it reaches a page. The fix is domutils 4.1.0, which css-select 6's ^3.2.2 doesn't take, so an override would cross a major under svgo. Ends when Astro or svgo moves to a css-select on domutils 4."
+
+# domutils: quadratic time comparing positions of deeply nested nodes. Alias: CVE-2026-145158
+[[IgnoredVulns]]
+id = "GHSA-pvqx-4ghw-x6gp"
+effectiveUntil = 2027-01-22
+reason = "Build time only, and a denial of service on a crafted document: domutils reaches the build through Astro's svgo (svgo 4.1.0, css-select 6.0.0, domutils 3.2.2), which reads only the repository's own SVG files; no visitor input reaches it and nothing of it reaches a page. The fix is domutils 4.1.0, which css-select 6's ^3.2.2 doesn't take, so an override would cross a major under svgo. Ends when Astro or svgo moves to a css-select on domutils 4."
+
+# domutils: quadratic time in find() and findAll() on deep nesting. Alias: CVE-2026-145168
+[[IgnoredVulns]]
+id = "GHSA-qx47-vpjg-465w"
+effectiveUntil = 2027-01-22
+reason = "Build time only, and a denial of service on a crafted document: domutils reaches the build through Astro's svgo (svgo 4.1.0, css-select 6.0.0, domutils 3.2.2), which reads only the repository's own SVG files; no visitor input reaches it and nothing of it reaches a page. The fix is domutils 4.1.0, which css-select 6's ^3.2.2 doesn't take, so an override would cross a major under svgo. Ends when Astro or svgo moves to a css-select on domutils 4."
