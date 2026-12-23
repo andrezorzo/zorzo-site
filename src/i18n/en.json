@@ -19,7 +19,8 @@
     "close": "Close",
     "telemetry": "telemetry",
     "newConversation": "New conversation",
-    "privacy": "Mostly free AI tiers: questions may be used to train models. Don't type personal data.",
+    "rag": "A real RAG system: ask about André's career, projects and how this site was built. Every answer cites its sources.",
+    "privacy": "Answers come mostly from free AI plans, which may use questions for training. Don't type personal data.",
     "resume": "Résumé (PDF)",
     "nav": { "label": "Sections", "career": "career", "projects": "projects", "faq": "faq", "contact": "contact" },
     "how": "How this site works",
@@ -27,7 +28,7 @@
   },
   "career": {
     "heading": "career",
-    "lede": "Senior backend engineer. I build systems that have to stay up: real-time pipelines, serverless APIs on AWS, and the plumbing that lets AI agents use them.",
+    "lede": "Senior backend engineer. I build backends that run 24/7: real-time pipelines, serverless APIs on AWS, and the plumbing that lets AI agents use them.",
     "ledeSub": "Passo Fundo, Brazil. Working remotely with US-based teams since 2006.",
     "available": "Available now for a new contract.",
     "hire": "GMT-3, overlapping US Eastern and Central business hours. Fluent English (C1). Contractor, not employee: remote B2B contracts in USD or EUR, long-term or short projects and freelance.",
