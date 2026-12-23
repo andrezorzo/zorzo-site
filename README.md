@@ -29,8 +29,7 @@ zorzo-api (its README, "Run it locally").
 
 ## Deploys
 
-Cloudflare Pages builds this repository; zorzo-api's Terraform owns the project's settings (its
-`infra/terraform/pages.tf`).
+Cloudflare Pages builds this repository.
 
 - A merge to `main` deploys to [zorzo.dev.br](https://zorzo.dev.br).
 - Every pull request gets a preview deployment, whose URL Pages comments on the pull request. Previews have no
