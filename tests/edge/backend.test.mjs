@@ -15,6 +15,9 @@ const TRACE = "5d1c2b9a-8d4e-4f6a-b2c1-9e7d5a3b1c0f";
 const STREAM_TIMEOUT_MS = 30_000;
 const MAX_BODY_BYTES = 8192;   // edge/backend.js's cap (zorzo-api LLD "Values and configuration")
 const CHUNK_BYTES = 1000;
+// the function stores a page after answering (waitUntil): how long a test waits for it, and how often it looks
+const CACHED_WITHIN_MS = 5_000;
+const POLL_MS = 50;
 const JSON_TYPE = { "Content-Type": "application/json" };
 const errorBody = (code, message) => ({ error: { code, message, trace_id: null } });
 const UNWIRED = errorBody("unavailable", "The backend is not connected yet.");
@@ -173,40 +176,60 @@ test("refuses a body over MAX_BODY_BYTES without forwarding it", async () => {
 /** An upstream answer: a dashboard page cached for `maxAge` seconds, naming its URL. */
 const dashPage = (maxAge) => reply(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": `public, max-age=${maxAge}` }, (request) => `<p>${request.url}</p>`);
 
+/**
+ * Sends `urlPath` until an answer comes from the edge cache (the upstream receives nothing), since the function
+ * stores the page after it answers (`waitUntil`). Fails after CACHED_WITHIN_MS.
+ */
+async function untilCached(urlPath) {
+  const deadline = Date.now() + CACHED_WITHIN_MS;
+  while (true) {
+    const before = upstream.requests.length;
+    await (await send(urlPath)).text();
+    if (upstream.requests.length === before) return;
+    assert.ok(Date.now() < deadline, `${urlPath} was not cached within ${CACHED_WITHIN_MS} ms`);
+    await new Promise((resolve) => setTimeout(resolve, POLL_MS));
+  }
+}
+
 test("caches a dashboard page by path, lang and window for its max-age", async () => {
-  const MAX_AGE_S = 1;
-  const STALE_AFTER_MS = 500;   // past max-age, so the entry is stale for sure
+  const MAX_AGE_S = 30;   // longer than the test: every hit below is within it
   reset(dashPage(MAX_AGE_S));
   const reached = () => upstream.requests.map((request) => request.url);
 
   const first = await send("/dash/?lang=pt&window=7");
   assert.equal(first.status, 200);
   assert.equal(await first.text(), "<p>/dash/?lang=pt&window=7</p>");
+  assert.deepEqual(reached(), ["/dash/?lang=pt&window=7"]);
+  await untilCached("/dash/?lang=pt&window=7");
+  upstream.requests.length = 0;
+
   const again = await send("/dash/?lang=pt&window=7");
   assert.equal(await again.text(), "<p>/dash/?lang=pt&window=7</p>");
-  assert.deepEqual(reached(), ["/dash/?lang=pt&window=7"], "a second request within max-age reached the upstream");
+  assert.deepEqual(reached(), [], "a request within max-age reached the upstream");
 
   // only lang, then window, are kept: a reordered query with another parameter shares the entry
   const reordered = await send("/dash/?window=7&lang=pt&x=1");
   assert.equal(await reordered.text(), "<p>/dash/?lang=pt&window=7</p>");
-  assert.deepEqual(reached(), ["/dash/?lang=pt&window=7"], "the reordered query missed the entry");
+  assert.deepEqual(reached(), [], "the reordered query missed the entry");
 
   // a different path, lang or window is another entry, and what reaches the upstream is reduced the same way
   for (const urlPath of [`/dash/t/${TRACE}?lang=pt&window=7`, "/dash/?lang=en&window=7", "/dash/?window=30&lang=pt&x=1"]) {
     await (await send(urlPath)).text();
   }
-  assert.deepEqual(reached(), [
-    "/dash/?lang=pt&window=7",
-    `/dash/t/${TRACE}?lang=pt&window=7`,
-    "/dash/?lang=en&window=7",
-    "/dash/?lang=pt&window=30",
-  ]);
+  assert.deepEqual(reached(), [`/dash/t/${TRACE}?lang=pt&window=7`, "/dash/?lang=en&window=7", "/dash/?lang=pt&window=30"]);
 
-  // after max-age the entry is stale, and the upstream is asked again
-  await new Promise((resolve) => setTimeout(resolve, MAX_AGE_S * 1000 + STALE_AFTER_MS));
-  await (await send("/dash/?lang=pt&window=7")).text();
-  assert.equal(reached().at(-1), "/dash/?lang=pt&window=7");
-  assert.equal(reached().length, 5, "the stale entry was served");
+  // after max-age the entry is stale, and the upstream is asked again: a page of its own, with a short max-age
+  const SHORT_MAX_AGE_S = 1;
+  const STALE_AFTER_MS = 500;   // past max-age, so the entry is stale for sure
+  const short = "/dash/?lang=en&window=1";
+  reset(dashPage(SHORT_MAX_AGE_S));
+  await (await send(short)).text();
+  await untilCached(short);
+  await new Promise((resolve) => setTimeout(resolve, SHORT_MAX_AGE_S * 1000 + STALE_AFTER_MS));
+  const count = upstream.requests.length;
+  await (await send(short)).text();
+  assert.equal(upstream.requests.length, count + 1, "the stale entry was served");
+  assert.equal(reached().at(-1), short);
 });
 
 test("never caches an answer without a public max-age, a POST or an API answer", async () => {
@@ -246,6 +269,8 @@ test("answers 503 on another host or without the Access secrets", async () => {
     "another host": { BACKEND_ORIGIN: upstream.url, ...SECRETS },
     "no Access secrets": { SITE_HOST: "127.0.0.1", BACKEND_ORIGIN: upstream.url },
     "an empty Access secret": { SITE_HOST: "127.0.0.1", BACKEND_ORIGIN: upstream.url, ACCESS_CLIENT_ID: ACCESS_ID, ACCESS_CLIENT_SECRET: "" },
+    // the file's BACKEND_ORIGIN, emptied: no backend to forward to
+    "an empty BACKEND_ORIGIN": { SITE_HOST: "127.0.0.1", BACKEND_ORIGIN: "", ...SECRETS },
   };
   for (const [setup, vars] of Object.entries(setups)) {
     reset();

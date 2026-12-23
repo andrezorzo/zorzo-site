@@ -934,11 +934,11 @@ access) and section "Errors" for the body. This section is how this repository b
 cached is zorzo-api `docs/lld.md`, section 3 "Security" (edge access) and section 8 "Dashboard pages"; how the
 module does it, in order:
 
-1. The host rule: a host other than `SITE_HOST`, or an empty `ACCESS_CLIENT_ID` or `ACCESS_CLIENT_SECRET`, returns
-   `unwired()`, and nothing is sent.
+1. The host rule: a host other than `SITE_HOST`, or an empty `BACKEND_ORIGIN`, `ACCESS_CLIENT_ID` or
+   `ACCESS_CLIENT_SECRET`, returns `unwired()`, and nothing is sent.
 2. The URL: `BACKEND_ORIGIN` plus the request's path; the query whole on `/api/*`, only `lang` then `window`
    (`DASHBOARD_PARAMS`) on `/dash/*`. That URL is also the cache key.
-3. A `GET` under `/dash/` returns a hit of `caches.default` as stored.
+3. A `GET` under `/dash/` returns a hit of `caches.default` as stored; a cache that throws counts as a miss.
 4. A method other than `GET` and `HEAD` has its body read whole, up to `MAX_BODY_BYTES`, a named constant at the
    top of the module that names its zorzo-api copy: a `Content-Length` over it is refused before reading, and the
    reader counts the chunks and stops at the first one that passes it, so a chunked body is refused too.
@@ -947,7 +947,8 @@ module does it, in order:
 6. Plain `fetch` with `redirect: "manual"` and the request's `signal`; a throw answers `502` with the "Errors"
    body.
 7. A `GET` under `/dash/` whose answer has `public`, a `max-age` above zero and no `Set-Cookie` is put in the
-   cache through `context.waitUntil`, from a clone of the answer.
+   cache through `context.waitUntil`, from a clone of the answer; a put that fails is dropped, and the answer
+   goes out unchanged.
 8. `new Response(upstream.body, upstream)`: the runtime pipes the body, so a stream costs no CPU time of the
    function's.
 

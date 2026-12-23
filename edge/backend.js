@@ -83,13 +83,18 @@ function backendHeaders(request, env) {
 export async function backend(context) {
   const { request, env } = context;
   const url = new URL(request.url);
-  if (url.hostname !== env.SITE_HOST || !env.ACCESS_CLIENT_ID || !env.ACCESS_CLIENT_SECRET) return unwired();
+  if (url.hostname !== env.SITE_HOST || !env.BACKEND_ORIGIN || !env.ACCESS_CLIENT_ID || !env.ACCESS_CLIENT_SECRET) {
+    return unwired();
+  }
 
   const dashboard = isDashboard(url.pathname);
   const target = backendUrl(env.BACKEND_ORIGIN, url, dashboard);
   const dashboardGet = request.method === "GET" && dashboard;
   if (dashboardGet) {
-    const hit = await caches.default.match(target);
+    let hit;
+    try {
+      hit = await caches.default.match(target);
+    } catch { /* a cache that fails is a miss */ }
     if (hit) return hit;
   }
   let body;
@@ -109,6 +114,10 @@ export async function backend(context) {
   } catch {
     return error(502, "unavailable", "The backend can't be reached.");
   }
-  if (dashboardGet && cacheable(upstream)) context.waitUntil(caches.default.put(target, upstream.clone()));
+  if (dashboardGet && cacheable(upstream)) {
+    // a failed put, sync or not, only loses the entry: the answer goes out either way, and the function has no
+    // logger. The async function runs up to its first await now, so the clone is taken before the body is passed on.
+    context.waitUntil((async () => caches.default.put(target, upstream.clone()))().catch(() => {}));
+  }
   return new Response(upstream.body, upstream);
 }
