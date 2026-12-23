@@ -31,7 +31,7 @@
     "lede": "Engenheiro backend sênior. Construo backends que rodam 24/7: pipelines em tempo real, APIs serverless na AWS e a integração que deixa agentes de IA usarem essas APIs.",
     "ledeSub": "Passo Fundo, RS. Trabalho remoto com times dos EUA desde 2006.",
     "available": "Disponível agora para um novo contrato.",
-    "hire": "Fuso GMT-3, com horário em comum com o leste e o centro dos EUA. Inglês fluente (C1). PJ, não CLT: contratos remotos B2B em dólar ou euro, de longo prazo ou projetos curtos e freelance.",
+    "hire": "Fuso GMT-3, com horário em comum com o leste e o centro dos EUA. Inglês fluente (C1). PJ: contratos remotos B2B, preferencialmente em dólar ou euro, de longo prazo ou projetos curtos e freelance.",
     "strip": "24 anos, em escala",
     "years": "anos",
     "roles": {
@@ -58,8 +58,8 @@
     "heading": "contato",
     "body": "Está construindo algo que precisa de um engenheiro backend que mantém sistemas no ar há duas décadas? Estou disponível agora, de duas formas:",
     "offers": {
-      "long": { "title": "Contrato remoto de longo prazo:", "text": "backend sênior em Python e AWS, infraestrutura de IA, backends de MCP e de agentes." },
-      "short": { "title": "Projeto curto ou freelance:", "text": "revisão de arquitetura, migração de sistemas legados para a nuvem, pipelines de RAG ou de agentes em produção." }
+      "long": { "title": "Contrato remoto de longo prazo:", "text": "backend sênior com foco em IA aplicada: infraestrutura de IA, backends de MCP e de agentes." },
+      "short": { "title": "Projeto curto ou freelance:", "text": "revisão de arquitetura, pipelines de RAG ou de agentes em produção." }
     },
     "email": "Enviar e-mail",
     "resume": "Baixar currículo (PDF)"

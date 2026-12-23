@@ -31,7 +31,7 @@
     "lede": "Senior backend engineer. I build backends that run 24/7: real-time pipelines, serverless APIs on AWS, and the plumbing that lets AI agents use them.",
     "ledeSub": "Passo Fundo, Brazil. Working remotely with US-based teams since 2006.",
     "available": "Available now for a new contract.",
-    "hire": "GMT-3, overlapping US Eastern and Central business hours. Fluent English (C1). Contractor, not employee: remote B2B contracts in USD or EUR, long-term or short projects and freelance.",
+    "hire": "GMT-3, overlapping US Eastern and Central business hours. Fluent English (C1). Contractor: remote B2B contracts, preferably in USD or EUR, long-term or short projects and freelance.",
     "strip": "24 years, to scale",
     "years": "years",
     "roles": {
@@ -58,8 +58,8 @@
     "heading": "contact",
     "body": "Building something that needs a backend engineer who has kept systems running for two decades? I'm available now, in two ways:",
     "offers": {
-      "long": { "title": "Long-term remote contract:", "text": "senior Python and AWS backend, AI infrastructure, MCP and agent backends." },
-      "short": { "title": "Short project or freelance:", "text": "architecture review, legacy-to-cloud migration, production RAG or agent pipelines." }
+      "long": { "title": "Long-term remote contract:", "text": "senior backend with a focus on applied AI: AI infrastructure, MCP and agent backends." },
+      "short": { "title": "Short project or freelance:", "text": "architecture review, production RAG or agent pipelines." }
     },
     "email": "Email me",
     "resume": "Download résumé (PDF)"
