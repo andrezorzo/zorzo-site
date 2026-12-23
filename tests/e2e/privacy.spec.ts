@@ -9,11 +9,13 @@ test.use({ locale: "en-US" });   // an English browser stays on /
 test("the free-tier notice shows under the box and names the providers in the footer", async ({ page }) => {
   await page.goto("/");
   await expect(page.locator("#askPrivacy")).toBeVisible();
-  await expect(page.locator("#askPrivacy")).toHaveText(/^\s*Mostly free AI tiers: questions may be used to train models/, shown);
+  await expect(page.locator(".ask-rag")).toHaveText(/^\s*A real RAG system: ask about André's career/, shown);
+  await expect(page.locator("#askPrivacy")).toHaveText(/^\s*Answers come mostly from free AI plans, which may use questions for training/, shown);
   await expect(page.locator("#footPrivacy")).toContainText("free tiers of Groq and Google AI Studio and, when those run out, a paid model on OpenRouter", shown);
   await expect(page.locator("#q")).toHaveAttribute("aria-describedby", "askPrivacy");
   await page.goto("/pt/");
-  await expect(page.locator("#askPrivacy")).toHaveText(/^\s*Sobretudo free tiers de IA: perguntas podem ser usadas para treino/, shown);
+  await expect(page.locator("#askPrivacy")).toHaveText(/^\s*As respostas vêm sobretudo de planos gratuitos de IA, que podem usar as perguntas para treino/, shown);
+  await expect(page.locator(".ask-rag")).toHaveText(/^\s*Um RAG de verdade: pergunte sobre a carreira/, shown);
   await expect(page.locator("#footPrivacy")).toContainText("free tiers do Groq e do Google AI Studio e, quando eles acabam, um modelo pago no OpenRouter", shown);
 });
 
@@ -32,6 +34,7 @@ for (const locale of ["en-US", "pt-BR"]) {
         await expect(page.locator("#askExamples li").first()).toBeVisible();
         await expect(page.locator("#askExamples li:visible")).toHaveCount(3);
         await expect(page.locator("#askPrivacy")).toBeVisible();
+        await expect(page.locator(".ask-rag")).toBeVisible({ visible: viewport.height > 520 });   // left out in a landscape phone
         if (viewport.width / viewport.height > 17 / 20) return;   // the phone layout's breakpoint
         const role = await page.locator("#role").boundingBox();
         const ask = await page.locator("#ask").boundingBox();
@@ -39,4 +42,17 @@ for (const locale of ["en-US", "pt-BR"]) {
       });
     });
   }
+}
+
+// The section links stay inside a narrow phone's screen in Portuguese, the longer labels.
+for (const width of [360, 320]) {
+  test.describe(`pt-BR ${width}px`, () => {
+    test.use({ locale: "pt-BR", viewport: { width, height: 700 } });
+    test("the section links fit the screen", async ({ page }) => {
+      await page.goto("/pt/");
+      const box = await page.locator("nav.sections").boundingBox();
+      expect(box!.x).toBeGreaterThanOrEqual(0);
+      expect(box!.x + box!.width).toBeLessThanOrEqual(width);
+    });
+  });
 }

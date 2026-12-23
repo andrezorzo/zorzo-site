@@ -19,15 +19,16 @@
     "close": "Fechar",
     "telemetry": "telemetria",
     "newConversation": "Nova conversa",
-    "privacy": "Sobretudo free tiers de IA: perguntas podem ser usadas para treino. Não digite dados pessoais.",
+    "rag": "Um RAG de verdade: pergunte sobre a carreira, os projetos e como este site foi feito. Cada resposta cita as fontes.",
+    "privacy": "As respostas vêm sobretudo de planos gratuitos de IA, que podem usar as perguntas para treino. Não digite dados pessoais.",
     "resume": "Currículo (PDF)",
-    "nav": { "label": "Seções", "career": "carreira", "projects": "projetos", "faq": "perguntas", "contact": "contato" },
+    "nav": { "label": "Seções", "career": "carreira", "projects": "projetos", "faq": "perguntas frequentes", "contact": "contato" },
     "how": "Como este site funciona",
     "dashboard": "painel"
   },
   "career": {
     "heading": "carreira",
-    "lede": "Engenheiro backend sênior. Construo sistemas que não podem cair: pipelines em tempo real, APIs serverless na AWS e a integração que deixa agentes de IA usarem essas APIs.",
+    "lede": "Engenheiro backend sênior. Construo backends que rodam 24/7: pipelines em tempo real, APIs serverless na AWS e a integração que deixa agentes de IA usarem essas APIs.",
     "ledeSub": "Passo Fundo, RS. Trabalho remoto com times dos EUA desde 2006.",
     "available": "Disponível agora para um novo contrato.",
     "hire": "Fuso GMT-3, com horário em comum com o leste e o centro dos EUA. Inglês fluente (C1). PJ, não CLT: contratos remotos B2B em dólar ou euro, de longo prazo ou projetos curtos e freelance.",
@@ -52,7 +53,7 @@
     "noteBefore": "Projetos novos aparecem primeiro no ",
     "noteAfter": "."
   },
-  "faq": { "heading": "perguntas" },
+  "faq": { "heading": "perguntas-frequentes" },
   "contact": {
     "heading": "contato",
     "body": "Está construindo algo que precisa de um engenheiro backend que mantém sistemas no ar há duas décadas? Estou disponível agora, de duas formas:",

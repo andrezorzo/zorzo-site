@@ -36,7 +36,7 @@ const PAGES = [
   },
   {
     path: "/pt/",
-    nav: [["carreira", "#career"], ["projetos", "#projects"], ["perguntas", "#faq"], ["contato", "#contact"]],
+    nav: [["carreira", "#career"], ["projetos", "#projects"], ["perguntas frequentes", "#faq"], ["contato", "#contact"]],
     cards: [["Projetos", "Ver projetos", "#projects"], ["Contato", "Falar comigo", "#contact"]],
     readMore: "Ler mais",
     readLess: "Ler menos",
