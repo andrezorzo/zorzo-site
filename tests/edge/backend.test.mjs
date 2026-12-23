@@ -218,6 +218,12 @@ test("caches a dashboard page by path, lang and window for its max-age", async (
   }
   assert.deepEqual(reached(), [`/dash/t/${TRACE}?lang=pt&window=7`, "/dash/?lang=en&window=7", "/dash/?lang=pt&window=30"]);
 
+  // Vary: Accept-Encoding alone doesn't make an answer per-visitor
+  const encoded = "/dash/?lang=en&window=14";
+  reset(reply(200, { "Content-Type": "text/html", "Cache-Control": "public, max-age=30", "Vary": "accept-encoding" }, "<p>encoded</p>"));
+  await (await send(encoded)).text();
+  await untilCached(encoded);
+
   // after max-age the entry is stale, and the upstream is asked again: a page of its own, with a short max-age
   const SHORT_MAX_AGE_S = 1;
   const STALE_AFTER_MS = 500;   // past max-age, so the entry is stale for sure
@@ -243,6 +249,16 @@ test("never caches an answer without a public max-age, a POST or an API answer",
     "the plain-text 404": reply(404, { "Content-Type": "text/plain; charset=utf-8" }, "Not found"),
     "max-age without public": reply(200, { "Content-Type": "text/html", "Cache-Control": "max-age=300" }, "<p>private</p>"),
     "public with max-age=0": reply(200, { "Content-Type": "text/html", "Cache-Control": "public, max-age=0" }, "<p>stale</p>"),
+    // a per-visitor answer, even with a public max-age
+    "a public max-age with private": reply(200, { "Content-Type": "text/html", "Cache-Control": "public, max-age=30, private" }, "<p>mine</p>"),
+    "a public max-age with no-store": reply(200, { "Content-Type": "text/html", "Cache-Control": "public, max-age=30, no-store" }, "<p>mine</p>"),
+    "a public max-age with no-cache": reply(200, { "Content-Type": "text/html", "Cache-Control": "Public, Max-Age=30, No-Cache" }, "<p>mine</p>"),
+    "a public max-age with private=\"Set-Cookie\"": reply(200, {
+      "Content-Type": "text/html", "Cache-Control": 'public, max-age=30, private="Set-Cookie"',
+    }, "<p>mine</p>"),
+    "a public max-age with Vary: Cookie": reply(200, {
+      "Content-Type": "text/html", "Cache-Control": "public, max-age=30", "Vary": "Accept-Encoding, Cookie",
+    }, "<p>mine</p>"),
   };
   for (const [label, answer] of Object.entries(answers)) {
     assert.equal(await reaching(answer, `/dash/t/${TRACE}?lang=en&window=1`), 2, label);

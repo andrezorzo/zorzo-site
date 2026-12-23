@@ -953,7 +953,9 @@ module does it, in order:
    unchanged"), by the owner's decision of 2026-12-23.
 8. A `GET` under `/dash/` whose answer has `public` and a `max-age` above zero is put in the cache through
    `context.waitUntil`, from a clone of the answer; a put that fails is dropped, and the answer goes out
-   unchanged.
+   unchanged. An answer that is per-visitor is never stored, even then: `private`, `no-store` or `no-cache` in its
+   `Cache-Control` (`PER_VISITOR_DIRECTIVES`), or a `Vary` on anything but `Accept-Encoding`. With its
+   `Set-Cookie` gone (step 7), these are what still mark it.
 
 No library: Hono's proxy helper forwards every header unless told otherwise and has no body cap or cache
 (zorzo-api F05-T03 plan, "Libraries before our code").

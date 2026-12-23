@@ -12,6 +12,8 @@ import { unwired } from "./unwired.js";
 const MAX_BODY_BYTES = 8192;
 // The request headers the backend gets from the visitor; every other one stays behind.
 const FORWARDED_HEADERS = ["Accept", "Accept-Language", "Content-Type"];
+// Cache-Control directives that keep an answer out of the edge cache even with a public max-age.
+const PER_VISITOR_DIRECTIVES = ["private", "no-store", "no-cache"];
 // The query parameters a dashboard page reads, in the order they are forwarded; every other one is dropped.
 const DASHBOARD_PARAMS = ["lang", "window"];
 
@@ -53,11 +55,22 @@ function backendUrl(origin, url, dashboard) {
   return `${origin}${url.pathname}${kept.size ? `?${kept}` : ""}`;
 }
 
-/** Whether a dashboard answer may be stored: `public` with a `max-age` above zero. */
+/** A header's comma-separated list, lower-cased and trimmed. */
+const listOf = (response, name) =>
+  (response.headers.get(name) ?? "").toLowerCase().split(",").map((item) => item.trim());
+
+/**
+ * Whether a dashboard answer may be stored: `public` with a `max-age` above zero, and nothing that makes it
+ * per-visitor (`private`, `no-store`, `no-cache`, or a `Vary` on anything but `Accept-Encoding`), since its
+ * Set-Cookie is already gone and can no longer tell.
+ */
 function cacheable(response) {
-  const directives = (response.headers.get("Cache-Control") ?? "").toLowerCase().split(",").map((d) => d.trim());
+  const directives = listOf(response, "Cache-Control");
   const maxAge = directives.find((d) => d.startsWith("max-age="));
-  return directives.includes("public") && Number(maxAge?.slice("max-age=".length)) > 0;
+  if (!directives.includes("public") || !(Number(maxAge?.slice("max-age=".length)) > 0)) return false;
+  // by name, so the field-name forms (`private="Set-Cookie"`) count too
+  if (directives.some((d) => PER_VISITOR_DIRECTIVES.includes(d.split("=")[0].trim()))) return false;
+  return listOf(response, "Vary").every((field) => field === "" || field === "accept-encoding");
 }
 
 /** The headers the backend gets: the allowlisted ones, the Access token and the visitor's address. */
