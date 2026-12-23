@@ -53,9 +53,8 @@ function backendUrl(origin, url, dashboard) {
   return `${origin}${url.pathname}${kept.size ? `?${kept}` : ""}`;
 }
 
-/** Whether a dashboard answer may be stored: `public` with a `max-age` above zero, and no `Set-Cookie`. */
+/** Whether a dashboard answer may be stored: `public` with a `max-age` above zero. */
 function cacheable(response) {
-  if (response.headers.has("Set-Cookie")) return false;
   const directives = (response.headers.get("Cache-Control") ?? "").toLowerCase().split(",").map((d) => d.trim());
   const maxAge = directives.find((d) => d.startsWith("max-age="));
   return directives.includes("public") && Number(maxAge?.slice("max-age=".length)) > 0;
@@ -114,10 +113,16 @@ export async function backend(context) {
   } catch {
     return error(502, "unavailable", "The backend can't be reached.");
   }
-  if (dashboardGet && cacheable(upstream)) {
+  // Every Set-Cookie is dropped, a departure from the plan's "headers unchanged" (owner's decision, 2026-12-23):
+  // Access may answer the service token with CF_Authorization, a bearer token for the Tunnel's hostname that a
+  // visitor must never get, and the public backend sets no cookie of its own. Status and body pass as they are.
+  const headers = new Headers(upstream.headers);
+  headers.delete("Set-Cookie");
+  const answer = new Response(upstream.body, { status: upstream.status, statusText: upstream.statusText, headers });
+  if (dashboardGet && cacheable(answer)) {
     // a failed put, sync or not, only loses the entry: the answer goes out either way, and the function has no
     // logger. The async function runs up to its first await now, so the clone is taken before the body is passed on.
-    context.waitUntil((async () => caches.default.put(target, upstream.clone()))().catch(() => {}));
+    context.waitUntil((async () => caches.default.put(target, answer.clone()))().catch(() => {}));
   }
-  return new Response(upstream.body, upstream);
+  return answer;
 }

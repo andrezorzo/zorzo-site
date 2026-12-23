@@ -243,9 +243,6 @@ test("never caches an answer without a public max-age, a POST or an API answer",
     "the plain-text 404": reply(404, { "Content-Type": "text/plain; charset=utf-8" }, "Not found"),
     "max-age without public": reply(200, { "Content-Type": "text/html", "Cache-Control": "max-age=300" }, "<p>private</p>"),
     "public with max-age=0": reply(200, { "Content-Type": "text/html", "Cache-Control": "public, max-age=0" }, "<p>stale</p>"),
-    "a public max-age with Set-Cookie": reply(200, {
-      "Content-Type": "text/html", "Cache-Control": "public, max-age=300", "Set-Cookie": "csrftoken=x",
-    }, "<p>cookie</p>"),
   };
   for (const [label, answer] of Object.entries(answers)) {
     assert.equal(await reaching(answer, `/dash/t/${TRACE}?lang=en&window=1`), 2, label);
@@ -255,6 +252,35 @@ test("never caches an answer without a public max-age, a POST or an API answer",
   assert.equal(await reaching(page, "/dash/?lang=en&window=90", { method: "POST", body: "" }), 2, "a POST");
   assert.equal(await reaching(page, "/api/healthz"), 2, "an API answer");
   assert.equal(await reaching(page, "/api/v1/ask", { method: "POST", body: "{}" }), 2, "an API POST");
+});
+
+test("drops the upstream's Set-Cookie and still caches the dashboard page", async () => {
+  // Access may answer the service token with its own cookie: a bearer token for the Tunnel's hostname
+  const headers = {
+    "Content-Type": "text/html; charset=utf-8",
+    "Cache-Control": "public, max-age=30",
+    "X-Upstream": "1",
+    "Set-Cookie": ["CF_Authorization=x; Path=/; Secure; HttpOnly", "csrftoken=y; Path=/"],
+  };
+  for (const urlPath of ["/api/healthz", `/dash/t/${TRACE}?lang=en&window=7`]) {
+    reset(reply(203, headers, (request) => `<p>${request.url}</p>`));
+    const response = await send(urlPath);
+    assert.equal(response.status, 203, urlPath);
+    assert.deepEqual(response.headers.getSetCookie(), [], `${urlPath} passed a cookie on`);
+    assert.equal(response.headers.get("content-type"), "text/html; charset=utf-8", urlPath);
+    assert.equal(response.headers.get("cache-control"), "public, max-age=30", urlPath);
+    assert.equal(response.headers.get("x-upstream"), "1", urlPath);
+    assert.equal(await response.text(), `<p>${urlPath}</p>`, urlPath);
+  }
+
+  // the dashboard page is stored without the cookie, and served from the cache
+  const page = `/dash/t/${TRACE}?lang=en&window=7`;
+  await untilCached(page);
+  upstream.requests.length = 0;
+  const cached = await send(page);
+  assert.deepEqual(cached.headers.getSetCookie(), [], "the cached page carries a cookie");
+  assert.equal(await cached.text(), `<p>${page}</p>`);
+  assert.equal(upstream.requests.length, 0, "a stored page reached the upstream");
 });
 
 test("answers 503 on another host or without the Access secrets", async () => {

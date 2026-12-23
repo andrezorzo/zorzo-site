@@ -946,11 +946,14 @@ module does it, in order:
    `CF-Connecting-IP` when the request has it.
 6. Plain `fetch` with `redirect: "manual"` and the request's `signal`; a throw answers `502` with the "Errors"
    body.
-7. A `GET` under `/dash/` whose answer has `public`, a `max-age` above zero and no `Set-Cookie` is put in the
-   cache through `context.waitUntil`, from a clone of the answer; a put that fails is dropped, and the answer
-   goes out unchanged.
-8. `new Response(upstream.body, upstream)`: the runtime pipes the body, so a stream costs no CPU time of the
-   function's.
+7. The answer: the upstream's status and body, the body piped by the runtime, so a stream costs no CPU time of
+   the function's, and its headers without any `Set-Cookie`. Cloudflare Access may answer the service token with
+   `CF_Authorization`, a bearer token for the Tunnel's hostname that a visitor must never get, and the public
+   backend sets no cookie of its own. This departs from the zorzo-api F05-T03 plan's step 8 ("status and headers
+   unchanged"), by the owner's decision of 2026-12-23.
+8. A `GET` under `/dash/` whose answer has `public` and a `max-age` above zero is put in the cache through
+   `context.waitUntil`, from a clone of the answer; a put that fails is dropped, and the answer goes out
+   unchanged.
 
 No library: Hono's proxy helper forwards every header unless told otherwise and has no body cap or cache
 (zorzo-api F05-T03 plan, "Libraries before our code").
