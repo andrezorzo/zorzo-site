@@ -1,0 +1,121 @@
+// The edge function's backend routes, /api/* and /dash/* (zorzo-api F05-T03). What it forwards and answers is
+// zorzo-api's docs/lld.md, section 3 "Security" ("Edge access") and section "Errors" for the body; how it is built,
+// this repository's docs/lld.md, "Edge function". Plain fetch: the runtime pipes the answer's body, so a stream
+// costs no CPU time of ours.
+
+import { unwired } from "./unwired.js";
+
+// MAX_BODY_BYTES (zorzo-api LLD "Values and configuration"): a larger request body is refused here, before it reaches
+// the Tunnel. The API keeps its own copy, `max_body_bytes` in zorzo-api's limits.yaml: change both together. The
+// API's cap stands behind this one, so a drift only changes which layer refuses.
+const MAX_BODY_BYTES = 8192;
+// The request headers the backend gets from the visitor; every other one stays behind.
+const FORWARDED_HEADERS = ["Accept", "Accept-Language", "Content-Type"];
+// The query parameters a dashboard page reads, in the order they are forwarded; every other one is dropped.
+const DASHBOARD_PARAMS = ["lang", "window"];
+
+/** The answer of section "Errors": `{"error": {"code", "message", "trace_id": null}}`, never cached. */
+function error(status, code, message) {
+  return new Response(JSON.stringify({ error: { code, message, trace_id: null } }), {
+    status,
+    headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
+  });
+}
+
+/**
+ * The request's body, read whole, or null when it is over MAX_BODY_BYTES: a `Content-Length` over the cap is
+ * refused before reading, and the bytes are counted as they arrive, so a body sent without it is refused too.
+ * @returns {Promise<Uint8Array | null>}
+ */
+async function cappedBody(request) {
+  if (Number(request.headers.get("Content-Length")) > MAX_BODY_BYTES) return null;
+  if (!request.body) return new Uint8Array();
+  const body = new Uint8Array(MAX_BODY_BYTES);
+  let size = 0;
+  const reader = request.body.getReader();
+  for (let read = await reader.read(); !read.done; read = await reader.read()) {
+    if (size + read.value.byteLength > MAX_BODY_BYTES) {
+      await reader.cancel();
+      return null;
+    }
+    body.set(read.value, size);
+    size += read.value.byteLength;
+  }
+  return body.subarray(0, size);
+}
+
+const isDashboard = (pathname) => pathname === "/dash" || pathname.startsWith("/dash/");
+
+/**
+ * The backend's URL for `url`, also the `/dash/*` cache key: the same path, with the query kept on /api/*; on
+ * /dash/* only `lang`, then `window`, so a reordered or padded query shares the page's entry.
+ */
+function backendUrl(origin, url) {
+  if (!isDashboard(url.pathname)) return `${origin}${url.pathname}${url.search}`;
+  const kept = new URLSearchParams();
+  for (const name of DASHBOARD_PARAMS) {
+    const value = url.searchParams.get(name);
+    if (value !== null) kept.set(name, value);
+  }
+  const query = kept.size ? `?${kept}` : "";
+  return `${origin}${url.pathname}${query}`;
+}
+
+/** Whether a dashboard answer may be stored: `public` with a `max-age` above zero, and no `Set-Cookie`. */
+function cacheable(response) {
+  if (response.headers.has("Set-Cookie")) return false;
+  const directives = (response.headers.get("Cache-Control") ?? "").toLowerCase().split(",").map((d) => d.trim());
+  const maxAge = directives.find((d) => d.startsWith("max-age="));
+  return directives.includes("public") && Number(maxAge?.slice("max-age=".length)) > 0;
+}
+
+/** The headers the backend gets: the allowlisted ones, the Access token and the visitor's address. */
+function backendHeaders(request, env) {
+  const headers = new Headers();
+  for (const name of FORWARDED_HEADERS) {
+    const value = request.headers.get(name);
+    if (value !== null) headers.set(name, value);
+  }
+  headers.set("CF-Access-Client-Id", env.ACCESS_CLIENT_ID);
+  headers.set("CF-Access-Client-Secret", env.ACCESS_CLIENT_SECRET);
+  // replaces any Visitor-IP the visitor sent; without CF-Connecting-IP there is none, and the API refuses in production
+  const visitor = request.headers.get("CF-Connecting-IP");
+  if (visitor) headers.set("Visitor-IP", visitor);
+  return headers;
+}
+
+/**
+ * Forwards a request under /api/ or /dash/ to `BACKEND_ORIGIN` with the Access token.
+ * @returns {Promise<Response>}
+ */
+export async function backend(context) {
+  const { request, env } = context;
+  const url = new URL(request.url);
+  if (url.hostname !== env.SITE_HOST || !env.ACCESS_CLIENT_ID || !env.ACCESS_CLIENT_SECRET) return unwired();
+
+  const target = backendUrl(env.BACKEND_ORIGIN, url);
+  const dashboardGet = request.method === "GET" && isDashboard(url.pathname);
+  if (dashboardGet) {
+    const hit = await caches.default.match(target);
+    if (hit) return hit;
+  }
+  let body;
+  if (request.method !== "GET" && request.method !== "HEAD") {
+    body = await cappedBody(request);
+    if (body === null) return error(422, "invalid_input", "The request body is too large.");
+  }
+  let upstream;
+  try {
+    upstream = await fetch(target, {
+      method: request.method,
+      headers: backendHeaders(request, env),
+      body,
+      redirect: "manual",
+      signal: request.signal,   // a visitor who leaves cancels the forwarded request
+    });
+  } catch {
+    return error(502, "unavailable", "The backend can't be reached.");
+  }
+  if (dashboardGet && cacheable(upstream)) context.waitUntil(caches.default.put(target, upstream.clone()));
+  return new Response(upstream.body, upstream);
+}

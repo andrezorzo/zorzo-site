@@ -4,3 +4,10 @@ name = "zorzo-site"
 pages_build_output_dir = "dist"
 # the workerd date the edge function was verified against; a wrangler bump doesn't move it (docs/lld.md, "9. Edge function")
 compatibility_date = "2026-11-23"
+
+# The edge function's backend routes (docs/lld.md, "Edge function"): it forwards /api/* and /dash/* only on SITE_HOST,
+# to BACKEND_ORIGIN, the Tunnel's hostname. The Access token, ACCESS_CLIENT_ID and ACCESS_CLIENT_SECRET, is not here:
+# it is the Pages project's production secrets (zorzo-api F05-T03). The edge tests bind their own values with --binding.
+[vars]
+SITE_HOST = "zorzo.dev.br"
+BACKEND_ORIGIN = "https://backend.zorzo.dev.br"
