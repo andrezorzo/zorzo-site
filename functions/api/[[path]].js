@@ -1,1 +1,1 @@
-export { unwired as onRequest } from "../../edge/unwired.js";
+export { backend as onRequest } from "../../edge/backend.js";

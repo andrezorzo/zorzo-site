@@ -1,6 +1,6 @@
 # LLD — zorzo.dev.br (zorzo-site)
 
-2026-12-18 · André de Castro Zorzo · Status: draft
+2026-12-23 · André de Castro Zorzo · Status: draft
 
 Scope: how the static front is built and how it renders, including the 3D brain. What the system does, the
 API contract and how the front behaves against the API live in zorzo-api: `docs/lld.md`, section "8. Client",
@@ -247,8 +247,8 @@ LLD "Front against the API"; how this code does it:
   Each frame becomes `{kind, ...data}`.
 - `ask()` throws `AskError` with a kind the interface turns into a message: the gate's refusals, `invalid`
   (`422`, shown under the box), `bot` (`403`) and `limited` (`429`, with `Retry-After` in seconds, shown as a
-  wait in words); `offline` (`502`, `503`, `504` or
-  no network; it also sets the page offline), `dropped` (the stream ended before `done`), `failed` (any other status,
+  wait in words); `offline` (a status in `OFFLINE_STATUS`, `502`, `503`, `504`, `524` and `530`, the list and who
+  answers each in zorzo-api LLD "Front against the API", or no network; it also sets the page offline), `dropped` (the stream ended before `done`), `failed` (any other status,
   a frame that isn't JSON, or an `error` event, with the trace id of the `done` after it, which the
   interface links). An abort (a new question) throws the browser's `AbortError`, which the interface ignores.
 - `ui/health.js` starts on boot, before the data loads; the box subscribes to its state.
@@ -911,7 +911,7 @@ this code, are in zorzo-api `docs/lld.md`, "Published data", "Corpus posts on th
 
 ## 9. Edge function
 
-Situation: existing (F05-T02). What the edge answers is zorzo-api's: `docs/lld.md`, section 3 "Security" (edge
+Situation: existing (F05-T02; backend routes F05-T03). What the edge answers is zorzo-api's: `docs/lld.md`, section 3 "Security" (edge
 access) and section "Errors" for the body. This section is how this repository builds and tests it.
 
 **Structure.**
@@ -921,12 +921,44 @@ access) and section "Errors" for the body. This section is how this repository b
   to its file.
 - The logic lives in `edge/`, outside `functions/`, so the tests and later tasks import it without Pages taking
   it for a route; the Functions bundle follows the imports.
-- Situation: existing. All three export `unwired` from `edge/unwired.js`, which answers every method and path
+- Situation: existing. `api` and `dash` export `backend` from `edge/backend.js` (below, "Backend routes").
+- Situation: existing. `data` exports `unwired` from `edge/unwired.js`, which answers every method and path
   `503`, `Content-Type: application/json`, the "Errors" body with code `unavailable` and `trace_id` null, and
   `Cache-Control: no-store`. The front reads that as offline and an empty corpus, with no change to it.
-- Situation: planned. zorzo-api F05-T03 points `api` and `dash` at `edge/backend.js`, and F05-T04 points
-  `data` at `edge/data.js`.
+  `edge/backend.js` answers the same off its host or without the Access token. Both build the "Errors" body
+  with `error(status, code, message)` from `edge/error.js`.
+- Situation: planned. zorzo-api F05-T04 points `data` at `edge/data.js`.
 - There is no `functions/_middleware.js`. A rule for every Function route goes there.
+
+**Backend routes** (`edge/backend.js`, `backend(context) → Promise<Response>`). What is forwarded, refused and
+cached is zorzo-api `docs/lld.md`, section 3 "Security" (edge access) and section 8 "Dashboard pages"; how the
+module does it, in order:
+
+1. The host rule: a host other than `SITE_HOST`, or an empty `BACKEND_ORIGIN`, `ACCESS_CLIENT_ID` or
+   `ACCESS_CLIENT_SECRET`, returns `unwired()`, and nothing is sent.
+2. The URL: `BACKEND_ORIGIN` plus the request's path; the query whole on `/api/*`, only `lang` then `window`
+   (`DASHBOARD_PARAMS`) on `/dash/*`. That URL is also the cache key.
+3. A `GET` under `/dash/` returns a hit of `caches.default` as stored; a cache that throws counts as a miss.
+4. A method other than `GET` and `HEAD` has its body read whole, up to `MAX_BODY_BYTES`, a named constant at the
+   top of the module that names its zorzo-api copy: a `Content-Length` over it is refused before reading, and the
+   reader counts the chunks and stops at the first one that passes it, so a chunked body is refused too.
+5. The headers are built from nothing: `FORWARDED_HEADERS`, the Access token, and `Visitor-IP` from
+   `CF-Connecting-IP` when the request has it.
+6. Plain `fetch` with `redirect: "manual"` and the request's `signal`; a throw answers `502` with the "Errors"
+   body.
+7. The answer: the upstream's status and body, the body piped by the runtime, so a stream costs no CPU time of
+   the function's, and its headers without any `Set-Cookie`. Cloudflare Access may answer the service token with
+   `CF_Authorization`, a bearer token for the Tunnel's hostname that a visitor must never get, and the public
+   backend sets no cookie of its own. This departs from the zorzo-api F05-T03 plan's step 8 ("status and headers
+   unchanged"), by the owner's decision of 2026-12-23.
+8. A `GET` under `/dash/` whose answer has `public` and a `max-age` above zero is put in the cache through
+   `context.waitUntil`, from a clone of the answer; a put that fails is dropped, and the answer goes out
+   unchanged. An answer that is per-visitor is never stored, even then: `private`, `no-store` or `no-cache` in its
+   `Cache-Control` (`PER_VISITOR_DIRECTIVES`), or a `Vary` on anything but `Accept-Encoding`. With its
+   `Set-Cookie` gone (step 7), these are what still mark it.
+
+No library: Hono's proxy helper forwards every header unless told otherwise and has no body cap or cache
+(zorzo-api F05-T03 plan, "Libraries before our code").
 
 **`_routes.json`** (`public/_routes.json`, so it lands at the root of `dist/`):
 `{"version":1,"include":["/api/*","/dash/*","/data/*"],"exclude":[]}`.
@@ -949,7 +981,9 @@ missing.
 **`wrangler.toml`** at the root owns the Function's runtime config, in production and in the local runtime alike,
 so the tests run with production's settings: `name = "zorzo-site"`, `pages_build_output_dir = "dist"`,
 `compatibility_date = "2026-11-23"`. With `pages_build_output_dir` set, the file is the source of truth for the
-fields it holds, which the dashboard then only shows. `.node-version` (`24`, the CI's Node) sets the Node of the
+fields it holds, which the dashboard then only shows. Its `[vars]` hold `SITE_HOST` and `BACKEND_ORIGIN` (values
+in zorzo-api `docs/lld.md`, section 9 "Values and configuration"); `ACCESS_CLIENT_ID` and `ACCESS_CLIENT_SECRET` are the Pages project's
+production secrets, never in the file (zorzo-api F05-T03). `.node-version` (`24`, the CI's Node) sets the Node of the
 Pages build.
 
 **The test seam** (`tests/edge/runtime.mjs`, `startEdge({ site = "dist-test", args = [], port })`):
@@ -962,13 +996,17 @@ Pages build.
   code that ships;
 - starts `wrangler pages dev` with no directory (it reads `pages_build_output_dir`), on `port` or a free
   `127.0.0.1` port, with `WRANGLER_SEND_METRICS=false`, plus `args` (later tasks pass their vars, `--r2`,
-  `--persist-to`);
+  `--persist-to`). A `--binding NAME=VALUE` wins over the same name in `[vars]`, so a test sets
+  `SITE_HOST=127.0.0.1` and its own `BACKEND_ORIGIN` and Access token;
 - resolves to `{ url, stop }` once the runtime answers; `stop()` ends the runtime's process group and removes the
   project.
 
 `tests/edge/routes.test.mjs` (`npm run test:edge`, needs `dist-test/` from `npm run build:test`) requests each
 prefix (bare included) and each kind of static path, and checks the status, the headers, the probe and the
-body (a static answer is byte for byte the built file). `tests/edge/serve.mjs` serves the same runtime on port
+body (a static answer is byte for byte the built file). Its `503` on `/api` and `/dash` comes from the host rule,
+since `127.0.0.1` isn't the file's `SITE_HOST`. `tests/edge/backend.test.mjs` runs the backend routes against
+`tests/edge/upstream.mjs`, a fake upstream on `127.0.0.1` that records each request whole and answers what the test
+scripts, a stream included; the last test stops it, so its closed port stands for a Tunnel that can't be reached. `tests/edge/serve.mjs` serves the same runtime on port
 4175 for Playwright's `edge` project, which runs only `tests/e2e/edge-*.spec.ts`, with nothing intercepted.
 
 **Deploy.** Pages builds the site from this repository with `npm run fetch-api && ZORZO_API_DIR=.zorzo-api npm run

@@ -70,7 +70,9 @@ test("a failed request goes offline", async ({ page }) => {
   await expect(page.locator("#ansText")).toHaveText("The backend is unreachable. The box comes back by itself when it returns.");
 });
 
-for (const status of [502, 503, 504]) {   // 503 from the API; 502 and 504 from the edge when the API is down
+// 503 from the API or the edge function; 502 from the edge function when the Tunnel can't be reached; 504, 524 and 530
+// from Cloudflare (zorzo-api LLD "Front against the API")
+for (const status of [502, 503, 504, 524, 530]) {
   test(`an unavailable API (${status}) goes offline`, async ({ page }) => {
     await page.goto("/");
     await expect(page.locator("#stage")).toHaveClass(/ready/);
