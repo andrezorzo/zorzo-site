@@ -5,7 +5,6 @@
 
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
-import { freePort } from "../build/helpers.mjs";
 import { startEdge } from "./runtime.mjs";
 import { OK, startUpstream } from "./upstream.mjs";
 
@@ -15,30 +14,65 @@ const TRACE = "5d1c2b9a-8d4e-4f6a-b2c1-9e7d5a3b1c0f";
 // a stream the edge held back whole would never show its first event: the test fails instead of hanging
 const STREAM_TIMEOUT_MS = 30_000;
 const MAX_BODY_BYTES = 8192;   // edge/backend.js's cap (zorzo-api LLD "Values and configuration")
-const UNWIRED = { error: { code: "unavailable", message: "The backend is not connected yet.", trace_id: null } };
+const CHUNK_BYTES = 1000;
+const JSON_TYPE = { "Content-Type": "application/json" };
+const errorBody = (code, message) => ({ error: { code, message, trace_id: null } });
+const UNWIRED = errorBody("unavailable", "The backend is not connected yet.");
 
 /** `--binding` args for startEdge: each wins over the same name in wrangler.toml's [vars]. */
 const bindings = (vars) => Object.entries(vars).flatMap(([name, value]) => ["--binding", `${name}=${value}`]);
 const SECRETS = { ACCESS_CLIENT_ID: ACCESS_ID, ACCESS_CLIENT_SECRET: ACCESS_SECRET };
 
+/** A send for the runtime `runtime`: a request to its URL, redirects not followed. */
+const sender = (runtime) => (urlPath, init = {}) => fetch(`${runtime.url}${urlPath}`, { redirect: "manual", ...init });
+
 let upstream;
 let edge;
+let send;
 before(async () => {
   upstream = await startUpstream();
   edge = await startEdge({ args: bindings({ SITE_HOST: "127.0.0.1", BACKEND_ORIGIN: upstream.url, ...SECRETS }) });
+  send = sender(edge);
 });
 after(async () => {
   await edge?.stop();
   await upstream?.stop();
 });
 
-/** Forgets what the upstream received and puts back its default answer. */
+/** Forgets what the upstream received and scripts its answer for the next requests. */
 function reset(answer = OK) {
   upstream.requests.length = 0;
   upstream.answer = answer;
 }
 
-const send = (urlPath, init = {}) => fetch(`${edge.url}${urlPath}`, { redirect: "manual", ...init });
+/** An upstream answer: `status` with `headers`, and `body` as text, or made from the request when a function. */
+const reply = (status, headers, body) => (request, response) => {
+  response.writeHead(status, headers);
+  response.end(typeof body === "function" ? body(request) : body);
+};
+
+/** The answer is `status` with the "Errors" `body`, as JSON, never cached. */
+async function assertError(response, status, body, label) {
+  assert.equal(response.status, status, label);
+  assert.equal(response.headers.get("content-type"), "application/json", label);
+  assert.equal(response.headers.get("cache-control"), "no-store", label);
+  assert.deepEqual(await response.json(), body, label);
+}
+
+/** The body as a stream, so fetch sends it chunked, without Content-Length. */
+const chunked = (text) => ({
+  body: new ReadableStream({
+    start(controller) {
+      const bytes = new TextEncoder().encode(text);
+      for (let at = 0; at < bytes.length; at += CHUNK_BYTES) controller.enqueue(bytes.slice(at, at + CHUNK_BYTES));
+      controller.close();
+    },
+  }),
+  duplex: "half",
+});
+
+/** `text` as a body sent both ways, as `[label, init]`: with Content-Length, and chunked without it. */
+const bothWays = (text) => [["with Content-Length", { body: text }], ["chunked without it", chunked(text)]];
 
 test("forwards the backend routes with the Access token and the visitor's address only", async () => {
   const visitor = {
@@ -52,16 +86,13 @@ test("forwards the backend routes with the Access token and the visitor's addres
   };
   const question = JSON.stringify({ question: "Which cloud services does he use?", turnstile_token: "t" });
   const cases = [
-    ["POST", "/api/v1/ask?x=1&y=2", { ...visitor, "Content-Type": "application/json" }, question],
+    ["POST", "/api/v1/ask?x=1&y=2", { ...visitor, ...JSON_TYPE }, question],
     ["GET", "/api/healthz", visitor, undefined],
     ["GET", `/dash/t/${TRACE}?lang=pt`, visitor, undefined],
   ];
   for (const [method, urlPath, headers, body] of cases) {
     const label = `${method} ${urlPath}`;
-    reset((request, response) => {
-      response.writeHead(201, { "Content-Type": "text/plain; charset=utf-8", "X-Upstream": "1" });
-      response.end(`answer to ${request.url}`);
-    });
+    reset(reply(201, { "Content-Type": "text/plain; charset=utf-8", "X-Upstream": "1" }, (request) => `answer to ${request.url}`));
     const response = await send(urlPath, { method, headers, body });
 
     assert.equal(upstream.requests.length, 1, label);
@@ -98,13 +129,13 @@ test("passes a streamed answer through event by event", { timeout: STREAM_TIMEOU
     await new Promise((resolve) => setTimeout(resolve, QUIET_MS));
     response.end('event: done\ndata: {"n": 3}\n\n');
   });
-  const response = await send("/api/v1/ask", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+  const response = await send("/api/v1/ask", { method: "POST", headers: JSON_TYPE, body: "{}" });
   assert.equal(response.status, 200);
   assert.equal(response.headers.get("content-type"), "text/event-stream");
 
   const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
-  /** Reads until `text` has arrived whole, and returns what was read. */
   let buffer = "";
+  /** Reads until `text` has arrived whole. */
   async function readUntil(text) {
     while (!buffer.includes(text)) {
       const { value, done } = await reader.read();
@@ -122,52 +153,29 @@ test("passes a streamed answer through event by event", { timeout: STREAM_TIMEOU
 });
 
 test("refuses a body over MAX_BODY_BYTES without forwarding it", async () => {
-  const over = "x".repeat(MAX_BODY_BYTES + 1);
-  /** The body as a stream, so fetch sends it chunked, without Content-Length. */
-  const chunked = (text) => ({
-    body: new ReadableStream({
-      start(controller) {
-        const bytes = new TextEncoder().encode(text);
-        for (let at = 0; at < bytes.length; at += 1000) controller.enqueue(bytes.slice(at, at + 1000));
-        controller.close();
-      },
-    }),
-    duplex: "half",
-  });
-  const tooLarge = [
-    ["with Content-Length", { body: over }],
-    ["chunked without it", chunked(over)],
-  ];
-  for (const [label, init] of tooLarge) {
+  const tooLarge = errorBody("invalid_input", "The request body is too large.");
+  for (const [label, init] of bothWays("x".repeat(MAX_BODY_BYTES + 1))) {
     reset();
-    const response = await send("/api/v1/ask", { method: "POST", headers: { "Content-Type": "application/json" }, ...init });
-    assert.equal(response.status, 422, label);
-    assert.equal(response.headers.get("content-type"), "application/json", label);
-    assert.equal(response.headers.get("cache-control"), "no-store", label);
-    assert.deepEqual(await response.json(), {
-      error: { code: "invalid_input", message: "The request body is too large.", trace_id: null },
-    }, label);
+    await assertError(await send("/api/v1/ask", { method: "POST", headers: JSON_TYPE, ...init }), 422, tooLarge, label);
     assert.equal(upstream.requests.length, 0, `${label}: the upstream received it`);
   }
 
   const atCap = "y".repeat(MAX_BODY_BYTES);
-  for (const [label, init] of [["with Content-Length", { body: atCap }], ["chunked without it", chunked(atCap)]]) {
+  for (const [label, init] of bothWays(atCap)) {
     reset();
-    const response = await send("/api/v1/ask", { method: "POST", headers: { "Content-Type": "application/json" }, ...init });
+    const response = await send("/api/v1/ask", { method: "POST", headers: JSON_TYPE, ...init });
     assert.equal(response.status, 200, `${label}, at the cap`);
     assert.equal(upstream.requests.length, 1, `${label}, at the cap`);
     assert.equal(upstream.requests[0].body.toString(), atCap, `${label}, at the cap`);
   }
 });
 
-/** An upstream that answers every request with a dashboard page cached for `maxAge` seconds, naming its URL. */
-const dashPage = (maxAge) => (request, response) => {
-  response.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": `public, max-age=${maxAge}` });
-  response.end(`<p>${request.url}</p>`);
-};
+/** An upstream answer: a dashboard page cached for `maxAge` seconds, naming its URL. */
+const dashPage = (maxAge) => reply(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": `public, max-age=${maxAge}` }, (request) => `<p>${request.url}</p>`);
 
 test("caches a dashboard page by path, lang and window for its max-age", async () => {
-  const MAX_AGE_S = 2;
+  const MAX_AGE_S = 1;
+  const STALE_AFTER_MS = 500;   // past max-age, so the entry is stale for sure
   reset(dashPage(MAX_AGE_S));
   const reached = () => upstream.requests.map((request) => request.url);
 
@@ -195,62 +203,41 @@ test("caches a dashboard page by path, lang and window for its max-age", async (
   ]);
 
   // after max-age the entry is stale, and the upstream is asked again
-  await new Promise((resolve) => setTimeout(resolve, MAX_AGE_S * 1000 + 1000));
+  await new Promise((resolve) => setTimeout(resolve, MAX_AGE_S * 1000 + STALE_AFTER_MS));
   await (await send("/dash/?lang=pt&window=7")).text();
   assert.equal(reached().at(-1), "/dash/?lang=pt&window=7");
   assert.equal(reached().length, 5, "the stale entry was served");
 });
 
 test("never caches an answer without a public max-age, a POST or an API answer", async () => {
-  /** Sends `count` requests and returns how many reached the upstream. */
-  async function reaching(urlPath, init = {}, count = 2) {
-    upstream.requests.length = 0;
+  /** Answers with `answer`, sends `count` requests and returns how many reached the upstream. */
+  async function reaching(answer, urlPath, init = {}, count = 2) {
+    reset(answer);
     for (let i = 0; i < count; i++) await (await send(urlPath, init)).text();
     return upstream.requests.length;
   }
   const answers = {
-    "the plain-text 404": (request, response) => {
-      response.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
-      response.end("Not found");
-    },
-    "max-age without public": (request, response) => {
-      response.writeHead(200, { "Content-Type": "text/html", "Cache-Control": "max-age=300" });
-      response.end("<p>private</p>");
-    },
-    "public with max-age=0": (request, response) => {
-      response.writeHead(200, { "Content-Type": "text/html", "Cache-Control": "public, max-age=0" });
-      response.end("<p>stale</p>");
-    },
-    "a public max-age with Set-Cookie": (request, response) => {
-      response.writeHead(200, { "Content-Type": "text/html", "Cache-Control": "public, max-age=300", "Set-Cookie": "csrftoken=x" });
-      response.end("<p>cookie</p>");
-    },
+    "the plain-text 404": reply(404, { "Content-Type": "text/plain; charset=utf-8" }, "Not found"),
+    "max-age without public": reply(200, { "Content-Type": "text/html", "Cache-Control": "max-age=300" }, "<p>private</p>"),
+    "public with max-age=0": reply(200, { "Content-Type": "text/html", "Cache-Control": "public, max-age=0" }, "<p>stale</p>"),
+    "a public max-age with Set-Cookie": reply(200, {
+      "Content-Type": "text/html", "Cache-Control": "public, max-age=300", "Set-Cookie": "csrftoken=x",
+    }, "<p>cookie</p>"),
   };
   for (const [label, answer] of Object.entries(answers)) {
-    upstream.answer = answer;
-    assert.equal(await reaching(`/dash/t/${TRACE}?lang=en&window=1`), 2, label);
+    assert.equal(await reaching(answer, `/dash/t/${TRACE}?lang=en&window=1`), 2, label);
   }
 
-  upstream.answer = dashPage(300);
-  assert.equal(await reaching("/dash/?lang=en&window=90", { method: "POST", body: "" }), 2, "a POST");
-  assert.equal(await reaching("/api/healthz"), 2, "an API answer");
-  assert.equal(await reaching("/api/v1/ask", { method: "POST", body: "{}" }), 2, "an API POST");
+  const page = dashPage(300);
+  assert.equal(await reaching(page, "/dash/?lang=en&window=90", { method: "POST", body: "" }), 2, "a POST");
+  assert.equal(await reaching(page, "/api/healthz"), 2, "an API answer");
+  assert.equal(await reaching(page, "/api/v1/ask", { method: "POST", body: "{}" }), 2, "an API POST");
 });
-
-/** Starts another runtime with `vars` bound, runs `check` with its send, and stops it. */
-async function withEdge(vars, check) {
-  const other = await startEdge({ args: bindings(vars) });
-  try {
-    await check((urlPath, init = {}) => fetch(`${other.url}${urlPath}`, { redirect: "manual", ...init }));
-  } finally {
-    await other.stop();
-  }
-}
 
 test("answers 503 on another host or without the Access secrets", async () => {
   const requests = [
     ["/api/healthz"],
-    ["/api/v1/ask", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" }],
+    ["/api/v1/ask", { method: "POST", headers: JSON_TYPE, body: "{}" }],
     ["/dash/?lang=pt&window=7"],
     [`/dash/t/${TRACE}?lang=pt`],
   ];
@@ -262,43 +249,32 @@ test("answers 503 on another host or without the Access secrets", async () => {
   };
   for (const [setup, vars] of Object.entries(setups)) {
     reset();
-    await withEdge(vars, async (sendTo) => {
+    const other = await startEdge({ args: bindings(vars) });
+    try {
+      const sendOther = sender(other);
       for (const [urlPath, init] of requests) {
-        const label = `${setup}: ${init?.method ?? "GET"} ${urlPath}`;
-        const response = await sendTo(urlPath, init);
-        assert.equal(response.status, 503, label);
-        assert.equal(response.headers.get("content-type"), "application/json", label);
-        assert.equal(response.headers.get("cache-control"), "no-store", label);
-        assert.deepEqual(await response.json(), UNWIRED, label);
+        await assertError(await sendOther(urlPath, init), 503, UNWIRED, `${setup}: ${init?.method ?? "GET"} ${urlPath}`);
       }
-    });
+    } finally {
+      await other.stop();
+    }
     assert.equal(upstream.requests.length, 0, `${setup}: the upstream received a request`);
   }
 });
 
+// The last test: it stops the upstream.
 test("answers 502 when the Tunnel can't be reached and passes Cloudflare's errors through", async () => {
-  const closed = await freePort();   // nothing listens there
-  await withEdge({ SITE_HOST: "127.0.0.1", BACKEND_ORIGIN: `http://127.0.0.1:${closed}`, ...SECRETS }, async (sendTo) => {
-    for (const [urlPath, init] of [["/api/healthz"], ["/api/v1/ask", { method: "POST", body: "{}" }], ["/dash/?lang=en"]]) {
-      const label = `${init?.method ?? "GET"} ${urlPath}`;
-      const response = await sendTo(urlPath, init);
-      assert.equal(response.status, 502, label);
-      assert.equal(response.headers.get("content-type"), "application/json", label);
-      assert.equal(response.headers.get("cache-control"), "no-store", label);
-      assert.deepEqual(await response.json(), {
-        error: { code: "unavailable", message: "The backend can't be reached.", trace_id: null },
-      }, label);
-    }
-  });
-
   // Cloudflare's own errors on the Tunnel's hostname: 530 (the Tunnel has no connector), 524 (the origin timed out)
   for (const status of [530, 524]) {
-    reset((request, response) => {
-      response.writeHead(status, { "Content-Type": "text/html", "Cache-Control": "no-store" });
-      response.end(`<p>error ${status}</p>`);
-    });
-    const response = await send("/api/v1/ask", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+    reset(reply(status, { "Content-Type": "text/html", "Cache-Control": "no-store" }, `<p>error ${status}</p>`));
+    const response = await send("/api/v1/ask", { method: "POST", headers: JSON_TYPE, body: "{}" });
     assert.equal(response.status, status);
     assert.equal(await response.text(), `<p>error ${status}</p>`);
+  }
+
+  await upstream.stop();   // BACKEND_ORIGIN is now a closed port
+  const unreachable = errorBody("unavailable", "The backend can't be reached.");
+  for (const [urlPath, init] of [["/api/healthz"], ["/api/v1/ask", { method: "POST", body: "{}" }], ["/dash/?lang=en"]]) {
+    await assertError(await send(urlPath, init), 502, unreachable, `${init?.method ?? "GET"} ${urlPath}`);
   }
 });

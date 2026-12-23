@@ -925,7 +925,8 @@ access) and section "Errors" for the body. This section is how this repository b
 - Situation: existing. `data` exports `unwired` from `edge/unwired.js`, which answers every method and path
   `503`, `Content-Type: application/json`, the "Errors" body with code `unavailable` and `trace_id` null, and
   `Cache-Control: no-store`. The front reads that as offline and an empty corpus, with no change to it.
-  `edge/backend.js` answers the same off its host or without the Access token.
+  `edge/backend.js` answers the same off its host or without the Access token. Both build the "Errors" body
+  with `error(status, code, message)` from `edge/error.js`.
 - Situation: planned. zorzo-api F05-T04 points `data` at `edge/data.js`.
 - There is no `functions/_middleware.js`. A rule for every Function route goes there.
 
@@ -938,9 +939,9 @@ module does it, in order:
 2. The URL: `BACKEND_ORIGIN` plus the request's path; the query whole on `/api/*`, only `lang` then `window`
    (`DASHBOARD_PARAMS`) on `/dash/*`. That URL is also the cache key.
 3. A `GET` under `/dash/` returns a hit of `caches.default` as stored.
-4. A method other than `GET` and `HEAD` has its body read into one buffer of `MAX_BODY_BYTES`, a named constant at
-   the top of the module that names its zorzo-api copy: a `Content-Length` over it is refused before reading, and
-   the reader counts the chunks and stops at the first byte over, so a chunked body is refused too.
+4. A method other than `GET` and `HEAD` has its body read whole, up to `MAX_BODY_BYTES`, a named constant at the
+   top of the module that names its zorzo-api copy: a `Content-Length` over it is refused before reading, and the
+   reader counts the chunks and stops at the first one that passes it, so a chunked body is refused too.
 5. The headers are built from nothing: `FORWARDED_HEADERS`, the Access token, and `Visitor-IP` from
    `CF-Connecting-IP` when the request has it.
 6. Plain `fetch` with `redirect: "manual"` and the request's `signal`; a throw answers `502` with the "Errors"
@@ -999,7 +1000,7 @@ prefix (bare included) and each kind of static path, and checks the status, the 
 body (a static answer is byte for byte the built file). Its `503` on `/api` and `/dash` comes from the host rule,
 since `127.0.0.1` isn't the file's `SITE_HOST`. `tests/edge/backend.test.mjs` runs the backend routes against
 `tests/edge/upstream.mjs`, a fake upstream on `127.0.0.1` that records each request whole and answers what the test
-scripts, a stream included; a closed port stands for a Tunnel that can't be reached. `tests/edge/serve.mjs` serves the same runtime on port
+scripts, a stream included; the last test stops it, so its closed port stands for a Tunnel that can't be reached. `tests/edge/serve.mjs` serves the same runtime on port
 4175 for Playwright's `edge` project, which runs only `tests/e2e/edge-*.spec.ts`, with nothing intercepted.
 
 **Deploy.** Pages builds the site from this repository with `npm run fetch-api && ZORZO_API_DIR=.zorzo-api npm run

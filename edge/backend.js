@@ -3,6 +3,7 @@
 // this repository's docs/lld.md, "Edge function". Plain fetch: the runtime pipes the answer's body, so a stream
 // costs no CPU time of ours.
 
+import { error } from "./error.js";
 import { unwired } from "./unwired.js";
 
 // MAX_BODY_BYTES (zorzo-api LLD "Values and configuration"): a larger request body is refused here, before it reaches
@@ -14,14 +15,6 @@ const FORWARDED_HEADERS = ["Accept", "Accept-Language", "Content-Type"];
 // The query parameters a dashboard page reads, in the order they are forwarded; every other one is dropped.
 const DASHBOARD_PARAMS = ["lang", "window"];
 
-/** The answer of section "Errors": `{"error": {"code", "message", "trace_id": null}}`, never cached. */
-function error(status, code, message) {
-  return new Response(JSON.stringify({ error: { code, message, trace_id: null } }), {
-    status,
-    headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
-  });
-}
-
 /**
  * The request's body, read whole, or null when it is over MAX_BODY_BYTES: a `Content-Length` over the cap is
  * refused before reading, and the bytes are counted as they arrive, so a body sent without it is refused too.
@@ -30,35 +23,34 @@ function error(status, code, message) {
 async function cappedBody(request) {
   if (Number(request.headers.get("Content-Length")) > MAX_BODY_BYTES) return null;
   if (!request.body) return new Uint8Array();
-  const body = new Uint8Array(MAX_BODY_BYTES);
+  const chunks = [];
   let size = 0;
   const reader = request.body.getReader();
   for (let read = await reader.read(); !read.done; read = await reader.read()) {
-    if (size + read.value.byteLength > MAX_BODY_BYTES) {
+    size += read.value.byteLength;
+    if (size > MAX_BODY_BYTES) {
       await reader.cancel();
       return null;
     }
-    body.set(read.value, size);
-    size += read.value.byteLength;
+    chunks.push(read.value);
   }
-  return body.subarray(0, size);
+  return new Uint8Array(await new Blob(chunks).arrayBuffer());
 }
 
 const isDashboard = (pathname) => pathname === "/dash" || pathname.startsWith("/dash/");
 
 /**
- * The backend's URL for `url`, also the `/dash/*` cache key: the same path, with the query kept on /api/*; on
- * /dash/* only `lang`, then `window`, so a reordered or padded query shares the page's entry.
+ * The backend's URL for `url`, also the `/dash/*` cache key: the same path, with the query kept on /api/*; on a
+ * dashboard path only `lang`, then `window`, so a reordered or padded query shares the page's entry.
  */
-function backendUrl(origin, url) {
-  if (!isDashboard(url.pathname)) return `${origin}${url.pathname}${url.search}`;
+function backendUrl(origin, url, dashboard) {
+  if (!dashboard) return `${origin}${url.pathname}${url.search}`;
   const kept = new URLSearchParams();
   for (const name of DASHBOARD_PARAMS) {
     const value = url.searchParams.get(name);
     if (value !== null) kept.set(name, value);
   }
-  const query = kept.size ? `?${kept}` : "";
-  return `${origin}${url.pathname}${query}`;
+  return `${origin}${url.pathname}${kept.size ? `?${kept}` : ""}`;
 }
 
 /** Whether a dashboard answer may be stored: `public` with a `max-age` above zero, and no `Set-Cookie`. */
@@ -93,8 +85,9 @@ export async function backend(context) {
   const url = new URL(request.url);
   if (url.hostname !== env.SITE_HOST || !env.ACCESS_CLIENT_ID || !env.ACCESS_CLIENT_SECRET) return unwired();
 
-  const target = backendUrl(env.BACKEND_ORIGIN, url);
-  const dashboardGet = request.method === "GET" && isDashboard(url.pathname);
+  const dashboard = isDashboard(url.pathname);
+  const target = backendUrl(env.BACKEND_ORIGIN, url, dashboard);
+  const dashboardGet = request.method === "GET" && dashboard;
   if (dashboardGet) {
     const hit = await caches.default.match(target);
     if (hit) return hit;
