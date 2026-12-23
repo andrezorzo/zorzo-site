@@ -34,7 +34,7 @@ for (const locale of ["en-US", "pt-BR"]) {
         await expect(page.locator("#askExamples li").first()).toBeVisible();
         await expect(page.locator("#askExamples li:visible")).toHaveCount(3);
         await expect(page.locator("#askPrivacy")).toBeVisible();
-        await expect(page.locator(".ask-rag")).toBeVisible();
+        await expect(page.locator(".ask-rag")).toBeVisible({ visible: viewport.height > 520 });   // left out in a landscape phone
         if (viewport.width / viewport.height > 17 / 20) return;   // the phone layout's breakpoint
         const role = await page.locator("#role").boundingBox();
         const ask = await page.locator("#ask").boundingBox();
@@ -42,4 +42,17 @@ for (const locale of ["en-US", "pt-BR"]) {
       });
     });
   }
+}
+
+// The section links stay inside a narrow phone's screen in Portuguese, the longer labels.
+for (const width of [360, 320]) {
+  test.describe(`pt-BR ${width}px`, () => {
+    test.use({ locale: "pt-BR", viewport: { width, height: 700 } });
+    test("the section links fit the screen", async ({ page }) => {
+      await page.goto("/pt/");
+      const box = await page.locator("nav.sections").boundingBox();
+      expect(box!.x).toBeGreaterThanOrEqual(0);
+      expect(box!.x + box!.width).toBeLessThanOrEqual(width);
+    });
+  });
 }
