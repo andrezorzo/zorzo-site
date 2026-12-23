@@ -32,8 +32,10 @@ zorzo-api (its README, "Run it locally").
 Cloudflare Pages builds this repository.
 
 - A merge to `main` deploys to [zorzo.dev.br](https://zorzo.dev.br).
-- Every pull request gets a preview deployment, whose URL Pages comments on the pull request. Previews have no
-  backend, so the chat shows its offline state.
+- Every branch pushed to this repository gets a preview deployment, and Pages comments its URL on the branch's
+  pull request. Pull requests from forks get no preview.
+- The chat reaches the backend only on `zorzo.dev.br` (zorzo-api `docs/lld.md`, "Edge function"; wired by
+  zorzo-api F05-T03). Previews and the `*.pages.dev` hosts show its offline state.
 - A merge in zorzo-api that touches its domain folder triggers a new build of `main` through a deploy hook, so
   the published posts and pages follow the domain files with no commit here.
 
