@@ -8,9 +8,9 @@ import { LOCAL } from "../util.js";
 
 const SCRIPT = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
 const TEST_SITE_KEY = "1x00000000000000000000BB";   // Cloudflare's invisible always-pass test key
-// The production key comes from Cloudflare's dashboard with the deploy; until then production loads no script
-// and has no token, so every question shows the bot-check message (fail closed).
-const SITE_KEY = "";
+// The production widget's site key (public by design): widget "zorzo.dev.br" in Cloudflare's dashboard,
+// invisible mode, hostname zorzo.dev.br only, so the key gives no token on any other host (previews included).
+const SITE_KEY = "0x4AAAAAAG-d7FPFNP9jXcaY";
 
 /**
  * @param container the element the widget renders into (it stays invisible)
