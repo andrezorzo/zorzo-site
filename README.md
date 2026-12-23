@@ -27,6 +27,19 @@ You need Node (see `.node-version`). With zorzo-api cloned beside this repositor
 serves the site (or `npm run fetch-api`, then `ZORZO_API_DIR=.zorzo-api npm run serve`); the commands and tests are in [AGENTS.md](AGENTS.md). Questions need the API running from
 zorzo-api (its README, "Run it locally").
 
+## Deploys
+
+Cloudflare Pages builds this repository.
+
+- A merge to `main` deploys to [zorzo.dev.br](https://zorzo.dev.br).
+- Every branch pushed to this repository gets a preview deployment, and Pages comments its URL on the branch's
+  pull request.
+- The chat will reach the backend only on `zorzo.dev.br`, once zorzo-api F05-T03 wires it (zorzo-api
+  `docs/lld.md`, "Security", "Edge access"). Until then every host shows its offline state, and previews and the
+  `*.pages.dev` hosts always do.
+- A merge in zorzo-api that touches its domain folder triggers a new build of `main` through a deploy hook, so
+  the published posts and pages follow the domain files with no commit here.
+
 ## Docs
 
 - [LLD](docs/lld.md): how the front works inside.
