@@ -238,36 +238,48 @@ test("caches a dashboard page by path, lang and window for its max-age", async (
   assert.equal(reached().at(-1), short);
 });
 
-test("never caches an answer without a public max-age, a POST or an API answer", async () => {
-  /** Answers with `answer`, sends `count` requests and returns how many reached the upstream. */
-  async function reaching(answer, urlPath, init = {}, count = 2) {
-    reset(answer);
-    for (let i = 0; i < count; i++) await (await send(urlPath, init)).text();
-    return upstream.requests.length;
-  }
-  const answers = {
-    "the plain-text 404": reply(404, { "Content-Type": "text/plain; charset=utf-8" }, "Not found"),
-    "max-age without public": reply(200, { "Content-Type": "text/html", "Cache-Control": "max-age=300" }, "<p>private</p>"),
-    "public with max-age=0": reply(200, { "Content-Type": "text/html", "Cache-Control": "public, max-age=0" }, "<p>stale</p>"),
-    // a per-visitor answer, even with a public max-age
-    "a public max-age with private": reply(200, { "Content-Type": "text/html", "Cache-Control": "public, max-age=30, private" }, "<p>mine</p>"),
-    "a public max-age with no-store": reply(200, { "Content-Type": "text/html", "Cache-Control": "public, max-age=30, no-store" }, "<p>mine</p>"),
-    "a public max-age with no-cache": reply(200, { "Content-Type": "text/html", "Cache-Control": "Public, Max-Age=30, No-Cache" }, "<p>mine</p>"),
-    "a public max-age with private=\"Set-Cookie\"": reply(200, {
-      "Content-Type": "text/html", "Cache-Control": 'public, max-age=30, private="Set-Cookie"',
-    }, "<p>mine</p>"),
-    "a public max-age with Vary: Cookie": reply(200, {
-      "Content-Type": "text/html", "Cache-Control": "public, max-age=30", "Vary": "Accept-Encoding, Cookie",
-    }, "<p>mine</p>"),
-  };
-  for (const [label, answer] of Object.entries(answers)) {
-    assert.equal(await reaching(answer, `/dash/t/${TRACE}?lang=en&window=1`), 2, label);
-  }
+/**
+ * Sends `urlPath` again and again for CACHED_WITHIN_MS, the time a put takes to land, and asserts that every
+ * request reached the upstream: a stored answer would show as a request it never received.
+ */
+async function assertNeverCached(urlPath, init, label) {
+  const reached = () => upstream.requests.filter((request) => request.url === urlPath).length;
+  const deadline = Date.now() + CACHED_WITHIN_MS;
+  let sent = 0;
+  do {
+    await (await send(urlPath, init)).text();
+    sent += 1;
+    assert.equal(reached(), sent, `${label}: request ${sent} was answered from the cache`);
+    await new Promise((resolve) => setTimeout(resolve, POLL_MS));
+  } while (Date.now() < deadline);
+}
 
+test("never caches an answer without a public max-age, a POST or an API answer", async () => {
+  const html = { "Content-Type": "text/html" };
   const page = dashPage(300);
-  assert.equal(await reaching(page, "/dash/?lang=en&window=90", { method: "POST", body: "" }), 2, "a POST");
-  assert.equal(await reaching(page, "/api/healthz"), 2, "an API answer");
-  assert.equal(await reaching(page, "/api/v1/ask", { method: "POST", body: "{}" }), 2, "an API POST");
+  // [label, URL of its own, request init, the upstream's answer]; each URL is already what the edge forwards
+  const cases = [
+    ["the plain-text 404", reply(404, { "Content-Type": "text/plain; charset=utf-8" }, "Not found")],
+    ["max-age without public", reply(200, { ...html, "Cache-Control": "max-age=300" }, "<p>private</p>")],
+    ["public with max-age=0", reply(200, { ...html, "Cache-Control": "public, max-age=0" }, "<p>stale</p>")],
+    // a per-visitor answer, even with a public max-age
+    ["a public max-age with private", reply(200, { ...html, "Cache-Control": "public, max-age=30, private" }, "<p>mine</p>")],
+    ["a public max-age with no-store", reply(200, { ...html, "Cache-Control": "public, max-age=30, no-store" }, "<p>mine</p>")],
+    ["a public max-age with no-cache", reply(200, { ...html, "Cache-Control": "Public, Max-Age=30, No-Cache" }, "<p>mine</p>")],
+    ['a public max-age with private="Set-Cookie"',
+      reply(200, { ...html, "Cache-Control": 'public, max-age=30, private="Set-Cookie"' }, "<p>mine</p>")],
+    ["a public max-age with Vary: Cookie",
+      reply(200, { ...html, "Cache-Control": "public, max-age=30", "Vary": "Accept-Encoding, Cookie" }, "<p>mine</p>")],
+  ].map(([label, answer], i) => [label, `/dash/t/${TRACE}?lang=en&window=${100 + i}`, {}, answer]);
+  cases.push(
+    ["a POST", "/dash/?lang=en&window=90", { method: "POST", body: "" }, page],
+    ["an API answer", "/api/healthz", {}, page],
+    ["an API POST", "/api/v1/ask", { method: "POST", body: "{}" }, page],
+  );
+  const answers = new Map(cases.map(([, urlPath, , answer]) => [urlPath, answer]));
+  reset((request, response) => answers.get(request.url)(request, response));
+  // side by side, so the window is waited once
+  await Promise.all(cases.map(([label, urlPath, init]) => assertNeverCached(urlPath, init, label)));
 });
 
 test("drops the upstream's Set-Cookie and still caches the dashboard page", async () => {
