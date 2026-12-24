@@ -157,12 +157,12 @@ describe("the fixture site", () => {
 
   test("the blog index lists the rounds newest first", () => {
     for (const locale of ["en", "pt"]) {
-      const links = [...page(out, at(locale, "/blog/")).matchAll(/<li><time datetime="([^"]+)">[^<]*<\/time> <a href="([^"]+)">([^<]*)<\/a><\/li>/g)];
-      assert.deepEqual(links.map(([, date, href]) => [date, href]), [
+      const cards = cardsOf(page(out, at(locale, "/blog/")));
+      assert.deepEqual(cards.map(({ datetime, href }) => [datetime, href]), [
         ["2026-12-18", at(locale, `/blog/${SECOND}/`)],
         ["2026-12-04", at(locale, `/blog/${FIRST}/`)],
       ]);
-      assert.deepEqual(links.map(([, , , title]) => title), locale === "en"
+      assert.deepEqual(cards.map(({ title }) => title), locale === "en"
         ? ["A judge on Groq", "Which model routes the questions"]
         : ["Um juiz no Groq", "Qual modelo roteia as perguntas"]);
     }
@@ -330,13 +330,32 @@ describe("the fixture site", () => {
   });
 });
 
+
+/** F05-T29: a series page's cards are its parts ([href, title]) in order, and its description is the fallback one (a series with no `blog.seriesHead` entry), the name's characters escaped as in any text. */
+function expectSeriesParts(html, locale, name, parts) {
+  assert.deepEqual(cardsOf(html).map(({ href, title }) => [href, title]), parts);
+  const fallback = STRINGS[locale].blog.seriesFallback.replace("{series}", name).replace("{n}", String(parts.length));
+  assert.ok(textOf(/<p class="post-subtitle">[\s\S]*?<\/p>/.exec(html)[0]).includes(fallback));
+}
+
+/** The cards of a blog page (F05-T29, docs/lld.md, "Blog", "Output"): { cover, datetime, date, href, title, summary, series }. */
+const cardsOf = (html) => [...html.matchAll(/<li class="post-card"([^>]*)>([\s\S]*?)<\/li>/g)].map(([, attrs, card]) => ({
+  cover: /data-cover="([^"]+)"/.exec(attrs)?.[1],
+  datetime: /<time datetime="([^"]+)"/.exec(card)?.[1],
+  date: textOf(/<time [^>]*>([\s\S]*?)<\/time>/.exec(card)[1]),
+  href: /<a href="([^"]+)"/.exec(card)[1],
+  title: textOf(/<a href="[^"]+">([\s\S]*?)<\/a>/.exec(card)[1]),
+  summary: /<p class="post-card-summary">([\s\S]*?)<\/p>/.exec(card)?.[1] ?? null,
+  series: /<p class="post-card-series">([\s\S]*?)<\/p>/.exec(card)?.[1] ?? null,
+}));
+
 test("a blog with no round says the first post is coming", () => {
   const result = astro("build", { rounds: fixtureRounds([]), api: fixtureApi().dir });
   assert.equal(result.status, 0, result.output);
   for (const locale of ["en", "pt"]) {
     const html = page(result.out, at(locale, "/blog/"));
     assert.match(html, new RegExp(`<p class="note">${STRINGS[locale].blog.empty}</p>`));
-    assert.doesNotMatch(html, /post-list/);
+    assert.doesNotMatch(html, /<li class="post-card"/);
   }
 });
 
@@ -649,11 +668,22 @@ describe("corpus posts", () => {
       assert.equal(/<html lang="([^"]+)"/.exec(html)[1], STRINGS[locale].lang);
       assert.match(html, new RegExp(`<h1>${name}</h1>`));
       assert.match(html, new RegExp(`<title>${name} · Blog · André de Castro Zorzo</title>`));
-      const list = /<ol class="series-parts">([\s\S]*?)<\/ol>/.exec(html)[1];
-      assert.deepEqual(links(list), parts);
-      assert.deepEqual([...list.matchAll(/<time datetime="([^"]+)">/g)].map(([, d]) => d), ["2026-12-01", "2026-12-05"]);
+      expectSeriesParts(html, locale, name, parts);
+      assert.deepEqual(cardsOf(html).map(({ datetime }) => datetime), ["2026-12-01", "2026-12-05"]);
+      assert.match(html, new RegExp(`<p class="post-kind">${STRINGS[locale].blog.seriesKind}</p>`));
+      assert.match(html, /<header class="post-hero list-hero">/);
+      assert.equal(html.match(/<h1\b/g).length, 1);
       const switchLink = startTags(html).find(({ tag, attrs }) => tag === "a" && attrs["data-lang"]);
       assert.equal(switchLink.attrs.href, other);
+    }
+  });
+
+  // F05-T29, AC2: a series of one part has one card and, its part having no cover, the default art in its hero
+  test("a series of one part has one card and the default art", () => {
+    for (const locale of ["en", "pt"]) {
+      const html = page(out, at(locale, "/blog/series/how-this-was-built/"));
+      assert.deepEqual(cardsOf(html).map(({ href, cover }) => [href, cover]), [[at(locale, "/blog/built-one/"), "default"]]);
+      assert.match(html, /<div class="post-cover" data-cover="default">/);
     }
   });
 
@@ -661,8 +691,8 @@ describe("corpus posts", () => {
   test("the index and the series line link to the series page", () => {
     for (const locale of ["en", "pt"]) {
       const series = at(locale, "/blog/series/a-fixture-series/"), name = locale === "en" ? "A fixture series" : "Uma série de teste";
-      const list = /<ol class="corpus-list">([\s\S]*?)<\/ol>\s*<h2>/.exec(page(out, at(locale, "/blog/")))[1];
-      assert.match(list, new RegExp(`<a class="series-name" href="${series}">${name}</a>`));
+      const group = /<section class="series-group">([\s\S]*?)<\/section>/.exec(page(out, at(locale, "/blog/")))[1];
+      assert.match(group, new RegExp(`<a class="series-name" href="${series}">${name}</a>`));
       for (const part of ["/blog/series-one/", "/blog/series-two/"]) {
         const line = /<p class="series">([\s\S]*?)<\/p>/.exec(page(out, at(locale, part)))[1];
         assert.deepEqual(links(line), [[series, name]], `${at(locale, part)}: only the series name is a link`);
@@ -709,18 +739,18 @@ describe("corpus posts", () => {
     for (const locale of ["en", "pt"]) {
       const html = page(out, at(locale, "/blog/"));
       const [posts, rounds] = headings[locale];
-      assert.ok(html.indexOf(`<h2>${posts}</h2>`) < html.indexOf('class="corpus-list"'));
-      assert.ok(html.indexOf('class="corpus-list"') < html.indexOf(`<h2>${rounds}</h2>`));
-      assert.ok(html.indexOf(`<h2>${rounds}</h2>`) < html.indexOf('class="post-list"'));
-      const list = /<ol class="corpus-list">([\s\S]*?)<\/ol>\s*<h2>/.exec(html)[1];
+      assert.ok(html.indexOf(`<h2>${posts}</h2>`) < html.indexOf('<li class="post-card"'));
+      assert.ok(html.indexOf('<li class="post-card"') < html.indexOf(`<h2>${rounds}</h2>`));
+      assert.ok(html.indexOf(`<h2>${rounds}</h2>`) < html.lastIndexOf('<li class="post-card"'));
+      const list = html.slice(html.indexOf(`<h2>${posts}</h2>`), html.indexOf(`<h2>${rounds}</h2>`));
       const hrefs = startTags(list).filter(({ tag }) => tag === "a").map(({ attrs }) => attrs.href);
       // newest `updated` first; a series by its newest part, its page link, then its parts in order
       const series = at(locale, "/blog/series/a-fixture-series/");
       assert.deepEqual(hrefs, [at(locale, NOTES), series, at(locale, "/blog/series-one/"), at(locale, "/blog/series-two/"),
         at(locale, "/blog/series/how-the-site-is-evaluated/"), at(locale, "/blog/evaluated-one/"), at(locale, "/blog/series/how-this-was-built/"), at(locale, "/blog/built-one/")]);
       assert.ok(textOf(list).includes(locale === "en" ? "A fixture series" : "Uma série de teste"));
-      const rows = [...html.matchAll(/<li><time datetime="([^"]+)">[^<]*<\/time> <a href="([^"]+)">/g)].map(([, , href]) => href);
-      assert.deepEqual(rows.slice(-2), [at(locale, `/blog/${SECOND}/`), at(locale, `/blog/${FIRST}/`)]);
+      const rows = cardsOf(html.slice(html.indexOf(`<h2>${rounds}</h2>`))).map(({ href }) => href);
+      assert.deepEqual(rows, [at(locale, `/blog/${SECOND}/`), at(locale, `/blog/${FIRST}/`)]);
     }
   });
 });
@@ -760,8 +790,7 @@ test("a new series gets its page", () => {
   for (const locale of ["en", "pt"]) {
     const html = page(result.out, at(locale, "/blog/series/cafe-code-the-sequel/"));
     assert.match(html, new RegExp(`<h1>${NAMES[locale].replace("&", "&amp;")}</h1>`));
-    const list = /<ol class="series-parts">([\s\S]*?)<\/ol>/.exec(html)[1];
-    assert.deepEqual(links(list),
+    expectSeriesParts(html, locale, NAMES[locale],
       [[at(locale, "/blog/brew/"), TITLES[locale][0]], [at(locale, "/blog/pour/"), TITLES[locale][1]]]);
     assert.ok(existsSync(path.join(result.out, at(locale, "/blog/series/a-fixture-series/index.html"))));
   }
@@ -772,11 +801,11 @@ test("each index lists the corpus posts by its own language's updated date", () 
   edit(path.join(api.dir, DOMAIN, "corpus", "series-two-pt.md"), "updated: 2026-12-05", "updated: 2026-12-10");
   const result = astro("build", { rounds: fixtureRounds([]), api: api.dir });
   assert.equal(result.status, 0, result.output);
-  const list = (urlPath) => /<ol class="corpus-list">([\s\S]*?)<\/ol>\s*(?:<h2>|<footer)/.exec(page(result.out, urlPath))[1];
+  const list = (urlPath) => /<h2>[\s\S]*?(?=<footer)/.exec(page(result.out, urlPath))[0];
   const order = (urlPath) => startTags(list(urlPath)).filter(({ tag }) => tag === "a").map(({ attrs }) => attrs.href);
   const hubs = (locale) => [`${locale}/blog/series/how-the-site-is-evaluated/`, `${locale}/blog/evaluated-one/`, `${locale}/blog/series/how-this-was-built/`, `${locale}/blog/built-one/`];
   assert.deepEqual(order("/blog/"), ["/blog/notes-on-the-site/", "/blog/series/a-fixture-series/", "/blog/series-one/", "/blog/series-two/", ...hubs("")]);
   assert.deepEqual(order("/pt/blog/"), ["/pt/blog/series/a-fixture-series/", "/pt/blog/series-one/", "/pt/blog/series-two/", "/pt/blog/notes-on-the-site/", ...hubs("/pt")]);
-  assert.match(list("/pt/blog/"), /<time datetime="2026-12-10">2026-12-10<\/time>/);
+  assert.match(list("/pt/blog/"), /<time datetime="2026-12-10">Atualizado em 2026-12-10<\/time>/);
   assert.doesNotMatch(list("/blog/"), /2026-12-10/);
 });

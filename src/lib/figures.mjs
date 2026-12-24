@@ -35,6 +35,13 @@ export const COVER_WIDTHS = [640, 960, 1280, 1344, 1920];
 export const FIGURE_WIDTHS = [480, 720, 960, 1440];
 export const COVER_SIZES = "100vw";
 export const FIGURE_SIZES = "(min-width: 30rem) 30rem, 100vw";
+/** A post card's cover (F05-T29): the widths the build writes, and the `sizes` of a card in the grid (three columns
+ * from 64rem, two from 40rem, one below). */
+export const CARD_WIDTHS = [480, 720, 960];
+export const CARD_SIZES = "(min-width: 64rem) 22.5rem, (min-width: 40rem) 50vw, 100vw";
+/** The most a delivered card image may weigh (each width the build writes), and how many cards load eagerly: one desktop row. */
+export const CARD_MAX_BYTES = 49_152;
+export const CARD_EAGER = 3;
 export const COVER_QUALITY = 80;
 export const FIGURE_QUALITY = 85;
 /** The og:image the build makes from a cover. */

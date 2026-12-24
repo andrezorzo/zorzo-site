@@ -1,0 +1,8 @@
+---
+// A list of post cards (F05-T29): the blog index's and a series page's grid of `cardOf`'s cards, their titles at `level`.
+import PostCard from "./PostCard.astro";
+
+interface Props { cards: any[]; level: 2 | 3 | 4 }
+const { cards, level } = Astro.props;
+---
+<ol class="post-cards">{cards.map((card) => <PostCard {...card} level={level} />)}</ol>

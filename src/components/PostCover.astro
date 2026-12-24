@@ -1,0 +1,24 @@
+---
+// The cover art of a hero or a card (F05-T12, F05-T29): the post's own cover, or the blog's default art. A raster cover
+// is sized from `widths` (the candidates, cut at the image's own width) and `sizes`; an SVG, the default art too, is
+// drawn as it is. The rest (`priority`, `loading`, `decoding`) goes to the image as given.
+import { Image } from "astro:assets";
+import defaultCover from "../assets/cover-default.svg";
+import { COVER_QUALITY, widthsFor } from "../lib/figures.mjs";
+
+interface Props {
+  /** the post's own cover; without one, the default art */
+  image?: any;
+  alt: string;
+  widths: number[];
+  sizes: string;
+  priority?: boolean;
+  loading?: "eager" | "lazy";
+  decoding?: "async" | "sync" | "auto";
+}
+const { image, alt, widths, sizes, ...rest } = Astro.props;
+const raster = image && image.format !== "svg";
+---
+{raster
+  ? <Image src={image} alt={alt} widths={widthsFor(widths, image.width)} sizes={sizes} quality={COVER_QUALITY} {...rest} />
+  : <Image src={image ?? defaultCover} alt={alt} {...rest} />}

@@ -3,7 +3,8 @@
 // figures. The content sync has already refused anything that breaks a rule.
 
 import { getCollection } from "astro:content";
-import { strings } from "../i18n/index.mjs";
+import { localePath, strings } from "../i18n/index.mjs";
+import { CARD_EAGER } from "./figures.mjs";
 import { defaultOgImage, ogImageOf } from "./og-image.mjs";
 import { AUTHOR, pageUrl, SITE } from "./site.mjs";
 import { slugOf } from "./slug.mjs";
@@ -164,6 +165,56 @@ export async function postPage(locale, { slug, title, dateModified, datePublishe
     slug, headline: title, description: head.description, image: new URL(ogImage.url, SITE).href, dateModified, datePublished, series,
   });
   return { ...own, head, ogImage, jsonLd };
+}
+
+/** A post's series line in a locale ("{series} · part {n} of {m}"), `name` the series' name or a placeholder to keep. */
+export const seriesText = (locale, name, part, of) => strings[locale].blog.series.replace("{series}", name).replace("{n}", String(part)).replace("{m}", String(of));
+
+/**
+ * What a post's card shows (F05-T29, docs/lld.md, "Blog", "Output") in a locale, for a corpus post or a round:
+ * { href, title, date: { datetime, text }, summary?, series?, cover?: { image } }. `summary` is the subtitle, `date`
+ * the hero's text ("Updated {date}" for a corpus post, the bare date for a round), `series` a corpus post's series
+ * line (seriesText) and `cover` its own cover (the card's alt text is empty, so the cover's is left out).
+ */
+export async function cardOf(locale, post) {
+  const isRound = post.name !== undefined;
+  const slug = isRound ? post.name : post.slug;
+  const entry = post.posts[locale];
+  const day = isRound ? post.date : post.dates[locale];
+  const { subtitle, cover } = (await figuresByFolder()).get(slug) ?? {};
+  return {
+    href: localePath(locale, `/blog/${slug}/`),
+    title: entry.data.title,
+    date: { datetime: day, text: isRound ? day : strings[locale].blog.updated.replace("{date}", day) },
+    summary: subtitle?.[locale],
+    series: post.series ? seriesText(locale, post.series.name[locale], post.series.part, post.series.of) : undefined,
+    cover: cover && { image: cover.image },
+  };
+}
+
+/** The cards of posts in page order (cardOf's), each with `eager`: whether its image loads at once, the first CARD_EAGER. */
+export async function cardList(locale, posts) {
+  return (await Promise.all(posts.map((post) => cardOf(locale, post)))).map((card, i) => ({ ...card, eager: i < CARD_EAGER }));
+}
+
+/**
+ * The blog index's cards in a locale (F05-T29): `posts` the corpus list as blocks, in order, a series one block of its
+ * cards ({ series: { slug, name }, cards }), consecutive posts outside one sharing a block ({ cards }); `rounds` the
+ * rounds' cards, newest first. `eager` counts the cards in page order across both.
+ */
+export async function indexCards(locale) {
+  const [all, items] = await Promise.all([rounds(), corpusList(locale)]);
+  const groups = [];
+  for (const { posts } of items) {
+    const series = posts[0].series;
+    if (series) groups.push({ series: { slug: series.slug, name: series.name[locale] }, posts });
+    else if (groups.length && !groups[groups.length - 1].series) groups[groups.length - 1].posts.push(...posts);
+    else groups.push({ posts: [...posts] });
+  }
+  const cards = await cardList(locale, [...groups.flatMap((group) => group.posts), ...all]);
+  let next = 0;
+  const posts = groups.map(({ series, posts }) => ({ series, cards: cards.slice(next, (next += posts.length)) }));
+  return { posts, rounds: cards.slice(next) };
 }
 
 /**

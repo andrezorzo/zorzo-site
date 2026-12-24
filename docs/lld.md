@@ -91,8 +91,8 @@ src/
                      and role in the hero), PostBody (the contents and the article column), PostByline (the end of a
                      post: the author's name and profile links), PostToc (the contents, wide and compact, each a TocList: the contents' list), SeriesLine (a post's series line), SeriesNav
                      (its previous and next links), PostRelated (a post's related posts), SeriesPage, BlogShell (a blog page's frame, its footer optional),
-                     PostRow (a dated
-                     list row), PathHeading (a ~/andre/ heading), CorpusSection, LangSwitch, BlogBar, RootRedirect
+                     PostCard (a post's card), ListHero (the index's and a series page's
+                     hero band), PathHeading (a ~/andre/ heading), CorpusSection, LangSwitch, BlogBar, RootRedirect
   pages/             index.astro, blog/index.astro, blog/[slug].astro, blog/series/[series].astro, 404.astro,
                      and the same under pt/: each
                      a page kind in one locale; rss.xml.js (and pt/rss.xml.js), robots.txt.js, llms.txt.js: the
@@ -687,7 +687,17 @@ this code, are in zorzo-api `docs/lld.md`, "Published data", "Corpus posts on th
   most 36rem wide, starting at the page's gutter, with the bar's logo, over the art's empty dark left side, not at
   the article's column (owner, 2026-12-15); below 64rem a full-width 16:9 block at the top of the hero, the text below it. After the title,
   `p.post-subtitle` holds the subtitle in the page's language when the post has one. The image holds no text: the
-  pill, the title and the subtitle are the page's. The index and the series pages show no cover.
+  pill, the title and the subtitle are the page's.
+
+  **The cards** (F05-T29): the index and the series pages show each post as a card (`PostCard.astro`, one
+  `li.post-card` with `data-cover="own"` or `"default"`): its cover, or the default art, at 16:9 and decorative
+  (`alt=""`: the title names the card, and the cover's alt text stays on the post's hero), then the date with the
+  hero's text, the title as the card's only link (its `::after` covers the card), the subtitle when the post has one
+  (`p.post-card-summary`) and the series line as plain text when it is in a series. A cover is an `<img>` through
+  `astro:assets` at `CARD_WIDTHS` (those over the source dropped), `sizes` `CARD_SIZES`, quality `COVER_QUALITY`,
+  WebP, `decoding="async"`; the default art is passed through as one file. The first `CARD_EAGER` cards in page
+  order are `loading="eager"`, the rest `lazy`, none `fetchpriority="high"`. `cardOf(locale, post)` in
+  `src/lib/blog.mjs` builds a card's data for a corpus post or a round, so both pages build a card one way.
 
   **Social preview:** a post with its own cover has `og:image` (`OG_IMAGE`: the cover cut to 1200 × 630 by
   `getImage`, `fit: "cover"`, JPEG at quality 80, at most `OG_IMAGE_MAX_BYTES`), absolute on the site's origin,
@@ -726,8 +736,12 @@ this code, are in zorzo-api `docs/lld.md`, "Published data", "Corpus posts on th
   `getStaticPaths` over `seriesList()` in `src/lib/blog.mjs`), one per series, so a new `series` in the corpus gets
   its page with no code change. The slug (`seriesSlug`) comes from the English name: lowercase, accents dropped,
   every run of other characters a hyphen, none at the ends ("How this was built" → `how-this-was-built`). The page
-  has the bar, the series name as `h1` and its parts in order (`.series-parts`), each its `updated` date and its
-  title linking to its post; title `<series> · Blog · André de Castro Zorzo`, description the series name. There
+  has the bar, a hero (`header.post-hero.list-hero`: the pill "Series" / "Série", `blog.seriesKind`; the series
+  name as `h1`; its description as `p.post-subtitle`: `seriesHead(locale, series).description`, or
+  `blog.seriesFallback` for a series without an entry), the first part's cover as the hero's art (`.post-cover`
+  as on a post page, `alt=""`, `loading="eager"`, `fetchpriority="high"`; the default art when that part has no
+  cover), and its parts in order as cards (`ol.post-cards`, `h2` titles; "The cards" above); title
+  `<series> · Blog · André de Castro Zorzo`, description the series name. There
   is no index of all series: the blog index lists them. Alteration planned (F05-T16): its title, description and
   JSON-LD follow section 2, "Search and previews".
 - **Figures, cover and subtitle** (F05-T12; zorzo-api LLD "Corpus posts on the blog", "Covers and figures"): a
@@ -817,12 +831,15 @@ this code, are in zorzo-api `docs/lld.md`, "Published data", "Corpus posts on th
   307,200; `COVER_SVG_MAX_BYTES` 81,920; `FIGURE_SVG_MAX_BYTES` 40,960; `SUBTITLE_MAX_CHARS` 160;
   `DIAGRAM_MAX_WIDTH` 400; `DIAGRAM_MIN_FONT` 14; `MOTION_MAX_SECONDS` 5; `COVER_MIN_WIDTH` × `COVER_MIN_HEIGHT`
   1344 × 756; `COVER_RATIO_TOLERANCE` 1 %; `COVER_WIDTHS` 640, 960, 1280, 1344, 1920; `FIGURE_WIDTHS` 480, 720,
-  960, 1440; `COVER_QUALITY` 80; `FIGURE_QUALITY` 85. In `src/lib/search-check.mjs` (planned, F05-T16):
+  960, 1440; `COVER_QUALITY` 80; `FIGURE_QUALITY` 85; `CARD_WIDTHS` 480, 720, 960; `CARD_SIZES`
+  `(min-width: 64rem) 22.5rem, (min-width: 40rem) 50vw, 100vw`; `CARD_MAX_BYTES` 49,152; `CARD_EAGER` 3. In `src/lib/search-check.mjs` (planned, F05-T16):
   `SEARCH_TITLE_MAX_CHARS` 60 (a result's title is cut by width, about 600 px, near 60 characters); `RELATED_MAX` 3. The sync can't weigh an encoded file; the browser tests do.
-- **Index:** first the corpus posts under "How it works" / "Como funciona" (`.corpus-list`), newest `updated`
-  first, a series shown as its name (a link to its series page) and its parts in order, placed by its newest part; then the rounds under
-  "Model rounds" / "Rodadas de modelos" (`.post-list`), newest first. The blurb stays, and "First post coming
-  soon" shows only with neither posts nor rounds.
+- **Index:** a head band across the window (`header.list-hero`, the post hero's band without art) with the `h1` and
+  the blurb; then the corpus posts as cards under "How it works" / "Como funciona", newest `updated` first, a series
+  as a group (`section.series-group`: its name, `a.series-name`, a link to its series page, over its cards in part
+  order), placed by its newest part, consecutive posts outside a series sharing one `ol.post-cards`; then the rounds
+  as cards under "Model rounds" / "Rodadas de modelos", newest first. "First post coming soon" shows only with
+  neither posts nor rounds, and then no card.
 - **The build is the check:** a changed round, post or corpus post changes its pages at the next build; there is
   no committed copy to compare. A merged corpus change starts a site build through zorzo-api's deploy hook
   (zorzo-api LLD "Published data").
@@ -833,8 +850,10 @@ this code, are in zorzo-api `docs/lld.md`, "Published data", "Corpus posts on th
   the content sync, which refuses a corpus with posts but without either series; so the hub list has both links
   whenever the corpus has posts, and none when it has no post (the blog index then says the first post is coming).
 - **Styles:** `.post-cover`, `.post-subtitle`, `.figure-svg`, the diagrams' `.dg-*` classes and `.figure-replay`
-  (F05-T12; above), `.blog`, `.blog-bar`, `.post`, `.post-results`, `.results`, `.runs`, `.post-list`,
-  `.corpus-list`, `.series`, `.series-nav`, `.series-parts`, `.post figure` (fits 360 px), and the author's
+  (F05-T12; above), `.blog`, `.blog-bar`, `.post`, `.post-results`, `.results`, `.runs`, `.list-hero`,
+  `.post-cards`, `.post-card*`, `.series-group` (F05-T29: the cards on glass, with the opaque `--surface` fallback,
+  and the index and series pages take the ambient layer through `bodyClass="post-page"`; a card's grid is
+  `repeat(auto-fill, minmax(min(100%, 18rem), 1fr))`, gap 1.5rem), `.series`, `.series-nav`, `.post figure` (fits 360 px), and the author's
   `.post-author`, `.post-avatar`, `.post-author-name`, `.post-author-role`, `.post-byline` and `.post-profiles`, and
   `.post-related` (F05-T16, in the series links' style, a `--rule` line above) in `src/styles/styles.css`. Nothing in the
   measurements scrolls sideways and there is no scroll box (F05-T13): a metric table is `width: 100%` with
@@ -869,7 +888,9 @@ this code, are in zorzo-api `docs/lld.md`, "Published data", "Corpus posts on th
 - **Tests:** `tests/build/` (section 5), with the corpus post and figures fixtures, `tests/build/toc.test.mjs` (the
   id rules), `tests/build/results.test.mjs` (`resultsView`'s rules), `tests/e2e/results.spec.ts` (each round post's
   measurements inside the article column at 1440 and 360 px, in each language, with no scroll box), and
-  `tests/e2e/blog.spec.ts` (every post page the index links has no sideways scroll at 360 px) and
+  `tests/e2e/blog.spec.ts` (every post page the index links has no sideways scroll at 360 px),
+  `tests/e2e/blog-cards.spec.ts` (F05-T29: the cards of the indexes and the series pages, their grid, images and
+  loading) and
   `tests/e2e/blog-post.spec.ts` (the post design), `tests/e2e/post-byline.spec.ts` (F05-T15: every post the
   indexes link, in each language, at 1440 and 360 px, names its author in its hero and at its end, in the article
   column, with both profile links; its photo comes from `/_astro/` as 1x and 2x WebP of at most 4 KB each, never

@@ -1,0 +1,37 @@
+---
+// A post's card on the blog index and on a series page (F05-T29; docs/lld.md, "Blog", "Output"): its cover or the
+// blog's default art (decorative: the title names the card), then the date, the title as the card's only link (its
+// `::after` covers the card), the summary when the post has one and the series line when it is in a series.
+import PostCover from "./PostCover.astro";
+import { CARD_SIZES, CARD_WIDTHS } from "../lib/figures.mjs";
+
+interface Props {
+  href: string;
+  title: string;
+  date: { datetime: string; text: string };
+  /** the post's subtitle in the page's language */
+  summary?: string;
+  /** the series line, finished, in the page's language */
+  series?: string;
+  /** the post's own cover */
+  cover?: { image: any };
+  /** the heading level of the title: under the page's `h1`, `h2`, `h3` or `h4` */
+  level: 2 | 3 | 4;
+  /** whether the image loads at once (the first row), or when it nears the screen */
+  eager: boolean;
+}
+const { href, title, date, summary, series, cover, level, eager } = Astro.props;
+const Heading = `h${level}`;
+const loading = eager ? "eager" : "lazy";
+---
+<li class="post-card" data-cover={cover ? "own" : "default"}>
+  <div class="post-card-image">
+    <PostCover image={cover?.image} alt="" widths={CARD_WIDTHS} sizes={CARD_SIZES} loading={loading} decoding="async" />
+  </div>
+  <div class="post-card-text">
+    <p class="post-card-date"><time datetime={date.datetime}>{date.text}</time></p>
+    <Heading class="post-card-title"><a href={href}>{title}</a></Heading>
+    {summary && <p class="post-card-summary">{summary}</p>}
+    {series && <p class="post-card-series">{series}</p>}
+  </div>
+</li>
