@@ -20,14 +20,13 @@ const FIGURES_DIRS = [
   path.join(ROOT, "src", "content", "figures"),
   path.join(ROOT, "tests", "fixtures", "rounds"),
 ];
-const SERIES = ["how-this-was-built", "how-the-site-is-evaluated", "reading-the-dashboard", "understanding-the-code"];
-const WITHOUT_SERIES = ["how-the-site-works", "notes-on-the-site"];
 const ROUND_SLUG = /^\d{4}-\d\d-\d\d-/;   // a round's folder name starts with its date
 const GEOMETRY_TOLERANCE_PX = 1;
 const RATIO = 16 / 9;
 const MAX_DRAWN_FACTOR = 2;   // a WebP may be at most twice as wide as drawn, times the screen's scale
 const SCALE = 2;
 const SCROLL_STEP_MS = 100;
+const IMAGES_TIMEOUT_MS = 15_000;
 const BASE_TIMEOUT_MS = 30_000;
 const PER_PAGE_TIMEOUT_MS = 3_000;
 
@@ -39,6 +38,16 @@ const figuresFile = (slug: string) => {
   const file = FIGURES_DIRS.map((dir) => path.join(dir, slug, "figures.yaml")).find((f) => existsSync(f));
   return file ? (parse(readFileSync(file, "utf8")) ?? {}) : {};
 };
+
+/** The series the index shows: each group's slug (from its name link) and the hrefs of the cards inside a group. */
+async function readSeries(page: Page) {   // on an index page
+  const found = await page.evaluate(() => ({
+    slugs: [...document.querySelectorAll("main a.series-name")].map((a) => a.getAttribute("href")!.split("/").filter(Boolean).pop()!),
+    members: [...document.querySelectorAll("main section.series-group li.post-card .post-card-title a")].map((a) => a.getAttribute("href")!),
+  }));
+  expect(found.slugs.length, "the index shows series").toBeGreaterThan(0);
+  return { slugs: found.slugs, members: new Set(found.members) };
+}
 
 /** What a card shows, read from the page. */
 async function readCard(card: Locator) {
@@ -69,7 +78,7 @@ async function cardsOf(page: Page) {
   return Promise.all(Array.from({ length: n }, (_, i) => readCard(cards.nth(i))));
 }
 
-function expectCardMatchesPost(card: Awaited<ReturnType<typeof readCard>>, lang: "en" | "pt") {
+function expectCardMatchesPost(card: Awaited<ReturnType<typeof readCard>>, lang: "en" | "pt", inSeries: Set<string>) {
   const t = STRINGS[lang].blog;
   const slug = slugOf(card.href!);
   const { cover, subtitle } = figuresFile(slug);
@@ -84,7 +93,7 @@ function expectCardMatchesPost(card: Awaited<ReturnType<typeof readCard>>, lang:
   expect(card.datetime, label).toMatch(/^\d{4}-\d\d-\d\d$/);
   if (ROUND_SLUG.test(slug)) expect(card.date, label).toBe(card.datetime);
   else expect(card.date, label).toBe(t.updated.replace("{date}", card.datetime!));
-  if (ROUND_SLUG.test(slug) || WITHOUT_SERIES.includes(slug)) expect(card.series, label).toBeNull();
+  if (ROUND_SLUG.test(slug) || !inSeries.has(card.href!)) expect(card.series, label).toBeNull();
   else {
     const pattern = lang === "en" ? /^.+ · part \d+ of \d+$/ : /^.+ · parte \d+ de \d+$/;
     expect(card.series, label).toMatch(pattern);
@@ -92,22 +101,23 @@ function expectCardMatchesPost(card: Awaited<ReturnType<typeof readCard>>, lang:
   }
 }
 
-/** The first card with the default art (a round, with no summary) has no summary, draws the default art and fits the grid. */
-async function expectBareCardFits(page: Page, urlPath: string) {
-  const round = page.locator(`main li.post-card[data-cover="default"]`).first();
+/** The first round's card (the rounds section, under its heading) has no summary, draws the default art and fits the grid. */
+async function expectBareCardFits(page: Page, urlPath: string, lang: "en" | "pt") {
+  const round = page.locator("main h2", { hasText: STRINGS[lang].blog.rounds }).locator("xpath=following-sibling::ol[1]").locator("li.post-card").first();
   await expect(round, urlPath).toHaveCount(1);
+  await expect(round, urlPath).toHaveAttribute("data-cover", "default");
   await expect(round.locator(".post-card-summary"), urlPath).toHaveCount(0);
   await expect(round.locator(".post-card-image img"), urlPath).toHaveAttribute("src", /^\/_astro\/.+\.svg/);
   await expectGridFits(page, urlPath);
 }
 
-/** Scrolls to the page's end in steps, so every lazy image loads, and waits for them. */
+/** Scrolls to the page's end in steps so every lazy image starts loading, then waits until every image of the page has loaded. */
 async function scrollThrough(page: Page) {
   await page.evaluate(async (stepMs) => {
     for (let y = 0; y < document.body.scrollHeight; y += innerHeight / 2) { scrollTo(0, y); await new Promise((r) => setTimeout(r, stepMs)); }
     scrollTo(0, document.body.scrollHeight);
   }, SCROLL_STEP_MS);
-  await page.waitForLoadState("networkidle");
+  await page.waitForFunction(() => [...document.querySelectorAll("main img")].every((img) => (img as HTMLImageElement).complete && (img as HTMLImageElement).naturalWidth > 0), undefined, { timeout: IMAGES_TIMEOUT_MS });
 }
 
 /** The geometry every grid keeps: one width, 16:9 images, rows with one top and one height, nothing past main. */
@@ -148,11 +158,12 @@ for (const { width, height } of [DESKTOP, PHONE]) {
         await page.goto(urlPath);
         await scrollThrough(page);
         const cards = await cardsOf(page);
+        const { members } = await readSeries(page);
         const expected = posts.filter((p) => langOf(p) === lang);
         expect(cards.map((c) => c.href).sort(), `${urlPath}: one card per post`).toEqual([...expected].sort());
-        for (const card of cards) expectCardMatchesPost(card, lang);
+        for (const card of cards) expectCardMatchesPost(card, lang, members);
         await expectGridFits(page, urlPath);
-        await expectBareCardFits(page, urlPath);
+        await expectBareCardFits(page, urlPath, lang);
       }
     });
 
@@ -163,7 +174,7 @@ for (const { width, height } of [DESKTOP, PHONE]) {
         await page.goto(`${prefix}/blog/`);
         await scrollThrough(page);
         const indexCards = new Map((await cardsOf(page)).map((c) => [c.href, c]));
-        for (const slug of SERIES) {
+        for (const slug of (await readSeries(page)).slugs) {
           const urlPath = `${prefix}/blog/series/${slug}/`;
           await page.goto(urlPath);
           const hero = page.locator("header.post-hero.list-hero");
@@ -195,7 +206,9 @@ for (const { width, height } of [DESKTOP, PHONE]) {
       test.use({ deviceScaleFactor: SCALE });
 
       test(`card images load from the site, compressed, at the size shown, at ${width} px`, async ({ page, baseURL }) => {
-        for (const urlPath of ["/blog/", "/pt/blog/", `/blog/series/${SERIES[1]}/`]) {
+        await page.goto("/blog/");
+        const [, secondSeries] = (await readSeries(page)).slugs;
+        for (const urlPath of ["/blog/", "/pt/blog/", `/blog/series/${secondSeries}/`]) {
           const requests: string[] = [];
           page.on("request", (r) => requests.push(r.url()));
           await page.goto(urlPath);

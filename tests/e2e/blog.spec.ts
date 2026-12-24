@@ -127,7 +127,9 @@ test.describe("on a 360 px screen", () => {
   // F05-T11, AC2: the corpus post pages too, with their contents, code, callout and figure; F05-T13: both rounds and
   // every post the index links, in each language, so a post's table that overflows fails here (no scroll box)
   test("the post and the index have no sideways scroll at 360 px", async ({ page }) => {
-    const series = ["how-this-was-built", "how-the-site-is-evaluated", "reading-the-dashboard", "understanding-the-code"];
+    await page.goto("/blog/");
+    const series = await page.evaluate(() => [...document.querySelectorAll("main a.series-name")].map((a) => a.getAttribute("href")!.split("/").filter(Boolean).pop()!));
+    expect(series.length, "the index shows series").toBeGreaterThan(0);
     const pages = ["/blog/", "/pt/blog/", ...indexedPostPaths(), ...series.flatMap((slug) => [`/blog/series/${slug}/`, `/pt/blog/series/${slug}/`])];
     for (const urlPath of [`/blog/${FIRST}/`, `/blog/${SECOND}/`, "/blog/notes-on-the-site/"]) {
       for (const at of [urlPath, `/pt${urlPath}`]) expect(pages, `the index links ${at}`).toContain(at);
