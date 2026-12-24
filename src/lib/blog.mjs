@@ -3,7 +3,7 @@
 // figures. The content sync has already refused anything that breaks a rule.
 
 import { getCollection } from "astro:content";
-import { strings } from "../i18n/index.mjs";
+import { localePath, strings } from "../i18n/index.mjs";
 import { defaultOgImage, ogImageOf } from "./og-image.mjs";
 import { AUTHOR, pageUrl, SITE } from "./site.mjs";
 import { slugOf } from "./slug.mjs";
@@ -164,6 +164,28 @@ export async function postPage(locale, { slug, title, dateModified, datePublishe
     slug, headline: title, description: head.description, image: new URL(ogImage.url, SITE).href, dateModified, datePublished, series,
   });
   return { ...own, head, ogImage, jsonLd };
+}
+
+/**
+ * What a post's card shows (F05-T29, docs/lld.md, "Blog", "Output") in a locale, for a corpus post or a round:
+ * { href, title, date: { datetime, text }, summary?, series?: { name, part, of }, cover?: { image } }. `summary` is the
+ * subtitle, `date` the hero's text ("Updated {date}" for a corpus post, the bare date for a round), `series` a corpus
+ * post's place in its series and `cover` its own cover (the card's alt text is empty, so the cover's is left out).
+ */
+export async function cardOf(locale, post) {
+  const isRound = post.name !== undefined;
+  const slug = isRound ? post.name : post.slug;
+  const entry = post.posts[locale];
+  const day = isRound ? post.date : post.dates[locale];
+  const { subtitle, cover } = await figuresOf(slug, locale);
+  return {
+    href: localePath(locale, `/blog/${slug}/`),
+    title: entry.data.title,
+    date: { datetime: day, text: isRound ? day : strings[locale].blog.updated.replace("{date}", day) },
+    summary: subtitle,
+    series: post.series ? { name: post.series.name[locale], part: post.series.part, of: post.series.of } : undefined,
+    cover: cover && { image: cover.image },
+  };
 }
 
 /**

@@ -119,6 +119,7 @@
       "reading-the-dashboard": { "title": "An LLM observability dashboard example, read page by page", "description": "A public LLM observability dashboard example: an AI agent's questions, latency, spend, traces and defenses, and where each figure comes from.", "keyword": "llm observability dashboard example" },
       "understanding-the-code": { "title": "A LangGraph RAG agent example, read file by file", "description": "A LangGraph RAG agent example, read in its code: FastAPI, hybrid search on pgvector, the ingest, the evals and an Astro front, with file and line references.", "keyword": "langgraph rag agent example" }
     },
+    "seriesKind": "Series",
     "seriesFallback": "{series}: a series of {n} posts by André de Castro Zorzo.",
     "related": "Related posts",
     "crumbs": { "home": "Home", "blog": "Blog" }

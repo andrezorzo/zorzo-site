@@ -26,7 +26,7 @@ type Props = {
   ogImage?: { url: string; width: number; height: number; type: string; alt: string };
   /** an indexed page's structured data, its JSON-LD @graph (src/lib/structured-data.mjs) */
   jsonLd?: object[];
-  /** a class on `<body>`: `post-page` on a post page, which turns on the ambient layer (src/styles/styles.css) */
+  /** a class on `<body>`: `post-page` on a page in the post design (a post, the blog index, a series page), which turns on the ambient layer (src/styles/styles.css) */
   bodyClass?: string;
 } & (
   /** a page to index: its path in English ("/", "/blog/", "/blog/<round>/") gives its `og:url` and alternates */

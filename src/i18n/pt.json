@@ -119,6 +119,7 @@
       "reading-the-dashboard": { "title": "Lendo o painel: observabilidade de agentes de IA em público", "description": "Observabilidade de agentes de IA num painel público: perguntas, tempo de resposta, gastos, traces e defesas de um agente real, e de onde vem cada número.", "keyword": "observabilidade de agentes de ia" },
       "understanding-the-code": { "title": "Entendendo o código: RAG com LangGraph, arquivo por arquivo", "description": "RAG com LangGraph em dois repositórios públicos: FastAPI, busca híbrida no pgvector, o ingest, as evals e uma frente em Astro, com arquivo e linha citados.", "keyword": "rag com langgraph" }
     },
+    "seriesKind": "Série",
     "seriesFallback": "{series}: uma série de {n} posts de André de Castro Zorzo.",
     "related": "Posts relacionados",
     "crumbs": { "home": "Início", "blog": "Blog" }

@@ -19,10 +19,13 @@ async function openStillCard(page: Page, path: string, title: string, labelText 
   return card;
 }
 
+/** The rounds' cards' links on the index: the rounds' folder names start with their date, the corpus posts' don't. */
+const rounds = (page: Page) => page.locator('.post-card-title a[href*="/blog/2026-12-"]');
+
 /** The index lists both rounds, newest first, and opens the first round's post. */
 async function expectIndexOpensThePost(page: Page) {
   await expect(page).toHaveURL(/\/blog\/$/);
-  const posts = page.locator(".post-list a");
+  const posts = rounds(page);
   await expect(posts).toHaveCount(2);
   await expect(posts.nth(0)).toHaveAttribute("href", `/blog/${SECOND}/`);
   await expect(posts.nth(1)).toHaveAttribute("href", `/blog/${FIRST}/`);
@@ -96,7 +99,7 @@ test("the Portuguese hub links open the Portuguese blog", async ({ page }) => {
   await page.goto("/pt/");
   await page.locator("#hubList").getByRole("link", { name: "Blog" }).click();
   await expect(page).toHaveURL(/\/pt\/blog\/$/);
-  await expect(page.locator(".post-list a").nth(1)).toHaveAttribute("href", `/pt/blog/${FIRST}/`);
+  await expect(rounds(page).nth(1)).toHaveAttribute("href", `/pt/blog/${FIRST}/`);
 });
 
 test("each post page holds one language and its switch opens the other", async ({ page }) => {
@@ -115,7 +118,7 @@ test("each post page holds one language and its switch opens the other", async (
   // the way back stays in the page's language
   await page.locator(".blog-path a", { hasText: "blog" }).click();
   await expect(page).toHaveURL(/\/blog\/$/);
-  await expect(page.locator(".post-list a").first()).toHaveText("A judge on Groq");
+  await expect(rounds(page).first()).toHaveText("A judge on Groq");
 });
 
 test.describe("on a 360 px screen", () => {
@@ -124,7 +127,8 @@ test.describe("on a 360 px screen", () => {
   // F05-T11, AC2: the corpus post pages too, with their contents, code, callout and figure; F05-T13: both rounds and
   // every post the index links, in each language, so a post's table that overflows fails here (no scroll box)
   test("the post and the index have no sideways scroll at 360 px", async ({ page }) => {
-    const pages = ["/blog/", "/pt/blog/", ...indexedPostPaths()];
+    const series = ["how-this-was-built", "how-the-site-is-evaluated", "reading-the-dashboard", "understanding-the-code"];
+    const pages = ["/blog/", "/pt/blog/", ...indexedPostPaths(), ...series.flatMap((slug) => [`/blog/series/${slug}/`, `/pt/blog/series/${slug}/`])];
     for (const urlPath of [`/blog/${FIRST}/`, `/blog/${SECOND}/`, "/blog/notes-on-the-site/"]) {
       for (const at of [urlPath, `/pt${urlPath}`]) expect(pages, `the index links ${at}`).toContain(at);
     }

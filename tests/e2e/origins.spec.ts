@@ -7,7 +7,8 @@ import { askQuestion, expect, test } from "./fixtures";
 
 const FIRST = "2026-12-04-first-round";
 const NOTES = "notes-on-the-site";   // the fixture corpus post (F05-T11, AC3)
-const PAGES = ["/", "/blog/", `/blog/${FIRST}/`, `/blog/${NOTES}/`, "/pt/", "/pt/blog/", `/pt/blog/${FIRST}/`, `/pt/blog/${NOTES}/`];
+const SERIES = "how-this-was-built";   // a series page (F05-T29)
+const PAGES = ["/", "/blog/", `/blog/${FIRST}/`, `/blog/${NOTES}/`, `/blog/series/${SERIES}/`, "/pt/", "/pt/blog/", `/pt/blog/${FIRST}/`, `/pt/blog/${NOTES}/`, `/pt/blog/series/${SERIES}/`];
 const DOMAIN = "domains/zorzo/src/domain_zorzo";
 
 /** The commit the test build read: the checkout at ZORZO_API_DIR (default ../zorzo-api), -dirty when its domain folder changed.

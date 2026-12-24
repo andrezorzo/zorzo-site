@@ -359,7 +359,7 @@ svg.cite-lines circle { fill: none; stroke: var(--amber); stroke-width: 1.3; }
 }
 /* the home sections' cap; the blog's bar and a post are bands across the window, so they stay out of it. :where()
    keeps the specificity at .content > *'s, so .lede and .note still win by order */
-.content > :where(:not(.post, .blog-bar)) { max-width: 1120px; }
+.content > :where(:not(.post, .blog-bar, .list-hero)) { max-width: 1120px; }
 .content :focus-visible { outline: 2px solid var(--amber); outline-offset: 3px; }
 .content a { color: var(--mint-hi); text-underline-offset: .2em; text-decoration-thickness: 1px; }
 .content a:hover { text-decoration-thickness: 2px; }
@@ -503,7 +503,7 @@ html.reveal .block.is-in > * { opacity: 1; transform: none; }
    can be wider than the screen: they scroll inside their own box, never the page. */
 /* the bar: a band across the window (F05-T11), the site's way back drawn as the mock's logo and teal pill */
 /* the bar and a post's hero: bands across the window, out to the edges of .content's gutter */
-.content > .blog-bar, .post-hero { margin-inline: calc(-1 * var(--gutter)); background: var(--band); border-bottom: 1px solid var(--band-line); }
+.content > .blog-bar, .post-hero, .list-hero { margin-inline: calc(-1 * var(--gutter)); background: var(--band); border-bottom: 1px solid var(--band-line); }
 .content > .blog-bar {
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px;
   min-height: 3.5rem; padding: .5rem var(--gutter);
@@ -519,9 +519,6 @@ html.reveal .block.is-in > * { opacity: 1; transform: none; }
 }
 .content .blog-home:hover, .content .blog-pill:hover { text-decoration: underline; }
 .blog-bar .lang { position: static; }
-.blog > h1 { margin: clamp(40px, 6vw, 72px) 0 0; font-weight: 500; font-size: clamp(24px, 3vw, 34px); line-height: 1.2; color: var(--mint-hi); letter-spacing: -.01em; overflow-wrap: break-word; }
-.blog > h1 .path { color: var(--lilac-dim); font-weight: 400; }
-.blog .lede { margin-top: 16px; }
 .blog .note { margin-top: 32px; }
 .post .doc h3, .post-results h3 { margin: 28px 0 0; font-weight: 500; font-size: 16px; line-height: 1.4; color: var(--mint-hi); }
 .provenance { max-width: var(--measure); margin: 12px 0 0; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
@@ -541,21 +538,39 @@ html.reveal .block.is-in > * { opacity: 1; transform: none; }
 .runs dl div { display: flex; gap: 6px; min-width: 0; }
 .runs dt { color: var(--muted); }
 .runs dd { margin: 0; overflow-wrap: anywhere; min-width: 0; }
-.post-list, .series-parts { list-style: none; margin: 32px 0 0; padding: 0; border-top: 1px solid var(--rule); }
-.post-list li, .series-parts li { display: grid; gap: 2px 24px; grid-template-columns: 1fr; padding: 16px 0; border-bottom: 1px solid var(--rule); }
-@media (min-width: 720px) { .post-list li, .series-parts li { grid-template-columns: 8rem 1fr; align-items: baseline; } }
-.post-list time, .series-parts time { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
-.post-list a, .series-parts a { min-width: 0; font-weight: 500; overflow-wrap: anywhere; }
 .blog > h2 { margin: clamp(36px, 5vw, 56px) 0 0; font-weight: 500; font-size: 15px; letter-spacing: .04em; text-transform: uppercase; color: var(--lilac); }
-.blog > h2 + .post-list, .blog > h2 + .corpus-list { margin-top: 16px; }
-.corpus-list { list-style: none; margin: 32px 0 0; padding: 0; border-top: 1px solid var(--rule); }
-.corpus-list > li { display: grid; gap: 2px 24px; grid-template-columns: 1fr; padding: 16px 0; border-bottom: 1px solid var(--rule); }
-@media (min-width: 720px) { .corpus-list > li { grid-template-columns: 8rem 1fr; align-items: baseline; } .corpus-list > li > ol { grid-column: 2; } }
-.corpus-list time { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
-.corpus-list a { min-width: 0; font-weight: 500; overflow-wrap: anywhere; }
-.corpus-list .series-name { min-width: 0; color: var(--mint-hi); overflow-wrap: anywhere; }
-.corpus-list li ol { margin: 4px 0 0; padding-left: 1.6em; }
-.corpus-list li ol li { padding: 4px 0; }
+/* the cards (F05-T29): a post's block on the index and on a series page, the post page's glass vocabulary; the title's
+   link covers the card, so the whole card is one link */
+.blog > h2 + .post-cards, .blog > h2 + .series-group { margin-top: 1rem; }
+.post-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr)); gap: 1.5rem; margin: 2rem 0 0; padding: 0; list-style: none; }
+.series-group { margin-top: 2rem; }
+.series-group > h3 { margin: 0; font-weight: 600; font-size: 1.0625rem; line-height: 1.35; overflow-wrap: anywhere; }
+.series-group .series-name { color: var(--mint-hi); }
+.series-group > .post-cards { margin-top: 1rem; }
+.post-card {
+  position: relative; display: flex; flex-direction: column; min-width: 0; padding: 5px; border-radius: 10px;
+  transition: box-shadow .15s;
+}
+.post-card-image { aspect-ratio: 16 / 9; overflow: hidden; border-radius: 6px; background: var(--ink-0); }
+.post-card-image img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: right center; }
+.post-card-text { display: flex; flex: 1; flex-direction: column; padding: 1rem 1.125rem; }
+.post-card-text > p, .post-card-text > :is(h2, h3, h4) { margin: 0; }
+.post-card-date { color: var(--muted); font-size: .78rem; font-variant-numeric: tabular-nums; }
+.post-card-title { margin-top: .5rem; font-weight: 600; font-size: 1.0625rem; line-height: 1.35; color: var(--mint-hi); overflow-wrap: anywhere; text-wrap: balance; }
+.post-card-title a { color: inherit; text-decoration: none; }
+.post-card-title a::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
+.post-card-title a:focus-visible { outline: none; }
+.post-card-summary { margin-top: .5rem; font-size: .875rem; line-height: 1.6; color: var(--text); overflow-wrap: anywhere; }
+.post-card-series { margin-top: auto; padding-top: .75rem; font-size: .78rem; color: var(--lilac); overflow-wrap: anywhere; }
+.post-card:hover { box-shadow: inset 0 0 0 1px var(--mint), inset 0 1px 0 rgba(216, 254, 254, .08); }
+.post-card:has(a:focus-visible) { outline: 2px solid var(--amber); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .post-card { transition: none; } }
+/* the head band of the index, and of a series page with its art (F05-T29) */
+.list-hero h1 { margin: 0; font-weight: 600; font-size: clamp(1.75rem, 1rem + 2.2vw, 2.625rem); line-height: 1.1; color: var(--mint-hi); letter-spacing: -.01em; overflow-wrap: break-word; text-wrap: balance; }
+.list-hero .post-kind + h1 { margin-top: 1.1rem; }
+.list-hero h1 .path { color: var(--lilac-dim); font-weight: 400; }
+.list-hero .lede { margin-top: 1rem; }
+.list-hero-text { position: relative; max-width: var(--article-w); }
 .series { margin: 1rem 0 0; color: var(--lilac); font-size: 1.0625rem; line-height: 1.5; overflow-wrap: anywhere; }
 /* after the prose, above a rule (F05-T11) */
 .series-nav { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 24px; margin-top: 3rem; padding-top: 1.5rem; border-top: 1px solid var(--rule); font-size: 14px; }
@@ -619,8 +634,8 @@ body.post-page::before {
   .post-grid > :last-child { grid-column: 2; }
 }
 
-.post-hero { position: relative; padding: 2.5rem var(--gutter) 2rem; }
-@media (min-width: 64rem) { .post-hero { padding-top: 4rem; padding-bottom: 3.5rem; } }
+.post-hero, .list-hero { position: relative; padding: 2.5rem var(--gutter) 2rem; }
+@media (min-width: 64rem) { .post-hero, .list-hero { padding-top: 4rem; padding-bottom: 3.5rem; } }
 /* the hero's text at the article's measure, from the gutter; from 64rem narrower, over the art (below) */
 .post-hero-text { position: relative; max-width: var(--article-w); }
 /* the cover (F05-T12): below 64rem a 16:9 block at the top of the hero, the text below it on the band; from 64rem
@@ -726,19 +741,19 @@ body.post-page::before {
 
 /* glass, as the dashboard's panels (zorzo-api apps/dashboard, .panel) without the beam light: the surfaces blur the
    ambient layer and the text under them; the article's prose never sits on glass */
-.post-toc, .post .doc blockquote, .post .doc pre, .figure-card {
+.post-toc, .post .doc blockquote, .post .doc pre, .figure-card, .post-card {
   background: linear-gradient(180deg, var(--glass-hi), transparent 40%), var(--glass);
   backdrop-filter: blur(14px) saturate(1.2); -webkit-backdrop-filter: blur(14px) saturate(1.2);
   box-shadow: inset 0 0 0 1px var(--rule), inset 0 1px 0 rgba(216, 254, 254, .08);
 }
 /* without backdrop-filter, or when the visitor asks for less transparency: the opaque surface */
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .post-toc, .post .doc blockquote, .post .doc pre, .figure-card { background: var(--surface); border: 1px solid var(--surface-line); box-shadow: none; }
+  .post-toc, .post .doc blockquote, .post .doc pre, .figure-card, .post-card { background: var(--surface); border: 1px solid var(--surface-line); box-shadow: none; }
   .post .doc blockquote { border-left: 3px solid var(--lilac); }
   .post-kind { background: var(--pill); }
 }
 @media (prefers-reduced-transparency: reduce) {
-  .post-toc, .post .doc blockquote, .post .doc pre, .figure-card {
+  .post-toc, .post .doc blockquote, .post .doc pre, .figure-card, .post-card {
     background: var(--surface); border: 1px solid var(--surface-line); box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none;
   }
   .post .doc blockquote { border-left: 3px solid var(--lilac); }
