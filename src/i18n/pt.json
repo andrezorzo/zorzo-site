@@ -65,7 +65,7 @@
     "resume": "Baixar currículo (PDF)"
   },
   "footer": {
-    "privacy": "As respostas usam os free tiers do Groq e do Google AI Studio e, quando eles acabam, um modelo pago no OpenRouter, com teto diário. Perguntas e trechos enviados podem ser usados por eles para treinar modelos.",
+    "privacy": "As respostas usam os free tiers do Groq e do Google AI Studio e, quando eles acabam, um modelo pago no OpenRouter, com teto diário; um reranker pago, o Voyage AI by MongoDB via OpenRouter, ordena os trechos. Perguntas e trechos enviados podem ser usados por eles para treinar modelos.",
     "credit": "Filtro contra prompt injection: Llama Prompt Guard 2, sob a "
   },
   "notFound": {

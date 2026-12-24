@@ -1,6 +1,7 @@
 import { expect, test } from "./fixtures";
 
-// The free-tier notice: visible under the box before a question is sent, with the providers named in the footer.
+// The free-tier notice: visible under the box before a question is sent, with the providers named in the footer,
+// the paid reranker included (zorzo-api F05-T33).
 
 const shown = { useInnerText: true };
 
@@ -12,11 +13,13 @@ test("the free-tier notice shows under the box and names the providers in the fo
   await expect(page.locator(".ask-rag")).toHaveText(/^\s*A real RAG system: ask about André's career/, shown);
   await expect(page.locator("#askPrivacy")).toHaveText(/^\s*Answers come mostly from free AI plans, which may use questions for training/, shown);
   await expect(page.locator("#footPrivacy")).toContainText("free tiers of Groq and Google AI Studio and, when those run out, a paid model on OpenRouter", shown);
+  await expect(page.locator("#footPrivacy")).toContainText("a paid reranker, Voyage AI by MongoDB through OpenRouter, orders the passages", shown);
   await expect(page.locator("#q")).toHaveAttribute("aria-describedby", "askPrivacy");
   await page.goto("/pt/");
   await expect(page.locator("#askPrivacy")).toHaveText(/^\s*As respostas vêm sobretudo de planos gratuitos de IA, que podem usar as perguntas para treino/, shown);
   await expect(page.locator(".ask-rag")).toHaveText(/^\s*Um RAG de verdade: pergunte sobre a carreira/, shown);
   await expect(page.locator("#footPrivacy")).toContainText("free tiers do Groq e do Google AI Studio e, quando eles acabam, um modelo pago no OpenRouter", shown);
+  await expect(page.locator("#footPrivacy")).toContainText("um reranker pago, o Voyage AI by MongoDB via OpenRouter, ordena os trechos", shown);
 });
 
 // Narrower than 17:20 the intro is placed from the top and the box from the bottom, so a taller stack could push
