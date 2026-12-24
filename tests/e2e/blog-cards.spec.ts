@@ -31,6 +31,8 @@ const SCROLL_STEP_MS = 100;
 const BASE_TIMEOUT_MS = 30_000;
 const PER_PAGE_TIMEOUT_MS = 3_000;
 
+const LANGS = ["en", "pt"] as const;
+const indexPath = (lang: "en" | "pt") => (lang === "en" ? "/blog/" : "/pt/blog/");
 const langOf = (urlPath: string) => (urlPath.startsWith("/pt/") ? "pt" : "en");
 const slugOf = (href: string) => href.replace(/^\/pt/, "").split("/")[2];
 const figuresFile = (slug: string) => {
@@ -90,6 +92,15 @@ function expectCardMatchesPost(card: Awaited<ReturnType<typeof readCard>>, lang:
   }
 }
 
+/** The first card with the default art (a round, with no summary) has no summary, draws the default art and fits the grid. */
+async function expectBareCardFits(page: Page, urlPath: string) {
+  const round = page.locator(`main li.post-card[data-cover="default"]`).first();
+  await expect(round, urlPath).toHaveCount(1);
+  await expect(round.locator(".post-card-summary"), urlPath).toHaveCount(0);
+  await expect(round.locator(".post-card-image img"), urlPath).toHaveAttribute("src", /^\/_astro\/.+\.svg/);
+  await expectGridFits(page, urlPath);
+}
+
 /** Scrolls to the page's end in steps, so every lazy image loads, and waits for them. */
 async function scrollThrough(page: Page) {
   await page.evaluate(async (stepMs) => {
@@ -129,11 +140,11 @@ for (const { width, height } of [DESKTOP, PHONE]) {
   test.describe(`at ${width} px`, () => {
     test.use({ viewport: { width, height } });
 
-    test(`the index shows every post as a card, in each language, at ${width} px`, async ({ page }) => {
+    test(`the index shows every post as a card, in each language, and a post without a cover or a summary still gets a card that fits the grid, at ${width} px`, async ({ page }) => {
       const posts = indexedPostPaths();
       test.setTimeout(BASE_TIMEOUT_MS + posts.length * PER_PAGE_TIMEOUT_MS);
-      for (const lang of ["en", "pt"] as const) {
-        const urlPath = lang === "en" ? "/blog/" : "/pt/blog/";
+      for (const lang of LANGS) {
+        const urlPath = indexPath(lang);
         await page.goto(urlPath);
         await scrollThrough(page);
         const cards = await cardsOf(page);
@@ -141,23 +152,12 @@ for (const { width, height } of [DESKTOP, PHONE]) {
         expect(cards.map((c) => c.href).sort(), `${urlPath}: one card per post`).toEqual([...expected].sort());
         for (const card of cards) expectCardMatchesPost(card, lang);
         await expectGridFits(page, urlPath);
-      }
-    });
-
-    test(`a post without a cover or a summary still gets a card that fits the grid, at ${width} px`, async ({ page }) => {
-      for (const lang of ["en", "pt"] as const) {
-        const urlPath = lang === "en" ? "/blog/" : "/pt/blog/";
-        await page.goto(urlPath);
-        const round = page.locator(`main li.post-card[data-cover="default"]`).first();
-        await expect(round, urlPath).toHaveCount(1);
-        await expect(round.locator(".post-card-summary"), urlPath).toHaveCount(0);
-        await expect(round.locator(".post-card-image img"), urlPath).toHaveAttribute("src", /^\/_astro\/.+\.svg/);
-        await expectGridFits(page, urlPath);
+        await expectBareCardFits(page, urlPath);
       }
     });
 
     test(`a series page shows its name, its description and its parts as the index's cards, in order, at ${width} px`, async ({ page }) => {
-      for (const lang of ["en", "pt"] as const) {
+      for (const lang of LANGS) {
         const prefix = lang === "pt" ? "/pt" : "";
         const t = STRINGS[lang].blog;
         await page.goto(`${prefix}/blog/`);
@@ -216,7 +216,8 @@ for (const { width, height } of [DESKTOP, PHONE]) {
             expect(info.priority, `${urlPath} #${i}: no priority`).toBeNull();
             expect(info.loading, `${urlPath} #${i}`).toBe(i < CARD_EAGER ? "eager" : "lazy");
             if (url.pathname.endsWith(".webp")) {
-              const bytes = (await (await page.request.get(info.src)).body()).length;
+              const transferred = await page.evaluate((src) => performance.getEntriesByName(src)[0]?.encodedBodySize ?? 0, info.src);
+              const bytes = transferred || (await (await page.request.get(info.src)).body()).length;
               expect(bytes, `${urlPath} #${i}: ${bytes} bytes`).toBeLessThanOrEqual(CARD_MAX_BYTES);
               const widths = [...(info.srcset ?? "").matchAll(/ (\d+)w/g)].map(([, w]) => Number(w));
               const smallest = widths.length ? Math.min(...widths) : info.natural;

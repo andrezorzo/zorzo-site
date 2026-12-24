@@ -4,11 +4,10 @@
 // description are its head texts (F05-T16); the page shows that same description.
 import BlogShell from "./BlogShell.astro";
 import ListHero from "./ListHero.astro";
-import PostCard from "./PostCard.astro";
+import CardList from "./CardList.astro";
 import { strings } from "../i18n/index.mjs";
 import type { Locale } from "../i18n/locale";
-import { cardOf, seriesHead } from "../lib/blog.mjs";
-import { CARD_EAGER } from "../lib/figures.mjs";
+import { cardList, seriesHead } from "../lib/blog.mjs";
 import { seriesGraph } from "../lib/structured-data.mjs";
 
 interface Props { series: any; locale: Locale }
@@ -16,12 +15,12 @@ const { series, locale } = Astro.props;
 const path = `/blog/series/${series.slug}/`;
 const name = series.name[locale];
 const head = seriesHead(locale, series);
-const cards = await Promise.all(series.parts.map((post: any) => cardOf(locale, post)));
+const cards = await cardList(locale, series.parts);
 ---
 <BlogShell locale={locale} path={path} title={head.title} description={head.description} ogType="website" jsonLd={seriesGraph(locale, series, head.description)} bodyClass="post-page">
   <ListHero pill={strings[locale].blog.seriesKind} cover={cards[0]?.cover} art>
     <h1>{name}</h1>
     <p class="post-subtitle">{head.description}</p>
   </ListHero>
-  <ol class="post-cards">{cards.map((card, i) => <PostCard {...card} level={2} eager={i < CARD_EAGER} locale={locale} />)}</ol>
+  <CardList cards={cards} level={2} />
 </BlogShell>

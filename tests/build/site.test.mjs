@@ -331,6 +331,13 @@ describe("the fixture site", () => {
 });
 
 
+/** F05-T29: a series page's cards are its parts ([href, title]) in order, and its description is the fallback one (a series with no `blog.seriesHead` entry), the name's characters escaped as in any text. */
+function expectSeriesParts(html, locale, name, parts) {
+  assert.deepEqual(cardsOf(html).map(({ href, title }) => [href, title]), parts);
+  const fallback = STRINGS[locale].blog.seriesFallback.replace("{series}", name).replace("{n}", String(parts.length));
+  assert.ok(textOf(/<p class="post-subtitle">[\s\S]*?<\/p>/.exec(html)[0]).includes(fallback));
+}
+
 /** The cards of a blog page (F05-T29, docs/lld.md, "Blog", "Output"): { cover, datetime, date, href, title, summary, series }. */
 const cardsOf = (html) => [...html.matchAll(/<li class="post-card"([^>]*)>([\s\S]*?)<\/li>/g)].map(([, attrs, card]) => ({
   cover: /data-cover="([^"]+)"/.exec(attrs)?.[1],
@@ -661,12 +668,9 @@ describe("corpus posts", () => {
       assert.equal(/<html lang="([^"]+)"/.exec(html)[1], STRINGS[locale].lang);
       assert.match(html, new RegExp(`<h1>${name}</h1>`));
       assert.match(html, new RegExp(`<title>${name} · Blog · André de Castro Zorzo</title>`));
-      const cards = cardsOf(html);
-      assert.deepEqual(cards.map(({ href, title }) => [href, title]), parts);
-      assert.deepEqual(cards.map(({ datetime }) => datetime), ["2026-12-01", "2026-12-05"]);
-      // F05-T29: the hero's pill, and the description of a series with no `blog.seriesHead` entry
+      expectSeriesParts(html, locale, name, parts);
+      assert.deepEqual(cardsOf(html).map(({ datetime }) => datetime), ["2026-12-01", "2026-12-05"]);
       assert.match(html, new RegExp(`<p class="post-kind">${STRINGS[locale].blog.seriesKind}</p>`));
-      assert.match(html, new RegExp(`<p class="post-subtitle">${STRINGS[locale].blog.seriesFallback.replace("{series}", name).replace("{n}", "2")}</p>`));
       assert.match(html, /<header class="post-hero list-hero">/);
       assert.equal(html.match(/<h1\b/g).length, 1);
       const switchLink = startTags(html).find(({ tag, attrs }) => tag === "a" && attrs["data-lang"]);
@@ -786,10 +790,8 @@ test("a new series gets its page", () => {
   for (const locale of ["en", "pt"]) {
     const html = page(result.out, at(locale, "/blog/series/cafe-code-the-sequel/"));
     assert.match(html, new RegExp(`<h1>${NAMES[locale].replace("&", "&amp;")}</h1>`));
-    assert.deepEqual(cardsOf(html).map(({ href, title }) => [href, title]),
+    expectSeriesParts(html, locale, NAMES[locale],
       [[at(locale, "/blog/brew/"), TITLES[locale][0]], [at(locale, "/blog/pour/"), TITLES[locale][1]]]);
-    // F05-T29: the fallback description, with the name's characters escaped as in any text
-    assert.ok(textOf(/<p class="post-subtitle">[\s\S]*?<\/p>/.exec(html)[0]).includes(STRINGS[locale].blog.seriesFallback.replace("{series}", NAMES[locale]).replace("{n}", "2")));
     assert.ok(existsSync(path.join(result.out, at(locale, "/blog/series/a-fixture-series/index.html"))));
   }
 });

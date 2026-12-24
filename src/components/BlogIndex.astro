@@ -4,52 +4,37 @@
 // order) placed by its newest part; then the rounds, a dated log, newest first. The note that the first post is
 // coming shows only with neither.
 import BlogShell from "./BlogShell.astro";
+import CardList from "./CardList.astro";
 import ListHero from "./ListHero.astro";
 import PathHeading from "./PathHeading.astro";
-import PostCard from "./PostCard.astro";
 import { localePath, strings } from "../i18n/index.mjs";
 import type { Locale } from "../i18n/locale";
-import { cardOf, corpusList, rounds } from "../lib/blog.mjs";
-import { CARD_EAGER } from "../lib/figures.mjs";
+import { indexCards } from "../lib/blog.mjs";
 import { blogGraph } from "../lib/structured-data.mjs";
 
 interface Props { locale: Locale }
 const { locale } = Astro.props;
 const t = strings[locale];
-const [all, posts] = await Promise.all([rounds(), corpusList(locale)]);
-// the corpus items as blocks, in order: a series is a group of cards, consecutive posts outside one share a grid
-type Block = { series: { slug: string; name: string }; cards: any[] } | { series?: undefined; cards: any[] };
-const blocks: Block[] = [];
-for (const item of posts) {
-  const cards = await Promise.all(item.posts.map((post: any) => cardOf(locale, post)));
-  const series = item.posts[0].series;
-  if (series) blocks.push({ series: { slug: series.slug, name: series.name[locale] }, cards });
-  else if (blocks.length && !blocks[blocks.length - 1].series) blocks[blocks.length - 1].cards.push(...cards);
-  else blocks.push({ cards });
-}
-const roundCards = await Promise.all(all.map((round: any) => cardOf(locale, round)));
-// the first cards in page order load at once
-let shown = 0;
-const eager = () => shown++ < CARD_EAGER;
+const { posts, rounds } = await indexCards(locale);
 ---
 <BlogShell locale={locale} path="/blog/" title={t.blog.head.title} description={t.blog.head.description} ogType="website" jsonLd={blogGraph(locale)} bodyClass="post-page">
   <ListHero lede={t.blog.blurb}><PathHeading level={1}>blog</PathHeading></ListHero>
   {posts.length > 0 && (
     <Fragment>
       <h2>{t.blog.posts}</h2>
-      {blocks.map((block) => block.series
+      {posts.map((block) => block.series
         ? <section class="series-group">
             <h3><a class="series-name" href={localePath(locale, `/blog/series/${block.series.slug}/`)}>{block.series.name}</a></h3>
-            <ol class="post-cards">{block.cards.map((card) => <PostCard {...card} level={4} eager={eager()} locale={locale} />)}</ol>
+            <CardList cards={block.cards} level={4} />
           </section>
-        : <ol class="post-cards">{block.cards.map((card) => <PostCard {...card} level={3} eager={eager()} locale={locale} />)}</ol>)}
+        : <CardList cards={block.cards} level={3} />)}
     </Fragment>
   )}
-  {all.length > 0 && (
+  {rounds.length > 0 && (
     <Fragment>
       <h2>{t.blog.rounds}</h2>
-      <ol class="post-cards">{roundCards.map((card) => <PostCard {...card} level={3} eager={eager()} locale={locale} />)}</ol>
+      <CardList cards={rounds} level={3} />
     </Fragment>
   )}
-  {!all.length && !posts.length && <p class="note">{t.blog.empty}</p>}
+  {!rounds.length && !posts.length && <p class="note">{t.blog.empty}</p>}
 </BlogShell>

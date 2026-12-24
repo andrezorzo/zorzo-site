@@ -3,9 +3,8 @@
 // at the gutter, with the kind pill when given, the page's `h1` (the default slot, with a subtitle after it if the
 // page has one) and the blurb. A series page also has art (`.post-cover`, as on a post page): the first part's cover,
 // or the default art. The art is decorative (`alt=""`): the `h1` names the page.
-import { Image } from "astro:assets";
-import defaultCover from "../assets/cover-default.svg";
-import { COVER_QUALITY, COVER_SIZES, COVER_WIDTHS, widthsFor } from "../lib/figures.mjs";
+import PostCover from "./PostCover.astro";
+import { COVER_SIZES, COVER_WIDTHS } from "../lib/figures.mjs";
 
 interface Props {
   pill?: string;
@@ -20,9 +19,7 @@ const { pill, lede, cover, art = false } = Astro.props;
 <header class:list={[{ "post-hero": art }, "list-hero"]}>
   {art && (
     <div class="post-cover" data-cover={cover ? "own" : "default"}>
-      {cover
-        ? <Image src={cover.image} alt="" widths={widthsFor(COVER_WIDTHS, cover.image.width)} sizes={COVER_SIZES} quality={COVER_QUALITY} priority />
-        : <Image src={defaultCover} alt="" priority />}
+      <PostCover image={cover?.image} alt="" widths={COVER_WIDTHS} sizes={COVER_SIZES} priority />
     </div>
   )}
   <div class:list={["list-hero-text", { "post-hero-text": art }]}>

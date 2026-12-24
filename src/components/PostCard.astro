@@ -2,11 +2,8 @@
 // A post's card on the blog index and on a series page (F05-T29; docs/lld.md, "Blog", "Output"): its cover or the
 // blog's default art (decorative: the title names the card), then the date, the title as the card's only link (its
 // `::after` covers the card), the summary when the post has one and the series line when it is in a series.
-import { Image } from "astro:assets";
-import defaultCover from "../assets/cover-default.svg";
-import { strings } from "../i18n/index.mjs";
-import type { Locale } from "../i18n/locale";
-import { CARD_SIZES, CARD_WIDTHS, COVER_QUALITY, widthsFor } from "../lib/figures.mjs";
+import PostCover from "./PostCover.astro";
+import { CARD_SIZES, CARD_WIDTHS } from "../lib/figures.mjs";
 
 interface Props {
   href: string;
@@ -14,31 +11,27 @@ interface Props {
   date: { datetime: string; text: string };
   /** the post's subtitle in the page's language */
   summary?: string;
-  /** the post's place in its series, its name in the page's language */
-  series?: { name: string; part: number; of: number };
+  /** the series line, finished, in the page's language */
+  series?: string;
   /** the post's own cover */
   cover?: { image: any };
   /** the heading level of the title: under the page's `h1`, `h2`, `h3` or `h4` */
   level: 2 | 3 | 4;
   /** whether the image loads at once (the first row), or when it nears the screen */
   eager: boolean;
-  locale: Locale;
 }
-const { href, title, date, summary, series, cover, level, eager, locale } = Astro.props;
+const { href, title, date, summary, series, cover, level, eager } = Astro.props;
 const Heading = `h${level}`;
 const loading = eager ? "eager" : "lazy";
-const seriesLine = series && strings[locale].blog.series.replace("{series}", series.name).replace("{n}", String(series.part)).replace("{m}", String(series.of));
 ---
 <li class="post-card" data-cover={cover ? "own" : "default"}>
   <div class="post-card-image">
-    {cover
-      ? <Image src={cover.image} alt="" widths={widthsFor(CARD_WIDTHS, cover.image.width)} sizes={CARD_SIZES} quality={COVER_QUALITY} loading={loading} decoding="async" />
-      : <Image src={defaultCover} alt="" loading={loading} decoding="async" />}
+    <PostCover image={cover?.image} alt="" widths={CARD_WIDTHS} sizes={CARD_SIZES} loading={loading} decoding="async" />
   </div>
   <div class="post-card-text">
     <p class="post-card-date"><time datetime={date.datetime}>{date.text}</time></p>
     <Heading class="post-card-title"><a href={href}>{title}</a></Heading>
     {summary && <p class="post-card-summary">{summary}</p>}
-    {seriesLine && <p class="post-card-series">{seriesLine}</p>}
+    {series && <p class="post-card-series">{series}</p>}
   </div>
 </li>
