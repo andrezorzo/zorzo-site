@@ -139,9 +139,18 @@ describe("a results file", () => {
       { name: "abstention", lang: "en", value: 0.8, target: 0.9, passed: false, n: 1 },
     ])],
     ["failed-probe-with-metrics", "a failed probe has no metrics", set("probe", "passed", false)],
+    ["interval-with-an-unknown-key", "Unrecognized key: \"mid\"", set("metrics", [{ name: "abstention", lang: "en", value: 0.9, target: 0.9, passed: true, n: 1, interval: { low: 0.2, high: 1, mid: 0.5 } }])],
+    ["interval-without-its-high-end", "metrics.0.interval.high: Required", set("metrics", [{ name: "abstention", lang: "en", value: 0.9, target: 0.9, passed: true, n: 1, interval: { low: 0.2 } }])],
     ["probe-call-with-text", "Unrecognized key: \"answer\"", set("probe", "calls", [{ call: "route", lang: "en", answered: true, valid: true, tokens_out: 1, seconds: 0.1, answer: "the text" }])],
   ]) {
     test(`refuses an invalid results file: ${id}`, () => refuses((r) => editResults(results(r), change), "route-flash-lite.json", why));
+  }
+
+  // F05-T36 (zorzo-api): a gated rate's 95% interval beside its verdict, absent in a file written before it.
+  for (const [id, interval] of [["an interval", { low: 0.2065, high: 1 }], ["a null interval", null]]) {
+    test(`accepts a metric with ${id}`, () => accepts((r) => editResults(results(r), set("metrics", [
+      { name: "abstention", lang: "en", value: 1, target: 0.9, passed: true, n: 1, interval },
+    ]))));
   }
 
   test("refuses two results files with the same stage and candidate", () => {

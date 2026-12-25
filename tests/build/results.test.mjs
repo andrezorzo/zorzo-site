@@ -94,3 +94,14 @@ test("the values are written in the page's language", () => {
   const view = resultsView([file({ candidate: "x/a", metrics: [metric("abstention", "en", 0.95)] })], pt);
   assert.deepEqual(view.stages[0].metrics[0].rows[0].cells, ["0,95 · meta 0,9 · passou"]);
 });
+
+// zorzo-api F05-T36: a gated rate's 95% interval sits beside its value, so a value under its target that passed on
+// its interval says why; a file written before it, or a metric with none, shows the value alone.
+test("a metric's interval shows beside its value, in the language's decimal mark", () => {
+  const interval = { low: 0.7123, high: 0.9409 };
+  const withInterval = { ...metric("faithfulness", "en", 0.85), passed: true, interval };
+  const rows = (t) => resultsView([file({ stage: "answer", candidate: "a/one", metrics: [withInterval, metric("faithfulness", "pt", 0.95)] })], t)
+    .stages[0].metrics[0].rows[0].cells;
+  assert.deepEqual(rows(en), ["0.85 · 95% interval 0.712–0.941 · target 0.9 · passed", "0.95 · target 0.9 · passed"]);
+  assert.deepEqual(rows(pt)[0], "0,85 · intervalo de 95% 0,712–0,941 · meta 0,9 · passou");
+});

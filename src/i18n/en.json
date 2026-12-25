@@ -107,6 +107,7 @@
     "target": "target",
     "reported": "reported",
     "notMeasured": "not measured",
+    "interval": "95% interval",
     "none": "none",
     "kinds": { "rate_limited": "rate limited", "timeout": "timeout", "empty": "empty", "schema_miss": "schema miss", "other": "other" },
     "decimal": ".",

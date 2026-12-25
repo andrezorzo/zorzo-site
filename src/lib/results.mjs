@@ -48,6 +48,7 @@ function metricCell(t, m) {
   // a value that misses its target never prints as the target (0.9996 against 1 is not "1 · target 1")
   while (value !== null && target !== null && value !== target && d < MAX_DECIMALS && float(t, value, d) === float(t, target, d)) d += 1;
   const parts = [value === null ? t.notMeasured : float(t, value, d)];
+  if (m.interval) parts.push(`${t.interval} ${float(t, m.interval.low, d)}–${float(t, m.interval.high, d)}`);
   if (target === null) parts.push(t.reported);
   else parts.push(`${t.target} ${float(t, target, d)}`, m.passed ? t.passed : t.failed);
   return parts.join(" · ");

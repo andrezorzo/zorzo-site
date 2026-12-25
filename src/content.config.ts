@@ -77,6 +77,8 @@ const metricNumber = z.number().refine((x) => Math.abs(x) < MAX_METRIC, `must be
 const metric = z.strictObject({
   name: text, lang: z.enum(LOCALES), value: metricNumber.nullable(), target: metricNumber.nullable(),
   passed: z.boolean().nullable(), n: count,
+  // a gated rate's 95% interval (zorzo-api F05-T36), absent in a file written before it
+  interval: z.strictObject({ low: metricNumber, high: metricNumber }).nullable().optional(),
 });
 const failures = z.strictObject({ rate_limited: count, timeout: count, empty: count, schema_miss: count, other: count });
 const resultsSchema = z.strictObject({
