@@ -77,6 +77,8 @@ const metricNumber = z.number().refine((x) => Math.abs(x) < MAX_METRIC, `must be
 const metric = z.strictObject({
   name: text, lang: z.enum(LOCALES), value: metricNumber.nullable(), target: metricNumber.nullable(),
   passed: z.boolean().nullable(), n: count,
+  // a gated rate's 95% interval (zorzo-api F05-T36), absent in a file written before it
+  interval: z.strictObject({ low: metricNumber, high: metricNumber }).nullable().optional(),
 });
 const failures = z.strictObject({ rate_limited: count, timeout: count, empty: count, schema_miss: count, other: count });
 const resultsSchema = z.strictObject({
@@ -95,6 +97,12 @@ const resultsSchema = z.strictObject({
   if (!r.probe.passed && r.metrics.length) ctx.addIssue({ code: "custom", message: "a failed probe has no metrics", path: ["metrics"] });
   if (r.metrics.some((m) => (m.target === null) !== (m.passed === null))) {
     ctx.addIssue({ code: "custom", message: "a metric has a target and a verdict, or neither", path: ["metrics"] });
+  }
+  if (r.metrics.some((m) => m.interval && m.interval.low > m.interval.high)) {
+    ctx.addIssue({ code: "custom", message: "an interval runs from its low end to its high end", path: ["metrics"] });
+  }
+  if (r.metrics.some((m) => m.interval && (m.value === null || m.target === null))) {
+    ctx.addIssue({ code: "custom", message: "an interval goes only on a measured gated metric", path: ["metrics"] });
   }
   if (hasDuplicates(r.metrics.map((m) => `${m.name}\u0000${m.lang}`))) ctx.addIssue({ code: "custom", message: "a metric is repeated for one language", path: ["metrics"] });
 });

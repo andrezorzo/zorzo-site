@@ -107,6 +107,7 @@
     "target": "meta",
     "reported": "informativa",
     "notMeasured": "não medida",
+    "interval": "intervalo de 95%",
     "none": "nenhuma",
     "kinds": { "rate_limited": "limite de taxa", "timeout": "tempo esgotado", "empty": "vazia", "schema_miss": "fora do schema", "other": "outra" },
     "decimal": ",",
