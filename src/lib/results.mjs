@@ -45,8 +45,8 @@ function metricCell(t, m) {
   if (!m) return DASH;
   const { value, target } = m;
   let d = DECIMALS;
-  // a value, or an interval end the verdict may read, that misses its target never prints as the target (0.9996
-  // against 1 is not "1 · target 1")
+  // a value, or an interval end the verdict may read, that misses its target never prints as the target, up to
+  // MAX_DECIMALS (0.9996 against 1 is not "1 · target 1")
   const near = [value, m.interval?.low ?? null, m.interval?.high ?? null].filter((x) => x !== null && x !== target);
   const looksLikeTarget = () => near.some((x) => float(t, x, d) === float(t, target, d));
   while (target !== null && d < MAX_DECIMALS && looksLikeTarget()) d += 1;
