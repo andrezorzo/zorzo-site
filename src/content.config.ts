@@ -98,6 +98,12 @@ const resultsSchema = z.strictObject({
   if (r.metrics.some((m) => (m.target === null) !== (m.passed === null))) {
     ctx.addIssue({ code: "custom", message: "a metric has a target and a verdict, or neither", path: ["metrics"] });
   }
+  if (r.metrics.some((m) => m.interval && m.interval.low > m.interval.high)) {
+    ctx.addIssue({ code: "custom", message: "an interval runs from its low end to its high end", path: ["metrics"] });
+  }
+  if (r.metrics.some((m) => m.interval && (m.value === null || m.target === null))) {
+    ctx.addIssue({ code: "custom", message: "an interval goes only on a measured gated metric", path: ["metrics"] });
+  }
   if (hasDuplicates(r.metrics.map((m) => `${m.name}\u0000${m.lang}`))) ctx.addIssue({ code: "custom", message: "a metric is repeated for one language", path: ["metrics"] });
 });
 

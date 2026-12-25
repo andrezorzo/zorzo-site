@@ -140,6 +140,9 @@ describe("a results file", () => {
     ])],
     ["failed-probe-with-metrics", "a failed probe has no metrics", set("probe", "passed", false)],
     ["interval-with-an-unknown-key", "Unrecognized key: \"mid\"", set("metrics", [{ name: "abstention", lang: "en", value: 0.9, target: 0.9, passed: true, n: 1, interval: { low: 0.2, high: 1, mid: 0.5 } }])],
+    ["interval-ends-reversed", "an interval runs from its low end to its high end", set("metrics", [{ name: "abstention", lang: "en", value: 0.9, target: 0.9, passed: true, n: 1, interval: { low: 0.95, high: 0.2 } }])],
+    ["interval-without-a-value", "an interval goes only on a measured gated metric", set("metrics", [{ name: "abstention", lang: "en", value: null, target: 0.9, passed: false, n: 0, interval: { low: 0.2, high: 0.9 } }])],
+    ["interval-on-a-reported-metric", "an interval goes only on a measured gated metric", set("metrics", [{ name: "recall", lang: "en", value: 0.9, target: null, passed: null, n: 5, interval: { low: 0.2, high: 0.9 } }])],
     ["interval-without-its-high-end", "metrics.0.interval.high: Required", set("metrics", [{ name: "abstention", lang: "en", value: 0.9, target: 0.9, passed: true, n: 1, interval: { low: 0.2 } }])],
     ["probe-call-with-text", "Unrecognized key: \"answer\"", set("probe", "calls", [{ call: "route", lang: "en", answered: true, valid: true, tokens_out: 1, seconds: 0.1, answer: "the text" }])],
   ]) {
