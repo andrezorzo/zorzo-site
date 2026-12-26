@@ -73,6 +73,9 @@ test("only If-None-Match makes a GET conditional", async () => {
     // a malformed If-None-Match is ignored, as if absent, and never reaches R2, which throws on it
     { "If-None-Match": "garbage" },
     { "If-None-Match": '"unterminated' },
+    // separators: a tab is whitespace R2 skips, a no-break space is not
+    { "If-None-Match": `"x",\t"y"` },
+    { "If-None-Match": `"x",\u00a0${etag}` },
   ];
   for (const headers of ignored) {
     const label = JSON.stringify(headers);
@@ -82,7 +85,7 @@ test("only If-None-Match makes a GET conditional", async () => {
   }
   const notModified = await send(MANIFEST_URL, { headers: { "If-None-Match": etag, "If-Match": '"x"', "If-Modified-Since": "garbage" } });
   assert.equal(notModified.status, 304, "the current ETag still answers 304 beside other conditionals");
-  for (const value of [`"another-etag", ${etag}`, `W/${etag}`, "*"]) {
+  for (const value of [`"another-etag", ${etag}`, `"another-etag",\t${etag}`, `W/${etag}`, "*"]) {
     assert.equal((await send(MANIFEST_URL, { headers: { "If-None-Match": value } })).status, 304, value);
   }
 });
@@ -158,4 +161,20 @@ test("a path that isn't a key never reads the bucket", async () => {
     for (const method of ["GET", "HEAD"]) assert.equal((await call(urlPath, recording, method)).status, 404, `${method} ${urlPath}`);
   }
   assert.deepEqual(reads, []);
+});
+
+test("only a well-formed If-None-Match reaches the bucket", async () => {
+  const sent = [];
+  const object = { body: "{}", httpEtag: '"e"', writeHttpMetadata: () => {} };
+  const recording = { get: async (key, options) => { sent.push(options?.onlyIf?.get("If-None-Match") ?? null); return object; } };
+  const conditional = (value) => new Request("https://zorzo.dev.br/data/manifest.json", { headers: { "If-None-Match": value } });
+  // RFC 9110's OWS is space and tab. Any other whitespace JavaScript's \s matches is malformed; of those, a header
+  // value (a byte string) can hold vertical tab, form feed and no-break space.
+  const wellFormed = ['"a", "b"', '"a",\t"b"', '"a" ,"b"', 'W/"a"', "*"];
+  const malformed = ['"a",\u000b"b"', '"a",\u000c"b"', '"a",\u00a0"b"'];
+  for (const value of [...wellFormed, ...malformed]) {
+    const response = await data({ request: conditional(value), env: { DATA: recording } });
+    assert.equal(response.status, 200, JSON.stringify(value));
+  }
+  assert.deepEqual(sent, [...wellFormed, ...malformed.map(() => null)]);
 });

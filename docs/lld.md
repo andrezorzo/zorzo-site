@@ -1006,10 +1006,10 @@ below). How the module does it, in order:
    `/data` and `/data/` included, answers `404` before any bucket call, so a probe or a traversal costs no R2
    read.
 3. `HEAD` calls `DATA.head(key)`; `GET` calls `DATA.get(key)`, with `onlyIf` holding only the request's
-   `If-None-Match`, and only when it is well formed (`*` or a list of entity tags, `IF_NONE_MATCH`), so R2 checks it.
-   Every other conditional header, and a malformed `If-None-Match` (on which R2 throws), is ignored: it never turns
-   a `GET` into a `304` or a `503`. A call that throws, or a missing binding, answers `503`; no object answers
-   `404`.
+   `If-None-Match`, and only when it is well formed (`*` or a list of entity tags with only spaces and tabs
+   around the commas, `IF_NONE_MATCH`), so R2 checks it. Every other conditional header, and a malformed
+   `If-None-Match` (on which R2 may throw), is ignored: it never turns a `GET` into a `304` or a `503`. A call that
+   throws, or a missing binding, answers `503`; no object answers `404`.
 4. The headers: the object's stored HTTP metadata (`writeHttpMetadata`, its `Content-Type`), `ETag` from
    `httpEtag`, `X-Content-Type-Options: nosniff`, and `Cache-Control` by key, `MANIFEST_CACHE` on the manifest and
    `HASHED_CACHE` on a folder's file.

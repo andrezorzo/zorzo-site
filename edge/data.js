@@ -11,9 +11,10 @@ const HASHED_KEY = /^[0-9a-f]{64}\/[a-z0-9_-]+\.json$/;
 // the manifest changes on each activation, so the browser revalidates it on every load; a folder's files never change
 const MANIFEST_CACHE = "no-cache";
 const HASHED_CACHE = "public, max-age=31536000, immutable";
-// If-None-Match as RFC 9110 writes it: `*`, or a list of entity tags (weak or not). R2 throws on anything else.
+// If-None-Match as RFC 9110 writes it: `*`, or a list of entity tags (weak or not), with OWS (space and tab, not
+// JavaScript's wider \s) around the commas. R2 may throw on anything else.
 const ENTITY_TAG = '(?:W/)?"[!#-~\\x80-\\xff]*"';
-const IF_NONE_MATCH = new RegExp(`^\\s*(?:\\*|${ENTITY_TAG}(?:\\s*,\\s*${ENTITY_TAG})*)\\s*$`);
+const IF_NONE_MATCH = new RegExp(`^[ \\t]*(?:\\*|${ENTITY_TAG}(?:[ \\t]*,[ \\t]*${ENTITY_TAG})*)[ \\t]*$`);
 
 const ALLOWED_METHODS = ["GET", "HEAD"];
 const ALLOW = ALLOWED_METHODS.join(", ");
