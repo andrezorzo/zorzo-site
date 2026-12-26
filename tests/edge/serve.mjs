@@ -1,6 +1,9 @@
 // Serves the fixture build behind Pages' local runtime on a fixed port, for Playwright's `edge` project
-// (playwright.config.ts): node tests/edge/serve.mjs PORT. Stops the runtime on SIGINT or SIGTERM.
+// (playwright.config.ts): node tests/edge/serve.mjs PORT. Stops the runtime on SIGINT or SIGTERM. The data bucket is
+// a local copy of demo-data/ in a temporary folder (tests/edge/r2.mjs), so /data/* answers as in production.
 
+import { cleanUp, tempDir } from "../build/helpers.mjs";
+import { seedDemoData } from "./r2.mjs";
 import { startEdge } from "./runtime.mjs";
 
 const port = Number(process.argv[2]);
@@ -17,5 +20,9 @@ for (const signal of ["SIGINT", "SIGTERM"]) {
     process.exit(0);
   });
 }
-edge = await startEdge({ port });
+const persist = tempDir("r2");
+// on any exit, a signal's or a failed start's included; only this folder, since the runtime's backstop owns its own
+process.on("exit", () => cleanUp(persist));
+seedDemoData(persist);
+edge = await startEdge({ port, args: ["--persist-to", persist] });
 console.log(`edge runtime on ${edge.url}`);

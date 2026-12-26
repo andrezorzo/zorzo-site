@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 // AC3 of zorzo-api F05-T02, in the `edge` project: the fixture build behind Pages' local runtime
-// (tests/edge/serve.mjs), where /api and /data answer the edge function's 503. Nothing is intercepted: the page
+// (tests/edge/serve.mjs), where /api answers the edge function's 503. Nothing is intercepted: the page
 // meets the edge as it will in production before the backend is connected.
 
 const OFFLINE = {

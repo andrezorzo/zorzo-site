@@ -1,0 +1,54 @@
+// The edge function's /data/* route (zorzo-api F05-T04): the published data, read from the zorzo-data bucket bound as
+// DATA. What it answers is zorzo-api's docs/lld.md, "Published data"; how it is built, this repository's docs/lld.md,
+// "Edge function".
+
+import { error } from "./error.js";
+
+const PREFIX = "/data/";
+const MANIFEST = "manifest.json";
+// a published folder's file: the folder's SHA-256 in lowercase hex, then a plain .json name
+const HASHED_KEY = /^[0-9a-f]{64}\/[a-z0-9_-]+\.json$/;
+// the manifest changes on each activation, so the browser revalidates it on every load; a folder's files never change
+const MANIFEST_CACHE = "no-cache";
+const HASHED_CACHE = "public, max-age=31536000, immutable";
+
+const ALLOWED_METHODS = ["GET", "HEAD"];
+
+const notFound = () => error(404, "not_found", "No such file.");
+
+/** 405 with `Allow`, for any path under /data: the route exists, only not with that method. */
+function notAllowed() {
+  const response = error(405, "method_not_allowed", "Only GET and HEAD are allowed.");
+  response.headers.set("Allow", ALLOWED_METHODS.join(", "));
+  return response;
+}
+
+/**
+ * Answers a request under /data with the bucket's object at the path's key.
+ * @returns {Promise<Response>}
+ */
+export async function data(context) {
+  const { request, env } = context;
+  if (!ALLOWED_METHODS.includes(request.method)) return notAllowed();
+  const { pathname } = new URL(request.url);
+  const key = pathname.startsWith(PREFIX) ? pathname.slice(PREFIX.length) : "";
+  // checked before any bucket call, so a probe or a traversal costs no R2 read
+  if (key !== MANIFEST && !HASHED_KEY.test(key)) return notFound();
+  // HEAD reads only the metadata. On GET, onlyIf takes the request's headers: an If-None-Match that matches gives
+  // the object without its body.
+  let object;
+  try {
+    object = request.method === "HEAD" ? await env.DATA.head(key) : await env.DATA.get(key, { onlyIf: request.headers });
+  } catch {   // a failed R2 call, or no binding at all
+    return error(503, "unavailable", "The data can't be read right now.");
+  }
+  if (object === null) return notFound();
+  const headers = new Headers();
+  object.writeHttpMetadata(headers);
+  headers.set("ETag", object.httpEtag);
+  headers.set("Cache-Control", key === MANIFEST ? MANIFEST_CACHE : HASHED_CACHE);
+  headers.set("X-Content-Type-Options", "nosniff");
+  if (request.method === "HEAD") return new Response(null, { headers });
+  if (!("body" in object)) return new Response(null, { status: 304, headers });
+  return new Response(object.body, { headers });
+}
