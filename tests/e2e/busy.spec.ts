@@ -1,5 +1,5 @@
 import type { Page, Route } from "@playwright/test";
-import { askQuestion, examples, expect, isAsk, isAskRequest, serveError, serveHealth, stream, test } from "./fixtures";
+import { askQuestion, examples, expect, isAsk, isAskRequest, serveError, serveHealth, serveStream, stream, test } from "./fixtures";
 
 // One question at a time (zorzo-api LLD "Front against the API", "Asking"): while a question runs the box takes no
 // other and shows it is working; every way the question ends frees it.
@@ -70,7 +70,7 @@ const streamEndings: [string, string][] = [
 ];
 for (const [name, body] of streamEndings) {
   test(`${name} frees the box`, async ({ page }) => {
-    await page.route(isAsk, (route) => route.fulfill({ status: 200, contentType: "text/event-stream", body }));
+    await serveStream(page, body);
     await ready(page);
     await askQuestion(page, QUESTION);
     await expect(page.locator("#answer")).toBeVisible();
@@ -79,29 +79,24 @@ for (const [name, body] of streamEndings) {
   });
 }
 
-test("a 422 frees the box with its message", async ({ page }) => {
-  await serveError(page, 422, "invalid_input");
-  await ready(page);
-  await askQuestion(page, QUESTION);
-  await expect(page.locator("#askError")).toBeVisible();
-  await expectFree(page);
-});
-
-test("a second 403 frees the box", async ({ page }) => {
-  await serveError(page, 403, "bot_check_failed");
-  await ready(page);
-  await askQuestion(page, QUESTION);
-  await expect(page.locator("#ansText")).toHaveText("The bot check failed. Reload the page and try again.");
-  await expectFree(page);
-});
-
-test("a 429 frees the box", async ({ page }) => {
-  await serveError(page, 429, "rate_limited", { "Retry-After": "300" });
-  await ready(page);
-  await askQuestion(page, QUESTION);
-  await expect(page.locator("#ansText")).toContainText("5 minutes");
-  await expectFree(page);
-});
+// each refusal frees the box and shows its message
+const statusEndings: [string, (page: Page) => Promise<void>, (page: Page) => Promise<void>][] = [
+  ["a 422 frees the box with its message", (page) => serveError(page, 422, "invalid_input"),
+    (page) => expect(page.locator("#askError")).toBeVisible()],
+  ["a second 403 frees the box", (page) => serveError(page, 403, "bot_check_failed"),
+    (page) => expect(page.locator("#ansText")).toHaveText("The bot check failed. Reload the page and try again.")],
+  ["a 429 frees the box", (page) => serveError(page, 429, "rate_limited", { "Retry-After": "300" }),
+    (page) => expect(page.locator("#ansText")).toContainText("5 minutes")],
+];
+for (const [name, setup, shown] of statusEndings) {
+  test(name, async ({ page }) => {
+    await setup(page);
+    await ready(page);
+    await askQuestion(page, QUESTION);
+    await shown(page);
+    await expectFree(page);
+  });
+}
 
 test("a 503 ends the question, and the offline state keeps the box disabled", async ({ page }) => {
   await ready(page);

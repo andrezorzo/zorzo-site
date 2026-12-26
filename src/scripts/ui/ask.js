@@ -99,7 +99,7 @@ export function startAsk({ scene: brain, stage, ask, published, health, bot }) {
     const onDone = () => { if (!fired) { fired = true; setTimeout(landed); } };
     setTimeout(onDone, flightStart(MAX_TOKENS - 1) + flightDur(MAX_TOKENS - 1) + 300);
     if (!scene) { onDone(); return; }
-    const box = $("q").getBoundingClientRect(), sr = stage.getBoundingClientRect();
+    const box = field.getBoundingClientRect(), sr = stage.getBoundingClientRect();
     const ws = words(question).slice(0, MAX_TOKENS);
     if (!ws.length) { onDone(); return; }
     const hitWords = hits.map((k) => new Set(words(`${chunks[k].heading} ${chunks[k].text}`).map(term)));
@@ -517,14 +517,13 @@ export function startAsk({ scene: brain, stage, ask, published, health, bot }) {
       if (!scene || (!c.length && !r.length)) return;
       try { scene.hold({ cited: c, retrieved: r }); if (impulse) scene.impulse(c[0] ?? r[0], 2); } catch (err) { console.error(err); scene.fail(); }
     };
-    if (drafting) { render(); idle(); holdBrain(false); return; }   // the panel is open: the answer replaces the draft
+    // the box frees once the panel has rendered, even if that throws, then the brain holds the chunks
+    const show = (open, impulse) => { try { if (open) startPanel(question, renewed); render(); } finally { idle(); } holdBrain(impulse); };
+    if (drafting) { show(false, false); return; }   // the panel is open: the answer replaces the draft
     // the answer opens once the tokens land, so the brain lights up first
     flyTokens(question, ks, named, Boolean(blocked), () => {
       if (signal.aborted) return;
-      startPanel(question, renewed);
-      render();
-      idle();
-      holdBrain(true);
+      show(true, true);
     });
   }
   function submit(question) { if (busy) return; field.value = question; run(question); }
@@ -587,11 +586,11 @@ export function startAsk({ scene: brain, stage, ask, published, health, bot }) {
   let phTimer = 0, phIndex = 0;
   function rotatePlaceholder() {
     clearInterval(phTimer); phIndex = 0;
-    const q = $("q"), list = examplesInLang();
-    if (!list.length) { q.placeholder = ""; return; }
-    const set = () => { q.placeholder = list[phIndex++ % list.length].text; };
+    const list = examplesInLang();
+    if (!list.length) { field.placeholder = ""; return; }
+    const set = () => { field.placeholder = list[phIndex++ % list.length].text; };
     set();
-    if (!REDUCED) phTimer = setInterval(() => { if (document.activeElement !== q) set(); }, 3800);
+    if (!REDUCED) phTimer = setInterval(() => { if (document.activeElement !== field) set(); }, 3800);
   }
   rotatePlaceholder();
   fillExamples(exList);
