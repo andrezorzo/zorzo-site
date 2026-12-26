@@ -9,7 +9,9 @@ import { isDeepStrictEqual } from "node:util";
 // answer.sse: claims cite chunk 2 as [1] and chunk 1 as [2]; a removed claim cites chunk 6; retrieval hits 2, 1, 3, 5.
 
 const MAX_TURNS = 20;            // drags before the test gives up (one drag turns the brain about 0.6 rad)
-const DRAG_FROM = [0.88, 0.62];  // a spot of the canvas clear of the brain, the panels and the box (fractions of it)
+// spots of the canvas clear of the brain, the panels and the box (fractions of it), in order of choice: a drag starts
+// and a closing tap lands on the first one nothing covers (an open card may cover one)
+const BARE_SPOTS = [[0.88, 0.62], [0.95, 0.9], [0.95, 0.1], [0.6, 0.95]];
 const TURN_PX = 100;             // one drag's length
 const CARD_EXCERPT_CHARS = 160;   // mirrors hubs.js: the card's text is cut before this many characters
 const HELD = { cited: [1, 2], retrieved: [3, 5] };   // answer.sse's cited chunks and the hits it doesn't cite
@@ -46,6 +48,22 @@ async function askForAnswer(page: Page, question: string) {
   await frames(page, "the answer's four claims, its chunks lit", async () => [await page.locator("#ansText .claim").count(), await held(page)], (got) => isDeepStrictEqual(got, [4, HELD]));
 }
 
+/** The first of BARE_SPOTS where a tap lands on the canvas itself, outside the card. */
+async function bareSpot(page: Page) {
+  const spot = await page.evaluate((spots) => {
+    const scene = document.getElementById("scene")!, r = scene.getBoundingClientRect();
+    const card = document.getElementById("card")!, c = card.hidden ? null : card.getBoundingClientRect();
+    for (const [fx, fy] of spots) {
+      const x = r.left + r.width * fx, y = r.top + r.height * fy;
+      const onCard = c && x >= c.left && x <= c.right && y >= c.top && y <= c.bottom;
+      if (!onCard && document.elementFromPoint(x, y) === scene) return { x, y };
+    }
+    return null;
+  }, BARE_SPOTS);
+  expect(spot, "a spot of bare canvas").not.toBeNull();
+  return spot!;
+}
+
 /**
  * Taps chunk `id`'s point through the scene's own picking and returns the card it opens. A chunk facing away can't be
  * picked, and the idle sway doesn't bring every one round (chunk 3 stays on the far side), so the test turns the
@@ -56,14 +74,13 @@ async function askForAnswer(page: Page, question: string) {
  */
 async function tapChunk(page: Page, id: number, title: string) {
   const card = page.locator("#card");
-  const canvas = (await page.locator("#scene").boundingBox())!;
-  const [x0, y0] = [canvas.x + canvas.width * DRAG_FROM[0], canvas.y + canvas.height * DRAG_FROM[1]];
   const opened = async () => (await card.isVisible()) && (await card.locator("h3").textContent())?.trim() === title;
   // a card left open may cover the point or the drag's start (it would take the drag's press, and the brain would not
-  // turn): a tap on empty canvas closes it
+  // turn): a tap on bare canvas, away from the card, closes it
   const closeCard = async () => {
     if (!(await card.isVisible())) return;
-    await page.mouse.click(x0, y0);
+    const { x, y } = await bareSpot(page);
+    await page.mouse.click(x, y);
     await frames(page, "the card closes", () => card.isHidden());
   };
   await closeCard();   // the card of an earlier tap
@@ -77,6 +94,7 @@ async function tapChunk(page: Page, id: number, title: string) {
       await closeCard();   // the tap picked a hub or another chunk
     }
     expect(turns, `a tap on chunk ${id} opens "${title}" within ${MAX_TURNS} drags`).toBeLessThan(MAX_TURNS);
+    const { x: x0, y: y0 } = await bareSpot(page);
     await page.mouse.move(x0, y0);
     await page.mouse.down();
     await page.mouse.move(x0 - TURN_PX, y0, { steps: 5 });
