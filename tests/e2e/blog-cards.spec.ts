@@ -166,8 +166,8 @@ for (const { width, height } of [DESKTOP, PHONE]) {
       }
     });
 
-    test(`a series page shows its name, its description and its parts as the index's cards, in order, at ${width} px`, async ({ page }) => {
-      for (const lang of LANGS) {
+    for (const lang of LANGS) {
+      test(`a series page shows its name, its description and its parts as the index's cards, in order (${lang}), at ${width} px`, async ({ page }) => {
         const prefix = lang === "pt" ? "/pt" : "";
         const t = STRINGS[lang].blog;
         // the index's cards as read, loaded or not: the comparison below ignores whether a cover loaded
@@ -198,8 +198,8 @@ for (const { width, height } of [DESKTOP, PHONE]) {
           }
           await expectGridFits(page, urlPath);
         }
-      }
-    });
+      });
+    }
 
     test.describe("with a 2x screen", () => {
       test.use({ deviceScaleFactor: SCALE });
