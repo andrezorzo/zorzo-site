@@ -84,14 +84,16 @@ export { expect };
 
 /**
  * Opens the brain card titled `title`, whose label reads `labelText` (by default the title): its label sits next to its
- * point, and tapping the point opens it.
+ * point, and tapping the point opens it. `step` runs at the start of each attempt: on a still page clock it runs a
+ * frame, so a missed tap is tried again on a newly drawn frame, not on the same one.
  */
-export async function openCard(page: Page, title: string, labelText = title) {
+export async function openCard(page: Page, title: string, labelText = title, step?: () => Promise<unknown>) {
   await expect(page.locator("#stage")).toHaveClass(/(^|\s)gl(\s|$)/);
   const label = page.locator("#labels .label", { hasText: new RegExp(`^${labelText}$`) });
   await expect(label).toBeVisible();
   const card = page.locator("#card");
   await expect(async () => {
+    await step?.();
     const box = (await label.boundingBox())!;
     const flipped = await label.evaluate((el) => el.classList.contains("flip"));
     await page.mouse.click(flipped ? box.x + box.width + 8 : box.x - 6, box.y + 8);
@@ -171,9 +173,56 @@ export async function expectNoSidewaysScroll(page: Page, label?: string) {
   expect(scrollWidth, label).toBeLessThanOrEqual(clientWidth);
 }
 
-const CLOCK_LEAD_MS = 1_000;   // pauseAt takes a time ahead of the page's clock, which keeps moving until the call lands
+// A fixed start for a page clock the test drives: before the page loads, so no page timer or frame runs on real time
+const CLOCK_START = new Date("2026-01-01T00:00:00Z").getTime();
+/** One animation frame of a driven page clock. */
+export const FRAME_MS = 16;
 
-/** Stops the page's clock (installed with `page.clock.install()` before the page loaded): the brain holds still. */
-export async function freezeClock(page: Page) {
-  await page.clock.pauseAt(await page.evaluate((lead) => Date.now() + lead, CLOCK_LEAD_MS));
+/**
+ * Starts the page's clock paused, before the page loads: a frame (the brain's turn, its sway, a label's place) or a
+ * timer moves only when the test runs the clock, so the page holds still between the test's steps.
+ */
+export async function stillClock(page: Page) {
+  await page.clock.pauseAt(CLOCK_START);
+}
+
+// The most frames a frame poll runs before it fails: 10 s of page time, far past any wait the tests have (the slowest,
+// the card hiding after a tap on empty canvas, takes 10)
+const MAX_FRAMES = 600;
+
+/**
+ * Runs the still clock one frame at a time, reading `state` after each, until `holds` is true of it (by default, until
+ * the state is `true`); fails after MAX_FRAMES frames, naming `what` and the last state read. Bounded by page time, not
+ * real time, so it is only for state that waits on page time (frames, page timers): a state that waits on the network
+ * (a fetch, a script) is waited for in real time first, with a locator or a response, since frames can run out before
+ * a response lands and move page timers on (a fetch's timeout) while they wait.
+ */
+export async function frames<T>(page: Page, what: string, state: () => Promise<T>, holds: (value: T) => boolean = (value) => value === true) {
+  let last: T | undefined;
+  for (let n = 0; n < MAX_FRAMES; n++) {
+    await page.clock.runFor(FRAME_MS);
+    last = await state();
+    if (holds(last)) return;
+  }
+  throw new Error(`${what}: not reached after ${MAX_FRAMES} frames; last state ${JSON.stringify(last)}`);
+}
+
+/**
+ * Asks `question` on a still page clock and returns its request once the page has sent it. The Turnstile stub's
+ * script comes over the network, so the test waits for it in real time; the stub's token comes on a page timer, so
+ * frames run until the question goes out.
+ */
+export async function sendQuestion(page: Page, question: string) {
+  let sent: Request | undefined;
+  const onRequest = (r: Request) => { if (isAskRequest(r)) sent ??= r; };
+  page.on("request", onRequest);
+  try {
+    await askQuestion(page, question);
+    // the stub itself: `window.turnstile` is the page's #turnstile element until the script replaces it
+    await expect.poll(() => page.evaluate(() => typeof (window as any).turnstile?.execute === "function")).toBe(true);
+    await frames(page, "the question is sent", async () => sent !== undefined);
+  } finally {
+    page.off("request", onRequest);
+  }
+  return sent!;
 }

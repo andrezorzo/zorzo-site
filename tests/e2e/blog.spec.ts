@@ -1,4 +1,4 @@
-import { expect, expectNoSidewaysScroll, freezeClock, indexedPostPaths, openCard, test, withoutWebGL } from "./fixtures";
+import { expect, expectNoSidewaysScroll, FRAME_MS, frames, indexedPostPaths, openCard, stillClock, test, withoutWebGL } from "./fixtures";
 import type { Page } from "@playwright/test";
 
 // The blog (F02-T14, AC3; F05-T01), built by Astro from the fixture rounds (tests/fixtures/rounds) into the site
@@ -8,14 +8,18 @@ import type { Page } from "@playwright/test";
 const FIRST = "2026-12-04-first-round";
 const SECOND = "2026-12-18-second-round";
 
-/** Opens the brain's card with the page clock running, then stops the clock: the brain's sway stops with it, so
- * the card holds still and a real click lands on its link. (The brain is not drawn under reduced motion, so
- * the page clock is the way to freeze it.) */
+/** Opens the brain's card on a still page clock: the brain draws only the frames the test runs, so the card holds
+ * still and a real click lands on its link. (The brain is not drawn under reduced motion, so the page clock is the
+ * way to hold it.) */
 async function openStillCard(page: Page, path: string, title: string, labelText = title) {
-  await page.clock.install();
+  await stillClock(page);
   await page.goto(path);
-  const card = await openCard(page, title, labelText);
-  await freezeClock(page);
+  // the data and the brain's files load over the network; then the first frame draws the brain and places the labels
+  await expect(page.locator("#stage")).toHaveClass(/(^|\s)ready(\s|$)/);
+  await frames(page, "the brain draws", () => page.locator("#stage").evaluate((el) => el.classList.contains("gl")));
+  const card = await openCard(page, title, labelText, () => page.clock.runFor(FRAME_MS));
+  // the frame after the tap shows the card in its place
+  await frames(page, "the card shows", () => card.evaluate((el) => el.classList.contains("is-on")));
   return card;
 }
 
