@@ -6,6 +6,7 @@
 // chains the real middleware, if the repository has one (it exports `onRequest`). A path that _routes.json leaves
 // to the static files never runs it, so the header tells "no Function code ran" from "a Function passed through".
 
+import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { cpSync, existsSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -13,6 +14,10 @@ import { stripVTControlCharacters } from "node:util";
 import { cleanUp, freePort, REMOVE_RETRIES, REMOVE_RETRY_MS, ROOT, tempDir } from "../build/helpers.mjs";
 
 export const PROBE_HEADER = "X-Test-Function";
+/** The repository's wrangler, and the environment every edge test runs it with: no metrics, plain output. */
+export const WRANGLER = path.join(ROOT, "node_modules", ".bin", "wrangler");
+// plain output, so the ready line can be read (Playwright starts its web servers with FORCE_COLOR=1)
+export const WRANGLER_ENV = { ...process.env, WRANGLER_SEND_METRICS: "false", NO_COLOR: "1", FORCE_COLOR: "0" };
 const PROJECT_PARTS = ["functions", "edge", "wrangler.toml"];
 const REAL_FUNCTIONS = "real-functions";   // the probe's copy of functions/, beside it so relative imports resolve
 const START_TIMEOUT_MS = 60_000;
@@ -111,15 +116,14 @@ export async function startEdge({ site = "dist-test", args = [], port } = {}) {
   const inspector = await freePort();
   const url = `http://127.0.0.1:${listen}`;
   child = spawn(
-    path.join(ROOT, "node_modules", ".bin", "wrangler"),
+    WRANGLER,
     // no directory: the runtime reads pages_build_output_dir from wrangler.toml, as production does
     ["pages", "dev", "--ip", "127.0.0.1", "--port", String(listen), "--inspector-port", String(inspector),
       "--show-interactive-dev-session=false", ...args],
     {
       cwd: dir,
       detached: true,   // its own process group, so stop() also ends workerd
-      // plain output, so the ready line can be read (Playwright starts its web servers with FORCE_COLOR=1)
-      env: { ...process.env, WRANGLER_SEND_METRICS: "false", NO_COLOR: "1", FORCE_COLOR: "0" },
+      env: WRANGLER_ENV,
       stdio: ["ignore", "pipe", "pipe"],
     },
   );
@@ -187,4 +191,19 @@ export async function startEdge({ site = "dist-test", args = [], port } = {}) {
     }
     await new Promise((resolve) => setTimeout(resolve, POLL_MS));
   }
+}
+
+/** The body of zorzo-api LLD section 3 "Errors", as the edge function writes it: `trace_id` is always null. */
+export const errorBody = (code, message) => ({ error: { code, message, trace_id: null } });
+
+/**
+ * The answer is `status` with the "Errors" `body`, as JSON, never cached; with `probe`, it also ran Function code
+ * (the probe header, which only an answer through the runtime has).
+ */
+export async function assertError(response, status, body, label, { probe = false } = {}) {
+  assert.equal(response.status, status, label);
+  if (probe) assert.equal(response.headers.get(PROBE_HEADER), "1", `${label} ran Function code`);
+  assert.equal(response.headers.get("content-type"), "application/json", label);
+  assert.equal(response.headers.get("cache-control"), "no-store", label);
+  assert.deepEqual(await response.json(), body, label);
 }

@@ -4,82 +4,74 @@
 // docs/lld.md, "Edge function".
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import path from "node:path";
 import { after, before, test } from "node:test";
 import { data } from "../../edge/data.js";
-import { cleanUp, ROOT, tempDir } from "../build/helpers.mjs";
-import { PROBE_HEADER, startEdge } from "./runtime.mjs";
-import { seedDemoData } from "./r2.mjs";
+import { cleanUp, tempDir } from "../build/helpers.mjs";
+import { assertError, errorBody, PROBE_HEADER, startEdge } from "./runtime.mjs";
+import { demoData, seedDemoData } from "./r2.mjs";
+
+const IMMUTABLE = "public, max-age=31536000, immutable";
+const OTHER_HASH = "f".repeat(64);
+const MANIFEST_URL = "/data/manifest.json";
+const CORPUS_URL = `/data/${demoData().hash}/corpus.json`;
 
 let edge;
 let seeded;
 let persist;
+// one GET of each served file, made once the runtime is up: `{ response, bytes }` by URL
+const got = new Map();
 before(async () => {
   persist = tempDir("r2");
-  seeded = seedDemoData(persist);
+  seeded = await seedDemoData(persist);
   edge = await startEdge({ args: ["--persist-to", persist] });
+  for (const urlPath of [MANIFEST_URL, CORPUS_URL]) {
+    const response = await send(urlPath);
+    got.set(urlPath, { response, bytes: Buffer.from(await response.arrayBuffer()) });
+  }
 });
 after(async () => {
   await edge?.stop();
   if (persist) cleanUp(persist);
 });
 
-const IMMUTABLE = "public, max-age=31536000, immutable";
-const OTHER_HASH = "f".repeat(64);
-const errorBody = (code, message) => ({ error: { code, message, trace_id: null } });
-
-/** The answer is `status` with the "Errors" `body`, as JSON, never cached, from Function code. */
-async function assertError(response, status, body, label) {
-  assert.equal(response.status, status, label);
-  assert.equal(response.headers.get(PROBE_HEADER), "1", `${label} ran Function code`);
-  assert.equal(response.headers.get("content-type"), "application/json", label);
-  assert.equal(response.headers.get("cache-control"), "no-store", label);
-  assert.deepEqual(await response.json(), body, label);
-}
-
 const send = (urlPath, init = {}) => fetch(`${edge.url}${urlPath}`, { redirect: "manual", ...init });
 
-test("the manifest is served from the bucket with no-cache and an ETag", async () => {
-  const response = await send("/data/manifest.json");
-  assert.equal(response.status, 200);
-  assert.equal(response.headers.get(PROBE_HEADER), "1", "ran Function code");
-  assert.equal(response.headers.get("content-type"), "application/json");
-  assert.equal(response.headers.get("cache-control"), "no-cache");
-  assert.equal(response.headers.get("x-content-type-options"), "nosniff");
-  assert.match(response.headers.get("etag") ?? "", /^"[^"]+"$/);
-  assert.equal(await response.text(), seeded.manifest);
+/** A served file's answer: 200 from Function code, stored as JSON, with an ETag, nosniff and `cache`. */
+function assertPublished(response, cache, label) {
+  assert.equal(response.status, 200, label);
+  assert.equal(response.headers.get(PROBE_HEADER), "1", `${label} ran Function code`);
+  assert.equal(response.headers.get("content-type"), "application/json", label);
+  assert.equal(response.headers.get("cache-control"), cache, label);
+  assert.equal(response.headers.get("x-content-type-options"), "nosniff", label);
+  assert.match(response.headers.get("etag") ?? "", /^"[^"]+"$/, label);
+}
+
+test("the manifest is served from the bucket with no-cache and an ETag", () => {
+  const { response, bytes } = got.get(MANIFEST_URL);
+  assertPublished(response, "no-cache", MANIFEST_URL);
+  assert.equal(bytes.toString("utf8"), seeded.manifest);
 });
 
 test("a matching If-None-Match gets 304", async () => {
-  const etag = (await send("/data/manifest.json")).headers.get("etag");
-  const response = await send("/data/manifest.json", { headers: { "If-None-Match": etag } });
+  const etag = got.get(MANIFEST_URL).response.headers.get("etag");
+  const response = await send(MANIFEST_URL, { headers: { "If-None-Match": etag } });
   assert.equal(response.status, 304);
   assert.equal(response.headers.get("etag"), etag);
   assert.equal(response.headers.get("cache-control"), "no-cache");
   assert.equal(await response.text(), "");
 });
 
-test("a hashed file is immutable for a year", async () => {
-  const response = await send(`/data/${seeded.hash}/corpus.json`);
-  assert.equal(response.status, 200);
-  assert.equal(response.headers.get("content-type"), "application/json");
-  assert.equal(response.headers.get("cache-control"), IMMUTABLE);
-  assert.equal(response.headers.get("x-content-type-options"), "nosniff");
-  assert.match(response.headers.get("etag") ?? "", /^"[^"]+"$/);
-  const corpus = readFileSync(path.join(ROOT, "demo-data", seeded.hash, "corpus.json"));
-  assert.ok(Buffer.from(await response.arrayBuffer()).equals(corpus), "the seeded corpus.json's bytes");
+test("a hashed file is immutable for a year", () => {
+  const { response, bytes } = got.get(CORPUS_URL);
+  assertPublished(response, IMMUTABLE, CORPUS_URL);
+  assert.ok(bytes.equals(new Map(seeded.files).get(`${seeded.hash}/corpus.json`)), "the seeded corpus.json's bytes");
 });
 
 test("HEAD answers the headers without a body", async () => {
-  for (const [urlPath, cache] of [["/data/manifest.json", "no-cache"], [`/data/${seeded.hash}/corpus.json`, IMMUTABLE]]) {
-    const got = await send(urlPath);
+  for (const [urlPath, cache] of [[MANIFEST_URL, "no-cache"], [CORPUS_URL, IMMUTABLE]]) {
     const response = await send(urlPath, { method: "HEAD" });
-    assert.equal(response.status, 200, urlPath);
-    for (const name of ["content-type", "etag", "x-content-type-options"]) {
-      assert.equal(response.headers.get(name), got.headers.get(name), `${urlPath} ${name}`);
-    }
-    assert.equal(response.headers.get("cache-control"), cache, urlPath);
+    assertPublished(response, cache, `HEAD ${urlPath}`);
+    assert.equal(response.headers.get("etag"), got.get(urlPath).response.headers.get("etag"), `HEAD ${urlPath}: GET's ETag`);
     assert.equal(await response.text(), "", urlPath);
   }
 });
@@ -101,16 +93,16 @@ test("anything that isn't a published key answers 404", async () => {
     "/data",
     "/data/",
   ];
-  for (const urlPath of paths) await assertError(await send(urlPath), 404, notFound, urlPath);
+  for (const urlPath of paths) await assertError(await send(urlPath), 404, notFound, urlPath, { probe: true });
 });
 
 test("another method answers 405", async () => {
   const notAllowed = errorBody("method_not_allowed", "Only GET and HEAD are allowed.");
   for (const method of ["POST", "PUT", "DELETE"]) {
-    for (const urlPath of ["/data/manifest.json", "/data/x"]) {
+    for (const urlPath of [MANIFEST_URL, "/data/x"]) {
       const response = await send(urlPath, { method, body: method === "DELETE" ? undefined : "{}" });
       assert.equal(response.headers.get("allow"), "GET, HEAD", `${method} ${urlPath}`);
-      await assertError(response, 405, notAllowed, `${method} ${urlPath}`);
+      await assertError(response, 405, notAllowed, `${method} ${urlPath}`, { probe: true });
     }
   }
 });
@@ -118,20 +110,16 @@ test("another method answers 405", async () => {
 // edge/data.js called directly, with a stub in place of the DATA binding: an R2 failure can't be made in the runtime
 const HASHED = `${"a".repeat(64)}/corpus.json`;
 const call = (urlPath, DATA, method = "GET") => data({ request: new Request(`https://zorzo.dev.br${urlPath}`, { method }), env: { DATA } });
-const throwing = { get: async () => { throw new Error("R2 down"); }, head: async () => { throw new Error("R2 down"); } };
+/** A DATA binding whose `get` and `head` both run `fn` with the key. */
+const stub = (fn) => ({ get: async (key) => fn(key), head: async (key) => fn(key) });
 
 test("a bucket error answers 503", async () => {
   const unavailable = errorBody("unavailable", "The data can't be read right now.");
-  const cases = [["throwing", throwing], ["missing", undefined]];
-  for (const [label, binding] of cases) {
+  const throwing = stub(() => { throw new Error("R2 down"); });
+  for (const [label, binding] of [["throwing", throwing], ["missing", undefined]]) {
     for (const method of ["GET", "HEAD"]) {
       for (const urlPath of ["/data/manifest.json", `/data/${HASHED}`]) {
-        const response = await call(urlPath, binding, method);
-        const name = `${label} binding, ${method} ${urlPath}`;
-        assert.equal(response.status, 503, name);
-        assert.equal(response.headers.get("content-type"), "application/json", name);
-        assert.equal(response.headers.get("cache-control"), "no-store", name);
-        assert.deepEqual(await response.json(), unavailable, name);
+        await assertError(await call(urlPath, binding, method), 503, unavailable, `${label} binding, ${method} ${urlPath}`);
       }
     }
   }
@@ -139,7 +127,7 @@ test("a bucket error answers 503", async () => {
 
 test("a path that isn't a key never reads the bucket", async () => {
   const reads = [];
-  const recording = { get: async (key) => { reads.push(key); return null; }, head: async (key) => { reads.push(key); return null; } };
+  const recording = stub((key) => { reads.push(key); return null; });
   for (const urlPath of ["/data", "/data/", "/data/x", "/data/../manifest.json", `/data/${HASHED.toUpperCase()}`, `/data/${HASHED.replace(".json", ".js")}`]) {
     for (const method of ["GET", "HEAD"]) assert.equal((await call(urlPath, recording, method)).status, 404, `${method} ${urlPath}`);
   }

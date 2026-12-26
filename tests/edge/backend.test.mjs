@@ -5,7 +5,7 @@
 
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
-import { startEdge } from "./runtime.mjs";
+import { assertError, errorBody, startEdge } from "./runtime.mjs";
 import { OK, startUpstream } from "./upstream.mjs";
 
 const ACCESS_ID = "test-access-id.access";
@@ -19,7 +19,6 @@ const CHUNK_BYTES = 1000;
 const CACHED_WITHIN_MS = 5_000;
 const POLL_MS = 50;
 const JSON_TYPE = { "Content-Type": "application/json" };
-const errorBody = (code, message) => ({ error: { code, message, trace_id: null } });
 const UNWIRED = errorBody("unavailable", "The backend is not connected yet.");
 
 /** `--binding` args for startEdge: each wins over the same name in wrangler.toml's [vars]. */
@@ -53,14 +52,6 @@ const reply = (status, headers, body) => (request, response) => {
   response.writeHead(status, headers);
   response.end(typeof body === "function" ? body(request) : body);
 };
-
-/** The answer is `status` with the "Errors" `body`, as JSON, never cached. */
-async function assertError(response, status, body, label) {
-  assert.equal(response.status, status, label);
-  assert.equal(response.headers.get("content-type"), "application/json", label);
-  assert.equal(response.headers.get("cache-control"), "no-store", label);
-  assert.deepEqual(await response.json(), body, label);
-}
 
 /** The body as a stream, so fetch sends it chunked, without Content-Length. */
 const chunked = (text) => ({

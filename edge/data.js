@@ -13,13 +13,14 @@ const MANIFEST_CACHE = "no-cache";
 const HASHED_CACHE = "public, max-age=31536000, immutable";
 
 const ALLOWED_METHODS = ["GET", "HEAD"];
+const ALLOW = ALLOWED_METHODS.join(", ");
 
 const notFound = () => error(404, "not_found", "No such file.");
 
 /** 405 with `Allow`, for any path under /data: the route exists, only not with that method. */
 function notAllowed() {
   const response = error(405, "method_not_allowed", "Only GET and HEAD are allowed.");
-  response.headers.set("Allow", ALLOWED_METHODS.join(", "));
+  response.headers.set("Allow", ALLOW);
   return response;
 }
 
@@ -49,6 +50,7 @@ export async function data(context) {
   headers.set("Cache-Control", key === MANIFEST ? MANIFEST_CACHE : HASHED_CACHE);
   headers.set("X-Content-Type-Options", "nosniff");
   if (request.method === "HEAD") return new Response(null, { headers });
+  // R2 answers a GET whose onlyIf precondition failed with the object's metadata and no body
   if (!("body" in object)) return new Response(null, { status: 304, headers });
   return new Response(object.body, { headers });
 }

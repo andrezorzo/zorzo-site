@@ -23,6 +23,6 @@ for (const signal of ["SIGINT", "SIGTERM"]) {
 const persist = tempDir("r2");
 // on any exit, a signal's or a failed start's included; only this folder, since the runtime's backstop owns its own
 process.on("exit", () => cleanUp(persist));
-seedDemoData(persist);
+await seedDemoData(persist);
 edge = await startEdge({ port, args: ["--persist-to", persist] });
 console.log(`edge runtime on ${edge.url}`);

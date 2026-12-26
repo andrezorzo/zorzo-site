@@ -8,13 +8,13 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { after, before, test } from "node:test";
 import { ROOT } from "../build/helpers.mjs";
-import { PROBE_HEADER, startEdge } from "./runtime.mjs";
+import { assertError, errorBody, PROBE_HEADER, startEdge } from "./runtime.mjs";
 
 const SITE = path.join(ROOT, "dist-test");
 const ROUND = "2026-12-04-first-round";
 let SCRIPT;   // a built script of the fixture build, found in before()
 
-const UNAVAILABLE = { error: { code: "unavailable", message: "The backend is not connected yet.", trace_id: null } };
+const UNAVAILABLE = errorBody("unavailable", "The backend is not connected yet.");
 const TRACE = "5d1c2b9a-8d4e-4f6a-b2c1-9e7d5a3b1c0f";
 
 let edge;
@@ -48,13 +48,7 @@ test("the backend prefixes run the edge function and answer 503", async () => {
     [`/dash/t/${TRACE}?lang=pt`],
   ];
   for (const [urlPath, init] of requests) {
-    const response = await get(urlPath, init);
-    const label = `${init?.method ?? "GET"} ${urlPath}`;
-    assert.equal(response.status, 503, label);
-    assert.equal(response.headers.get("content-type"), "application/json", label);
-    assert.equal(response.headers.get("cache-control"), "no-store", label);
-    assert.equal(response.headers.get(PROBE_HEADER), "1", `${label} ran Function code`);
-    assert.deepEqual(await response.json(), UNAVAILABLE, label);
+    await assertError(await get(urlPath, init), 503, UNAVAILABLE, `${init?.method ?? "GET"} ${urlPath}`, { probe: true });
   }
 });
 

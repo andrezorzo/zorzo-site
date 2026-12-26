@@ -1,14 +1,17 @@
-import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 
 // AC2 of zorzo-api F05-T04, in the `edge` project: the fixture build behind Pages' local runtime, with a local
 // zorzo-data bucket seeded with demo-data/ as the ingest publishes it (tests/edge/serve.mjs, tests/edge/r2.mjs).
 // Nothing is intercepted: the page reads its corpus through the edge function's /data/* route, from either language.
 
-const demoManifest = JSON.parse(readFileSync("demo-data/manifest.json", "utf8"));
-const HASH = demoManifest.path.split("/").at(-2);
-const DEMO_CORPUS = JSON.parse(readFileSync(`demo-data/${HASH}/corpus.json`, "utf8"));
-const PUBLISHED = ["/data/manifest.json", `/data/${HASH}/corpus.json`, `/data/${HASH}/examples.json`];
+let HASH: string;
+let DEMO_CORPUS: { chunks: unknown[] };
+let PUBLISHED: string[];
+// imported when the tests run, since r2.mjs is an ES module (import.meta) that the spec's compiled imports can't load
+test.beforeAll(async () => {
+  ({ hash: HASH, corpus: DEMO_CORPUS } = (await import("../edge/r2.mjs")).demoData());
+  PUBLISHED = ["/data/manifest.json", `/data/${HASH}/corpus.json`, `/data/${HASH}/examples.json`];
+});
 
 for (const path of ["/", "/pt/"]) {
   test(`the brain loads the published corpus through the edge function (${path})`, async ({ page }) => {
