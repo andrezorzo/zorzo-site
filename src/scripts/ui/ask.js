@@ -32,7 +32,9 @@ export function startAsk({ scene: brain, stage, ask, published, health, bot }) {
   const citeLine = $("citeLine"), citeDot = $("citeDot"), citeSvg = $("cite");
   const below = $("askBelow"), note = $("askNote"), exList = $("askExamples");   // under the box
   const inputError = $("askError");   // what to fix in the question (422), right under the box
+  const form = $("ask"), field = $("q"), go = $("askGo");
   let current = null;            // AbortController of the question in flight
+  let busy = false;              // a question runs: the box takes no other until it ends (F05-T37)
   let teleOn = false, teleAnchor = [], citeFrom = null, citeK = -1;
   const flights = [];
   // the chunks of the reply on screen (a failure has none): `cited` chunk index → citation number, in citation
@@ -97,7 +99,7 @@ export function startAsk({ scene: brain, stage, ask, published, health, bot }) {
     const onDone = () => { if (!fired) { fired = true; setTimeout(landed); } };
     setTimeout(onDone, flightStart(MAX_TOKENS - 1) + flightDur(MAX_TOKENS - 1) + 300);
     if (!scene) { onDone(); return; }
-    const box = $("q").getBoundingClientRect(), sr = stage.getBoundingClientRect();
+    const box = field.getBoundingClientRect(), sr = stage.getBoundingClientRect();
     const ws = words(question).slice(0, MAX_TOKENS);
     if (!ws.length) { onDone(); return; }
     const hitWords = hits.map((k) => new Set(words(`${chunks[k].heading} ${chunks[k].text}`).map(term)));
@@ -397,7 +399,7 @@ export function startAsk({ scene: brain, stage, ask, published, health, bot }) {
     for (let retried = false; ; retried = true) {
       let token;
       try { token = await bot.token(signal); } catch (err) {
-        if (signal.aborted) throw err;   // a newer question took over: not a bot-check failure
+        if (signal.aborted) throw err;   // a stop: not a bot-check failure
         console.error(err); throw new AskError("bot");
       }
       try { yield* ask(question, { signal, token }); return; } catch (err) {
@@ -410,6 +412,11 @@ export function startAsk({ scene: brain, stage, ask, published, health, bot }) {
   async function run(question) {
     // the last reply stays lit until this question is accepted: a 422 leaves the panel, the brain and the cards as they were
     reset();
+    setBusy(true);
+    // a throw outside the stream's try and show()'s finally would leave the box busy forever
+    try { await answer(question); } catch (err) { idle(); throw err; }
+  }
+  async function answer(question) {
     const controller = new AbortController(), { signal } = controller;
     current = controller;
     const t0 = performance.now();
@@ -471,6 +478,7 @@ export function startAsk({ scene: brain, stage, ask, published, health, bot }) {
     if (failure?.kind === "invalid") {   // nothing to show in the panel: the question itself needs fixing
       hideTele();
       inputError.textContent = t().invalidInput; inputError.hidden = false;
+      idle();
       return;
     }
     // a drafted answer with no checked claim: a failure like any other (warn, trace link, no contact options)
@@ -513,21 +521,39 @@ export function startAsk({ scene: brain, stage, ask, published, health, bot }) {
       if (!scene || (!c.length && !r.length)) return;
       try { scene.hold({ cited: c, retrieved: r }); if (impulse) scene.impulse(c[0] ?? r[0], 2); } catch (err) { console.error(err); scene.fail(); }
     };
-    if (drafting) { render(); holdBrain(false); return; }   // the panel is open: the answer replaces the draft
+    // the box frees once the panel has rendered, even if that throws, then the brain holds the chunks
+    const show = (open, impulse) => { try { if (open) startPanel(question, renewed); render(); } finally { idle(); } holdBrain(impulse); };
+    if (drafting) { show(false, false); return; }   // the panel is open: the answer replaces the draft
     // the answer opens once the tokens land, so the brain lights up first
     flyTokens(question, ks, named, Boolean(blocked), () => {
       if (signal.aborted) return;
-      startPanel(question, renewed);
-      render();
-      holdBrain(true);
+      show(true, true);
     });
   }
-  function submit(question) { $("q").value = question; run(question); }
+  function submit(question) { if (busy) return; field.value = question; run(question); }
 
-  $("ask").addEventListener("submit", (e) => { e.preventDefault(); const q = $("q").value.trim(); if (q) run(q); });
-  $("q").addEventListener("input", () => { inputError.hidden = true; });
-  // the question in flight stops, and its effects with it
-  function reset() { current?.abort(); current = null; clearFlights(); hoverChunk(null, -1); inputError.hidden = true; }
+  form.addEventListener("submit", (e) => { e.preventDefault(); const q = field.value.trim(); if (q && !busy) run(q); });
+  field.addEventListener("input", () => { inputError.hidden = true; });
+  /**
+   * One question at a time (zorzo-api LLD "Front against the API", "Asking"): while one runs the form is busy, the
+   * field read-only (it keeps its text, its focus and a phone's keyboard), the send button disabled and drawn as
+   * working, and the example and suggestion buttons dimmed. Offline keeps the field and the button disabled.
+   */
+  function setBusy(on) {
+    busy = on;
+    if (on && document.activeElement === go) field.focus();   // a keyboard user who sent with the button keeps their place
+    // an ARIA state is "true" or absent: an empty value would read as false
+    const flag = (el, name) => (on ? el.setAttribute(name, "true") : el.removeAttribute(name));
+    form.classList.toggle("is-busy", on); flag(form, "aria-busy");
+    stage.classList.toggle("is-asking", on);
+    field.readOnly = on;
+    go.disabled = on || health.state === "offline";
+    if (on) go.setAttribute("aria-label", go.dataset.answering); else go.removeAttribute("aria-label");
+    stage.querySelectorAll(".ans-examples button, .ans-suggest").forEach((b) => flag(b, "aria-disabled"));
+  }
+  function idle() { if (busy) setBusy(false); }
+  // the question in flight stops, and its effects with it; the box is free again
+  function reset() { current?.abort(); current = null; clearFlights(); hoverChunk(null, -1); inputError.hidden = true; idle(); }
   // the reply's chunks go with its panel (a new question, the panel closed); closing the steps panel keeps them
   function clearReply() { scene?.clearHeld(); if (reply) setReply(null); }
   function hideTele() { teleOn = false; tele.hidden = true; }
@@ -557,7 +583,7 @@ export function startAsk({ scene: brain, stage, ask, published, health, bot }) {
   /* ---- API health: offline disables the box; search-only mode shows a notice before any question */
   function setHealth(state) {
     const off = state === "offline";
-    $("q").disabled = off; $("askGo").disabled = off;
+    field.disabled = off; go.disabled = off || busy;
     stage.classList.toggle("offline", off);   // hides every example list, the answer panel's too
     note.hidden = state === "online";
     note.textContent = off ? t().offline : state === "degraded" ? t().degradedNotice : "";
@@ -565,11 +591,11 @@ export function startAsk({ scene: brain, stage, ask, published, health, bot }) {
   let phTimer = 0, phIndex = 0;
   function rotatePlaceholder() {
     clearInterval(phTimer); phIndex = 0;
-    const q = $("q"), list = examplesInLang();
-    if (!list.length) { q.placeholder = ""; return; }
-    const set = () => { q.placeholder = list[phIndex++ % list.length].text; };
+    const list = examplesInLang();
+    if (!list.length) { field.placeholder = ""; return; }
+    const set = () => { field.placeholder = list[phIndex++ % list.length].text; };
     set();
-    if (!REDUCED) phTimer = setInterval(() => { if (document.activeElement !== q) set(); }, 3800);
+    if (!REDUCED) phTimer = setInterval(() => { if (document.activeElement !== field) set(); }, 3800);
   }
   rotatePlaceholder();
   fillExamples(exList);

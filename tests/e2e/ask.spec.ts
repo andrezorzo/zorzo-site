@@ -19,7 +19,7 @@ test("asks the API and reads the stream", async ({ page }) => {
   await expect(page.locator("#ansSources .src")).toHaveCount(6);
 });
 
-test("a new question cancels the current one", async ({ page }) => {
+test("a stop cancels the question in flight", async ({ page }) => {
   let first = true;
   await page.route(isAsk, (route) => {
     if (first) { first = false; return; }   // the first stream never answers: it stays open
@@ -31,8 +31,9 @@ test("a new question cancels the current one", async ({ page }) => {
   const sent = page.waitForRequest(isAskRequest);
   await askQuestion(page, "Which cloud services does he use?");
   await sent;
-  await askQuestion(page, "zebra quantum lasagna");
+  await page.locator("#teleClose").click();   // the steps panel's ×
   expect((await aborted).postDataJSON().q).toBe("Which cloud services does he use?");
+  await askQuestion(page, "zebra quantum lasagna");
   await expect(page.locator("#ansQ")).toHaveText("zebra quantum lasagna");
   await expect(page.locator("#ansText")).toContainText(/No matching sources|Nenhuma fonte/);
   await expect(page.locator("#ansSources .src")).toHaveCount(0);

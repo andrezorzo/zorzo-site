@@ -84,17 +84,18 @@ test("sends a fresh token with each question", async ({ page }) => {
   expect(scriptLoads).toBe(1);
 });
 
-test("a second question while the first waits for its token gets the token", async ({ page }) => {
-  // challenges answer only when the test releases them, after both questions are asked
+test("a question waiting for its token holds the box", async ({ page }) => {
+  // challenges answer only when the test releases them, after the second question is tried
   await page.addInitScript(() => { (window as any).__turnstile = "held"; });
   const sent: string[] = [];
   page.on("request", (r) => { if (isAskRequest(r)) sent.push(r.postDataJSON().q); });
   await page.goto("/");
   await expect(page.locator("#stage")).toHaveClass(/ready/);
   await askQuestion(page, "Which cloud services does he use?");
-  await askQuestion(page, "Has he led a migration?");
+  await expect(page.locator("#ask")).toHaveAttribute("aria-busy", "true");
+  await page.locator("#q").press("Enter");   // a second Enter while the first waits: ignored (F05-T37)
   await page.evaluate(() => (window as any).__releaseTurnstile());
-  await expect(page.locator("#ansQ")).toHaveText("Has he led a migration?");
+  await expect(page.locator("#ansQ")).toHaveText("Which cloud services does he use?");
   await expect(page.locator("#ansSources .src")).toHaveCount(6);
-  expect(sent).toEqual(["Has he led a migration?"]);   // the replaced question never went out
+  expect(sent).toEqual(["Which cloud services does he use?"]);
 });
