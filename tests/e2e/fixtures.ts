@@ -186,11 +186,21 @@ export async function stillClock(page: Page) {
   await page.clock.pauseAt(CLOCK_START);
 }
 
+// The most frames a frame poll runs before it fails: 10 s of page time, far past any wait the tests have (the slowest,
+// the card hiding after a tap on empty canvas, takes 10)
+const MAX_FRAMES = 600;
+
 /**
- * Polls `state` one frame at a time on a still clock: each poll runs one frame, then reads the state, until the
- * matcher that follows holds (`await frames(page, () => …).toBe(true)`).
+ * Runs the still clock one frame at a time, reading `state` after each, until `holds` is true of it (by default, until
+ * the state is `true`); fails after MAX_FRAMES frames, naming `what` and the last state read. Bounded by page time, not
+ * real time: a slow machine takes longer, it doesn't fail sooner.
  */
-export const frames = <T>(page: Page, state: () => Promise<T>) => expect.poll(async () => {
-  await page.clock.runFor(FRAME_MS);
-  return state();
-}, { intervals: [0] });
+export async function frames<T>(page: Page, what: string, state: () => Promise<T>, holds: (value: T) => boolean = (value) => value === true) {
+  let last: T | undefined;
+  for (let n = 0; n < MAX_FRAMES; n++) {
+    await page.clock.runFor(FRAME_MS);
+    last = await state();
+    if (holds(last)) return;
+  }
+  throw new Error(`${what}: not reached after ${MAX_FRAMES} frames; last state ${JSON.stringify(last)}`);
+}

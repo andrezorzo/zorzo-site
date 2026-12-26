@@ -1,4 +1,5 @@
 import { askQuestion, corpus, expect, FRAME_MS, frames, serveError, serveStream, stillClock, stream, test, type Page } from "./fixtures";
+import { isDeepStrictEqual } from "node:util";
 
 // F05-T10, AC3: after an answer, a lit point is a chunk of that answer, a cited chunk looks apart from one retrieved
 // but not cited, and tapping any chunk's point says what it is and how it relates to the answer, or that it isn't
@@ -31,13 +32,13 @@ const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 
 async function openBrain(page: Page, path: string) {
   await stillClock(page);
   await page.goto(`${path}?debug`);
-  await frames(page, () => page.locator("#stage").evaluate((el) => el.classList.contains("gl") && el.classList.contains("ready"))).toBe(true);
+  await frames(page, "the brain draws", () => page.locator("#stage").evaluate((el) => el.classList.contains("gl") && el.classList.contains("ready")));
 }
 
 /** Asks `question` and runs frames until the answer's four claims show and the brain holds its chunks lit. */
 async function askForAnswer(page: Page, question: string) {
   await askQuestion(page, question);
-  await frames(page, async () => [await page.locator("#ansText .claim").count(), await held(page)]).toEqual([4, HELD]);
+  await frames(page, "the answer's four claims, its chunks lit", async () => [await page.locator("#ansText .claim").count(), await held(page)], (got) => isDeepStrictEqual(got, [4, HELD]));
 }
 
 /**
@@ -57,7 +58,7 @@ async function tapChunk(page: Page, id: number, title: string) {
     // the card of an earlier tap may cover the point: a tap on empty canvas closes it
     if (await card.isVisible()) {
       await page.mouse.click(x0, y0);
-      await frames(page, () => card.isHidden()).toBe(true);
+      await frames(page, "the card closes", () => card.isHidden());
     }
     // the point faces the viewer with nothing over it (the steps panel may be): tap it, and the next frame shows the card
     if (await tappable(page, id)) {
@@ -149,7 +150,7 @@ test("a refused question leaves the last answer lit", async ({ page }) => {
 
   await serveError(page, 422, "invalid_input");
   await askQuestion(page, "x".repeat(10));
-  await frames(page, () => page.locator("#askError").isVisible()).toBe(true);
+  await frames(page, "the refusal shows", () => page.locator("#askError").isVisible());
   await expect(page.locator("#ansText .claim")).toHaveCount(4);
   expect(await held(page)).toEqual(HELD);
 });

@@ -15,10 +15,10 @@ async function openStillCard(page: Page, path: string, title: string, labelText 
   await stillClock(page);
   await page.goto(path);
   // the first frame draws the brain and places the labels
-  await frames(page, () => page.locator("#stage").evaluate((el) => el.classList.contains("gl"))).toBe(true);
+  await frames(page, "the brain draws", () => page.locator("#stage").evaluate((el) => el.classList.contains("gl")));
   const card = await openCard(page, title, labelText, () => page.clock.runFor(FRAME_MS));
   // the frame after the tap shows the card in its place
-  await frames(page, () => card.evaluate((el) => el.classList.contains("is-on"))).toBe(true);
+  await frames(page, "the card shows", () => card.evaluate((el) => el.classList.contains("is-on")));
   return card;
 }
 
