@@ -218,7 +218,8 @@ export async function sendQuestion(page: Page, question: string) {
   page.on("request", onRequest);
   try {
     await askQuestion(page, question);
-    await expect.poll(() => page.evaluate(() => "turnstile" in window)).toBe(true);
+    // the stub itself: `window.turnstile` is the page's #turnstile element until the script replaces it
+    await expect.poll(() => page.evaluate(() => typeof (window as any).turnstile?.execute === "function")).toBe(true);
     await frames(page, "the question is sent", async () => sent !== undefined);
   } finally {
     page.off("request", onRequest);
