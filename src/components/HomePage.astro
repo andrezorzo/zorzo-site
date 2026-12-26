@@ -83,7 +83,7 @@ const photoUrl = avatar.srcSet.values.find(({ descriptor }) => descriptor === "2
       <label class="sr-only" for="q" id="qLabel">{t.hero.askLabel}</label>
       <span aria-hidden="true">&gt;</span>
       <input id="q" type="text" aria-describedby="askPrivacy" maxlength="500" enterkeyhint="search" spellcheck="false">
-      <button type="submit" id="askGo" title={t.hero.send}>↵</button>
+      <button type="submit" id="askGo" title={t.hero.send} data-answering={t.hero.answering}>↵</button>
     </form>
     <div class="ask-below" id="askBelow">
       <p class="ask-note ask-error" id="askError" role="alert" hidden></p>

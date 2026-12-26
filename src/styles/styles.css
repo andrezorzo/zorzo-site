@@ -83,6 +83,22 @@ html { scroll-behavior: smooth; }
 .ask button:hover { color: var(--mint-hi); }
 .ask:has(input:disabled) { opacity: .55; }
 .ask input:disabled, .ask button:disabled { cursor: not-allowed; }
+/* a question runs (F05-T37): the border turns mint and breathes, and the ↵ gives way to a spinning ring, where the
+   visitor just typed; the example and suggestion buttons are dimmed, since they take no question until it ends */
+.ask.is-busy { border-color: var(--mint); animation: ask-breathe 1.6s ease-in-out infinite; }
+.ask.is-busy input { cursor: progress; }
+.ask button { position: relative; }
+.ask.is-busy button, .ask.is-busy button:hover { color: transparent; cursor: progress; }
+.ask.is-busy button::after {
+  content: ""; position: absolute; left: 50%; top: 50%; width: 16px; height: 16px; margin: -8px 0 0 -8px;
+  border: 2px solid rgba(159, 225, 203, .25); border-top-color: var(--mint); border-radius: 50%;
+  animation: ask-spin .8s linear infinite;
+}
+@keyframes ask-breathe { 50% { border-color: rgba(159, 225, 203, .35); } }
+@keyframes ask-spin { to { transform: rotate(1turn); } }
+@media (prefers-reduced-motion: reduce) { .ask.is-busy, .ask.is-busy button::after { animation: none; } }
+.stage.is-asking .ans-examples button, .stage.is-asking .ans-suggest { opacity: .45; cursor: not-allowed; }
+.stage.is-asking .ans-examples button:hover, .stage.is-asking .ans-suggest:hover { color: var(--mint-hi); }
 
 /* under the prompt: the health notice and the example questions; the prompt, the intro and the hub links sit
    above them by their height (--ex, measured in ui/ask.js), kept while an answer is open so nothing jumps */
