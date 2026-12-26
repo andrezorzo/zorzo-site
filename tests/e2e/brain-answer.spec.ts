@@ -9,8 +9,9 @@ import { isDeepStrictEqual } from "node:util";
 // answer.sse: claims cite chunk 2 as [1] and chunk 1 as [2]; a removed claim cites chunk 6; retrieval hits 2, 1, 3, 5.
 
 const MAX_TURNS = 20;            // drags before the test gives up (one drag turns the brain about 0.6 rad)
-// spots of the canvas clear of the brain, the panels and the box (fractions of it), in order of choice: a drag starts
-// and a closing tap lands on the first one nothing covers (an open card may cover one)
+// spots of the canvas away from the brain, the panels and the box (fractions of it), in order of choice: a drag starts
+// and a closing tap lands on the first one that nothing covers (an open card may) and the scene picks nothing at (the
+// brain turned by drags may bring a hub or a chunk near one)
 const BARE_SPOTS = [[0.88, 0.62], [0.95, 0.9], [0.95, 0.1], [0.6, 0.95]];
 const TURN_PX = 100;             // one drag's length
 const CARD_EXCERPT_CHARS = 160;   // mirrors hubs.js: the card's text is cut before this many characters
@@ -48,20 +49,26 @@ async function askForAnswer(page: Page, question: string) {
   await frames(page, "the answer's four claims, its chunks lit", async () => [await page.locator("#ansText .claim").count(), await held(page)], (got) => isDeepStrictEqual(got, [4, HELD]));
 }
 
-/** The first of BARE_SPOTS where a tap lands on the canvas itself, outside the card. */
+/**
+ * The first of BARE_SPOTS where a tap lands on the canvas itself, outside the card, and picks nothing. The scene's own
+ * pick decides: the pointer moves onto the spot (no frame runs) and the canvas's cursor shows what the pick found
+ * there ("pointer" on a hub or a chunk). Hovering a hub opens its card: the caller closes any card left open.
+ */
 async function bareSpot(page: Page) {
-  const spot = await page.evaluate((spots) => {
-    const scene = document.getElementById("scene")!, r = scene.getBoundingClientRect();
-    const card = document.getElementById("card")!, c = card.hidden ? null : card.getBoundingClientRect();
-    for (const [fx, fy] of spots) {
+  const scene = page.locator("#scene");
+  for (const [fx, fy] of BARE_SPOTS) {
+    const spot = await page.evaluate(([fx, fy]) => {
+      const scene = document.getElementById("scene")!, r = scene.getBoundingClientRect();
+      const card = document.getElementById("card")!, c = card.hidden ? null : card.getBoundingClientRect();
       const x = r.left + r.width * fx, y = r.top + r.height * fy;
       const onCard = c && x >= c.left && x <= c.right && y >= c.top && y <= c.bottom;
-      if (!onCard && document.elementFromPoint(x, y) === scene) return { x, y };
-    }
-    return null;
-  }, BARE_SPOTS);
-  expect(spot, "a spot of bare canvas").not.toBeNull();
-  return spot!;
+      return !onCard && document.elementFromPoint(x, y) === scene ? { x, y } : null;
+    }, [fx, fy]);
+    if (!spot) continue;
+    await page.mouse.move(spot.x, spot.y);
+    if ((await scene.evaluate((el) => el.style.cursor)) !== "pointer") return spot;
+  }
+  throw new Error("no spot of bare canvas: each is covered or near a point the scene picks");
 }
 
 /**
@@ -77,9 +84,9 @@ async function tapChunk(page: Page, id: number, title: string) {
   const opened = async () => (await card.isVisible()) && (await card.locator("h3").textContent())?.trim() === title;
   // a card left open may cover the point or the drag's start (it would take the drag's press, and the brain would not
   // turn): a tap on bare canvas, away from the card, closes it
-  const closeCard = async () => {
+  const closeCard = async (spot?: { x: number; y: number }) => {
     if (!(await card.isVisible())) return;
-    const { x, y } = await bareSpot(page);
+    const { x, y } = spot ?? await bareSpot(page);
     await page.mouse.click(x, y);
     await frames(page, "the card closes", () => card.isHidden());
   };
@@ -94,7 +101,9 @@ async function tapChunk(page: Page, id: number, title: string) {
       await closeCard();   // the tap picked a hub or another chunk
     }
     expect(turns, `a tap on chunk ${id} opens "${title}" within ${MAX_TURNS} drags`).toBeLessThan(MAX_TURNS);
-    const { x: x0, y: y0 } = await bareSpot(page);
+    const start = await bareSpot(page);
+    await closeCard(start);   // a hub the search for the spot hovered opened its card
+    const { x: x0, y: y0 } = start;
     await page.mouse.move(x0, y0);
     await page.mouse.down();
     await page.mouse.move(x0 - TURN_PX, y0, { steps: 5 });
