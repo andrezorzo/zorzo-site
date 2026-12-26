@@ -54,18 +54,22 @@ async function tapChunk(page: Page, id: number, title: string) {
   const canvas = (await page.locator("#scene").boundingBox())!;
   const [x0, y0] = [canvas.x + canvas.width * DRAG_FROM[0], canvas.y + canvas.height * DRAG_FROM[1]];
   const opened = async () => (await card.isVisible()) && (await card.locator("h3").textContent())?.trim() === title;
+  // a card left open may cover the point or the drag's start (it would take the drag's press, and the brain would not
+  // turn): a tap on empty canvas closes it
+  const closeCard = async () => {
+    if (!(await card.isVisible())) return;
+    await page.mouse.click(x0, y0);
+    await frames(page, "the card closes", () => card.isHidden());
+  };
+  await closeCard();   // the card of an earlier tap
   for (let turns = 0; ; turns++) {
-    // the card of an earlier tap may cover the point: a tap on empty canvas closes it
-    if (await card.isVisible()) {
-      await page.mouse.click(x0, y0);
-      await frames(page, "the card closes", () => card.isHidden());
-    }
     // the point faces the viewer with nothing over it (the steps panel may be): tap it, and the next frame shows the card
     if (await tappable(page, id)) {
       const p = await point(page, id);
       await page.mouse.click(p.x, p.y);
       await page.clock.runFor(FRAME_MS);
       if (await opened()) return card;
+      await closeCard();   // the tap picked a hub or another chunk
     }
     expect(turns, `a tap on chunk ${id} opens "${title}" within ${MAX_TURNS} drags`).toBeLessThan(MAX_TURNS);
     await page.mouse.move(x0, y0);
