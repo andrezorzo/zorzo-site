@@ -1,6 +1,6 @@
 # LLD — zorzo.dev.br (zorzo-site)
 
-2026-12-23 · André de Castro Zorzo · Status: draft
+2026-12-26 · André de Castro Zorzo · Status: draft
 
 Scope: how the static front is built and how it renders, including the 3D brain. What the system does, the
 API contract and how the front behaves against the API live in zorzo-api: `docs/lld.md`, section "8. Client",
@@ -497,7 +497,8 @@ Situation: existing.
 
 Situation: existing.
 
-- **Production:** the front reads `/data/manifest.json` and the folder it names, published by the ingest.
+- **Production:** the front reads `/data/manifest.json` and the folder it names, published by the ingest to the
+  data bucket and served by the edge function (section 9 "Edge function", "Data route").
   Without it (before the first publish, or a failed request) the corpus is empty: the brain has no chunk
   points and every question finds no sources, but the page works. `data/` and `demo-data/` are not part of the
   build.
@@ -949,8 +950,9 @@ this code, are in zorzo-api `docs/lld.md`, "Published data", "Corpus posts on th
 
 ## 9. Edge function
 
-Situation: existing (F05-T02; backend routes F05-T03). What the edge answers is zorzo-api's: `docs/lld.md`, section 3 "Security" (edge
-access) and section "Errors" for the body. This section is how this repository builds and tests it.
+Situation: existing (F05-T02; backend routes F05-T03; data route F05-T04). What the edge answers is zorzo-api's:
+`docs/lld.md`, section 3 "Security" (edge access), section "Errors" for the body and section 5 "Published data"
+("Serving `/data/*`"). This section is how this repository builds and tests it.
 
 **Structure.**
 
@@ -960,12 +962,11 @@ access) and section "Errors" for the body. This section is how this repository b
 - The logic lives in `edge/`, outside `functions/`, so the tests and later tasks import it without Pages taking
   it for a route; the Functions bundle follows the imports.
 - Situation: existing. `api` and `dash` export `backend` from `edge/backend.js` (below, "Backend routes").
-- Situation: existing. `data` exports `unwired` from `edge/unwired.js`, which answers every method and path
-  `503`, `Content-Type: application/json`, the "Errors" body with code `unavailable` and `trace_id` null, and
-  `Cache-Control: no-store`. The front reads that as offline and an empty corpus, with no change to it.
-  `edge/backend.js` answers the same off its host or without the Access token. Both build the "Errors" body
-  with `error(status, code, message)` from `edge/error.js`.
-- Situation: planned. zorzo-api F05-T04 points `data` at `edge/data.js`.
+- Situation: existing. `data` exports `data` from `edge/data.js` (below, "Data route").
+- `edge/unwired.js` answers `503`, `Content-Type: application/json`, the "Errors" body with code `unavailable`
+  and `trace_id` null, and `Cache-Control: no-store`; `edge/backend.js` returns it off its host or without the
+  Access token, and the front reads it as offline. Every module builds the "Errors" body with
+  `error(status, code, message)` from `edge/error.js`.
 - There is no `functions/_middleware.js`. A rule for every Function route goes there.
 
 **Backend routes** (`edge/backend.js`, `backend(context) → Promise<Response>`). What is forwarded, refused and
@@ -995,6 +996,26 @@ module does it, in order:
    `Cache-Control` (`PER_VISITOR_DIRECTIVES`), or a `Vary` on anything but `Accept-Encoding`. With its
    `Set-Cookie` gone (step 7), these are what still mark it.
 
+**Data route** (`edge/data.js`, `data(context) → Promise<Response>`). The keys, answers and headers are zorzo-api
+`docs/lld.md`, section 5 "Published data" ("Serving `/data/*`"); the bucket is bound as `DATA` (`wrangler.toml`,
+below). How the module does it, in order:
+
+1. A method other than `GET` and `HEAD` answers `405` with `Allow: GET, HEAD`, on any path under `/data`.
+2. The key is the path after `/data/`, matched as the URL holds it (percent-encoded, case kept) against
+   `manifest.json` and `HASHED_KEY` (64 lowercase hex, `/`, a `[a-z0-9_-]+.json` name). Anything else, bare
+   `/data` and `/data/` included, answers `404` before any bucket call, so a probe or a traversal costs no R2
+   read.
+3. `HEAD` calls `DATA.head(key)`; `GET` calls `DATA.get(key, { onlyIf: request.headers })`, so R2 checks
+   `If-None-Match`. A call that throws, or a missing binding, answers `503`; no object answers `404`.
+4. The headers: the object's stored HTTP metadata (`writeHttpMetadata`, its `Content-Type`), `ETag` from
+   `httpEtag`, `X-Content-Type-Options: nosniff`, and `Cache-Control` by key, `MANIFEST_CACHE` on the manifest and
+   `HASHED_CACHE` on a folder's file.
+5. `HEAD` answers `200` with those headers and no body. A `GET` whose object came back without a body (the
+   precondition failed) answers `304` with the same headers; otherwise `200` with the object's body, streamed.
+
+No edge cache: the hashed files are cached by the browser (zorzo-api F05-T04 plan, "`/data/*` in the edge
+function").
+
 No library: Hono's proxy helper forwards every header unless told otherwise and has no body cap or cache
 (zorzo-api F05-T03 plan, "Libraries before our code").
 
@@ -1021,7 +1042,8 @@ so the tests run with production's settings: `name = "zorzo-site"`, `pages_build
 `compatibility_date = "2026-11-23"`. With `pages_build_output_dir` set, the file is the source of truth for the
 fields it holds, which the dashboard then only shows. Its `[vars]` hold `SITE_HOST` and `BACKEND_ORIGIN` (values
 in zorzo-api `docs/lld.md`, section 9 "Values and configuration"); `ACCESS_CLIENT_ID` and `ACCESS_CLIENT_SECRET` are the Pages project's
-production secrets, never in the file (zorzo-api F05-T03). `.node-version` (`24`, the CI's Node) sets the Node of the
+production secrets, never in the file (zorzo-api F05-T03). Its `[[r2_buckets]]` binds `DATA` to the bucket
+`zorzo-data`, at the top level, so previews serve the same public data (zorzo-api F05-T04). `.node-version` (`24`, the CI's Node) sets the Node of the
 Pages build.
 
 **The test seam** (`tests/edge/runtime.mjs`, `startEdge({ site = "dist-test", args = [], port })`):
@@ -1044,8 +1066,14 @@ prefix (bare included) and each kind of static path, and checks the status, the 
 body (a static answer is byte for byte the built file). Its `503` on `/api` and `/dash` comes from the host rule,
 since `127.0.0.1` isn't the file's `SITE_HOST`. `tests/edge/backend.test.mjs` runs the backend routes against
 `tests/edge/upstream.mjs`, a fake upstream on `127.0.0.1` that records each request whole and answers what the test
-scripts, a stream included; the last test stops it, so its closed port stands for a Tunnel that can't be reached. `tests/edge/serve.mjs` serves the same runtime on port
-4175 for Playwright's `edge` project, which runs only `tests/e2e/edge-*.spec.ts`, with nothing intercepted.
+scripts, a stream included; the last test stops it, so its closed port stands for a Tunnel that can't be reached.
+`tests/edge/data.test.mjs` runs the data route against a local bucket: `tests/edge/r2.mjs` writes objects with
+`wrangler r2 object put --local --persist-to DIR` (`seedBucket`; `seedDemoData` puts `demo-data/`'s files under
+their hash, then its manifest with `path` set to `data/<hash>/`, as the ingest publishes it), and the runtime gets
+the same `--persist-to DIR`, whose `v3/` root both commands share. A bucket error can't be made in the runtime, so
+its case calls `edge/data.js` with a stub binding. `tests/edge/serve.mjs` seeds that copy of `demo-data/` into a
+temporary folder and serves the same runtime on port 4175 for Playwright's `edge` project, which runs only
+`tests/e2e/edge-*.spec.ts`, with nothing intercepted.
 
 **Deploy.** Pages builds the site from this repository with `npm run fetch-api && ZORZO_API_DIR=.zorzo-api npm run
 build` and serves `dist/`, with the edge function above. The Pages project and its records are in zorzo-api
