@@ -37,8 +37,7 @@ async function openBrain(page: Page, path: string) {
 /** Asks `question` and runs frames until the answer's four claims show and the brain holds its chunks lit. */
 async function askForAnswer(page: Page, question: string) {
   await askQuestion(page, question);
-  await frames(page, () => page.locator("#ansText .claim").count()).toBe(4);
-  await frames(page, () => held(page)).toEqual(HELD);
+  await frames(page, async () => [await page.locator("#ansText .claim").count(), await held(page)]).toEqual([4, HELD]);
 }
 
 /**

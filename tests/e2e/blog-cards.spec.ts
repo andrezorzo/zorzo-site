@@ -115,7 +115,7 @@ async function scrollThrough(page: Page) {
   for (let i = 0, n = await images.count(); i < n; i++) {
     const img = images.nth(i);
     await img.scrollIntoViewIfNeeded();
-    await expect.poll(() => img.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth > 0)).toBe(true);
+    await img.evaluate((el: HTMLImageElement) => el.decode());   // resolves once the image has loaded, rejects if it can't
   }
 }
 

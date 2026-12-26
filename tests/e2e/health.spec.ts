@@ -1,4 +1,4 @@
-import { askQuestion, expect, healthy, isAsk, isHealth, serveHealth, test } from "./fixtures";
+import { askQuestion, expect, healthy, isAsk, isHealth, serveHealth, stillClock, test } from "./fixtures";
 
 // AC4: GET /api/healthz drives the online, degraded and offline states (zorzo-api LLD "Front against the API",
 // "Health"); offline disables the box and recovers by itself every HEALTH_POLL_INTERVAL (30 s).
@@ -10,8 +10,7 @@ test("goes offline and recovers by itself", async ({ page }) => {
   // kept running would let a slow machine reach the interval before the "not yet" check. pauseAt alone, not
   // install then pauseAt: the installed clock runs between the two calls and pauseAt can't move it back.
   // fastForward, not runFor: runFor would also play every animation frame of the brain.
-  const start = new Date("2026-01-01T00:00:00Z").getTime();
-  await page.clock.pauseAt(start);
+  await stillClock(page);
   // Health checks counted in the page, when fetch is called: a check the timer starts inside fastForward has
   // already counted when fastForward returns, so "no check yet" is a fact, not a race with the request.
   await page.addInitScript(() => {
