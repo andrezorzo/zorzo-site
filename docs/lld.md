@@ -250,7 +250,7 @@ LLD "Front against the API"; how this code does it:
   wait in words); `offline` (a status in `OFFLINE_STATUS`, `502`, `503`, `504`, `524` and `530`, the list and who
   answers each in zorzo-api LLD "Front against the API", or no network; it also sets the page offline), `dropped` (the stream ended before `done`), `failed` (any other status,
   a frame that isn't JSON, or an `error` event, with the trace id of the `done` after it, which the
-  interface links). An abort (a new question) throws the browser's `AbortError`, which the interface ignores.
+  interface links). An abort (a stop) throws the browser's `AbortError`, which the interface ignores.
 - `ui/health.js` starts on boot, before the data loads; the box subscribes to its state.
 - **Bot check:** `ui/turnstile.js` renders Cloudflare's invisible widget in `execute` mode on the first focus,
   key or pointer press on the box or the examples, and fetches a token ahead. Each question takes the token,
@@ -275,7 +275,23 @@ LLD "Front against the API"; how this code does it:
 - A hit whose chunk isn't in the loaded corpus (a version activated after the page loaded) shows as a
   passage by the title the stream sends, with no text, link or brain point.
 
-**Answer panel.** What each event does is in zorzo-api's LLD, "Front against the API"; how it is drawn:
+**The box while a question runs** (F05-T37). One question at a time (zorzo-api LLD "Front against the API",
+"Asking"); how the box does it:
+
+- From the question's start (before the bot-check token) until it ends, the box is busy: the form has
+  `aria-busy="true"` and `is-busy`, the field is `readOnly` (not `disabled`: it keeps its text, its focus and a
+  phone's keyboard), the send button is `disabled`, and the stage has `is-asking`, which dims the example buttons
+  (under the box and in the panel) and the suggestion and marks them `aria-disabled="true"`. A submit, an example
+  or a suggestion while busy is ignored.
+- The working sign sits on the box, where the visitor just typed: the button's `↵` gives way to a spinning mint
+  ring, its accessible name becomes `hero.answering` ("Answering…" / "Respondendo…"), and the box's border turns
+  mint and breathes (1.6 s). With `prefers-reduced-motion` the ring and the border stay still. The steps panel
+  keeps its place and look.
+- The box is free again when the panel has rendered the reply (straight after the stream when a draft opened the
+  panel, otherwise after the token flight lands), on an `invalid` with its message under the box, and on every
+  stop: the steps panel's ×, the answer panel's close and "New conversation", which abort the stream. Offline
+  keeps the field and the button disabled whatever the busy state.
+ is in zorzo-api's LLD, "Front against the API"; how it is drawn:
 
 - **One body under a fixed header** (F05-T10). The header (the question, "New conversation" and ×) doesn't
   scroll; everything under it is one body (`.ans-body`, `#ansBody`): the text, the notes, the sources, the
