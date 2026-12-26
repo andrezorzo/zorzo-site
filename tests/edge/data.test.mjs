@@ -61,6 +61,32 @@ test("a matching If-None-Match gets 304", async () => {
   assert.equal(await response.text(), "");
 });
 
+test("only If-None-Match makes a GET conditional", async () => {
+  const etag = got.get(MANIFEST_URL).response.headers.get("etag");
+  const ignored = [
+    { "If-None-Match": '"another-etag"' },
+    { "If-Modified-Since": "garbage" },
+    { "If-Modified-Since": new Date(Date.now() + 86_400_000).toUTCString() },
+    { "If-Match": '"x"' },
+    { "If-Unmodified-Since": "Thu, 01 Jan 1970 00:00:00 GMT" },
+    { "If-None-Match": '"another-etag"', "If-Match": etag },
+    // a malformed If-None-Match is ignored, as if absent, and never reaches R2, which throws on it
+    { "If-None-Match": "garbage" },
+    { "If-None-Match": '"unterminated' },
+  ];
+  for (const headers of ignored) {
+    const label = JSON.stringify(headers);
+    const response = await send(MANIFEST_URL, { headers });
+    assertPublished(response, "no-cache", label);
+    assert.equal(await response.text(), seeded.manifest, label);
+  }
+  const notModified = await send(MANIFEST_URL, { headers: { "If-None-Match": etag, "If-Match": '"x"', "If-Modified-Since": "garbage" } });
+  assert.equal(notModified.status, 304, "the current ETag still answers 304 beside other conditionals");
+  for (const value of [`"another-etag", ${etag}`, `W/${etag}`, "*"]) {
+    assert.equal((await send(MANIFEST_URL, { headers: { "If-None-Match": value } })).status, 304, value);
+  }
+});
+
 test("a hashed file is immutable for a year", () => {
   const { response, bytes } = got.get(CORPUS_URL);
   assertPublished(response, IMMUTABLE, CORPUS_URL);

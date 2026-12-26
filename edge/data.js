@@ -11,6 +11,9 @@ const HASHED_KEY = /^[0-9a-f]{64}\/[a-z0-9_-]+\.json$/;
 // the manifest changes on each activation, so the browser revalidates it on every load; a folder's files never change
 const MANIFEST_CACHE = "no-cache";
 const HASHED_CACHE = "public, max-age=31536000, immutable";
+// If-None-Match as RFC 9110 writes it: `*`, or a list of entity tags (weak or not). R2 throws on anything else.
+const ENTITY_TAG = '(?:W/)?"[!#-~\\x80-\\xff]*"';
+const IF_NONE_MATCH = new RegExp(`^\\s*(?:\\*|${ENTITY_TAG}(?:\\s*,\\s*${ENTITY_TAG})*)\\s*$`);
 
 const ALLOWED_METHODS = ["GET", "HEAD"];
 const ALLOW = ALLOWED_METHODS.join(", ");
@@ -35,11 +38,16 @@ export async function data(context) {
   const key = pathname.startsWith(PREFIX) ? pathname.slice(PREFIX.length) : "";
   // checked before any bucket call, so a probe or a traversal costs no R2 read
   if (key !== MANIFEST && !HASHED_KEY.test(key)) return notFound();
-  // HEAD reads only the metadata. On GET, onlyIf takes the request's headers: an If-None-Match that matches gives
-  // the object without its body.
+  // HEAD reads only the metadata. On GET, the one conditional the contract reads is If-None-Match: it alone goes to
+  // R2, and only when well formed, so no other conditional, and no malformed one, turns a GET into a 304 or an R2
+  // error; it is then read as absent. A match gives the object without its body.
+  const ifNoneMatch = request.headers.get("If-None-Match");
+  const options = ifNoneMatch !== null && IF_NONE_MATCH.test(ifNoneMatch)
+    ? { onlyIf: new Headers({ "If-None-Match": ifNoneMatch }) }
+    : {};
   let object;
   try {
-    object = request.method === "HEAD" ? await env.DATA.head(key) : await env.DATA.get(key, { onlyIf: request.headers });
+    object = request.method === "HEAD" ? await env.DATA.head(key) : await env.DATA.get(key, options);
   } catch {   // a failed R2 call, or no binding at all
     return error(503, "unavailable", "The data can't be read right now.");
   }
