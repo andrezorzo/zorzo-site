@@ -7,10 +7,10 @@ const down = { status: "down", mode: "unknown", db: "down" };
 
 test("goes offline and recovers by itself", async ({ page }) => {
   // The page's clock stands still from before the load, so only the test moves it: an installed clock that
-  // kept running would let a slow machine reach the interval before the "not yet" check. fastForward, not
-  // runFor: runFor would also play every animation frame of the brain.
+  // kept running would let a slow machine reach the interval before the "not yet" check. pauseAt alone, not
+  // install then pauseAt: the installed clock runs between the two calls and pauseAt can't move it back.
+  // fastForward, not runFor: runFor would also play every animation frame of the brain.
   const start = new Date("2026-01-01T00:00:00Z").getTime();
-  await page.clock.install({ time: start });
   await page.clock.pauseAt(start);
   // Health checks counted in the page, when fetch is called: a check the timer starts inside fastForward has
   // already counted when fastForward returns, so "no check yet" is a fact, not a race with the request.

@@ -171,9 +171,24 @@ export async function expectNoSidewaysScroll(page: Page, label?: string) {
   expect(scrollWidth, label).toBeLessThanOrEqual(clientWidth);
 }
 
-const CLOCK_LEAD_MS = 1_000;   // pauseAt takes a time ahead of the page's clock, which keeps moving until the call lands
+// A fixed start for a page clock the test drives: before the page loads, so no page timer or frame runs on real time
+const CLOCK_START = new Date("2026-01-01T00:00:00Z").getTime();
+/** One animation frame of a driven page clock. */
+export const FRAME_MS = 16;
 
-/** Stops the page's clock (installed with `page.clock.install()` before the page loaded): the brain holds still. */
-export async function freezeClock(page: Page) {
-  await page.clock.pauseAt(await page.evaluate((lead) => Date.now() + lead, CLOCK_LEAD_MS));
+/**
+ * Starts the page's clock paused, before the page loads: a frame (the brain's turn, its sway, a label's place) or a
+ * timer moves only when the test runs the clock, so the page holds still between the test's steps.
+ */
+export async function stillClock(page: Page) {
+  await page.clock.pauseAt(CLOCK_START);
 }
+
+/**
+ * Polls `state` one frame at a time on a still clock: each poll runs one frame, then reads the state, until the
+ * matcher that follows holds (`await frames(page, () => …).toBe(true)`).
+ */
+export const frames = <T>(page: Page, state: () => Promise<T>) => expect.poll(async () => {
+  await page.clock.runFor(FRAME_MS);
+  return state();
+}, { intervals: [0] });

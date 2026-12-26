@@ -1,4 +1,4 @@
-import { askQuestion, corpus, expect, freezeClock, serveError, serveStream, stream, test, type Page } from "./fixtures";
+import { askQuestion, corpus, expect, FRAME_MS, frames, serveError, serveStream, stillClock, stream, test, type Page } from "./fixtures";
 
 // F05-T10, AC3: after an answer, a lit point is a chunk of that answer, a cited chunk looks apart from one retrieved
 // but not cited, and tapping any chunk's point says what it is and how it relates to the answer, or that it isn't
@@ -7,9 +7,7 @@ import { askQuestion, corpus, expect, freezeClock, serveError, serveStream, stre
 //
 // answer.sse: claims cite chunk 2 as [1] and chunk 1 as [2]; a removed claim cites chunk 6; retrieval hits 2, 1, 3, 5.
 
-const MAX_TURNS = 20;            // drags before a try gives up (one turn is about a third of a radian)
-const TURN_SETTLE_MS = 300;      // a drag's turn shows within a few frames: the longest wait for it after a drag
-const TAP_WAIT_MS = 60_000;
+const MAX_TURNS = 20;            // drags before the test gives up (one drag turns the brain about 0.6 rad)
 const DRAG_FROM = [0.88, 0.62];  // a spot of the canvas clear of the brain, the panels and the box (fractions of it)
 const TURN_PX = 100;             // one drag's length
 const CARD_EXCERPT_CHARS = 160;   // mirrors hubs.js: the card's text is cut before this many characters
@@ -29,48 +27,49 @@ const tappable = (page: Page, id: number) => page.evaluate((id) => {
 const text = (id: number) => corpus.chunks.find((c: { id: number }) => c.id === id).text as string;
 const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
 
-/** Opens the page with the brain and its test view, on a page clock the test can pause. */
+/** Opens the page with the brain and its test view, on a still page clock: the brain draws only the frames the test runs. */
 async function openBrain(page: Page, path: string) {
-  await page.clock.install();
+  await stillClock(page);
   await page.goto(`${path}?debug`);
-  await expect(page.locator("#stage")).toHaveClass(/(^|\s)gl(\s|$)/);
-  await expect(page.locator("#stage")).toHaveClass(/(^|\s)ready(\s|$)/);
+  await frames(page, () => page.locator("#stage").evaluate((el) => el.classList.contains("gl") && el.classList.contains("ready"))).toBe(true);
+}
+
+/** Asks `question` and runs frames until the answer's four claims show and the brain holds its chunks lit. */
+async function askForAnswer(page: Page, question: string) {
+  await askQuestion(page, question);
+  await frames(page, () => page.locator("#ansText .claim").count()).toBe(4);
+  await frames(page, () => held(page)).toEqual(HELD);
 }
 
 /**
  * Taps chunk `id`'s point through the scene's own picking and returns the card it opens. A chunk facing away can't be
  * picked, and the idle sway doesn't bring every one round (chunk 3 stays on the far side), so the test turns the
- * brain with a drag from empty canvas until the point faces the viewer; then it pauses the clock (as `openStillCard`
- * does), so the brain holds still while the pointer reaches the point.
+ * brain with drags from empty canvas until the point faces the viewer. No frame runs while the pointer moves: a drag
+ * turns the brain on the one frame run after it, the point is read on that still frame, and the tap lands there.
  */
 async function tapChunk(page: Page, id: number, title: string) {
   const card = page.locator("#card");
   const canvas = (await page.locator("#scene").boundingBox())!;
   const [x0, y0] = [canvas.x + canvas.width * DRAG_FROM[0], canvas.y + canvas.height * DRAG_FROM[1]];
-  await expect(async () => {
-    await page.clock.resume();
-    // the card of an earlier tap may cover the point: a tap on empty canvas closes it
-    if (await card.isVisible()) {
-      await page.mouse.click(x0, y0);
-      await expect(card).toBeHidden();
-    }
-    // drags in a row until the point faces the viewer with nothing over it (the steps panel may be): a released brain
-    // springs back to its profile view once the pointer rests
-    for (let turns = 0; turns < MAX_TURNS && !(await tappable(page, id)); turns++) {
-      await page.mouse.move(x0, y0);
-      await page.mouse.down();
-      await page.mouse.move(x0 - TURN_PX, y0, { steps: 5 });
-      await page.mouse.up();
-      // the turn shows within TURN_SETTLE_MS; a point still not tappable then gets another drag
-      await expect.poll(() => tappable(page, id), { timeout: TURN_SETTLE_MS }).toBe(true).catch(() => {});
-    }
-    expect(await tappable(page, id)).toBe(true);
-    await freezeClock(page);
-    const p = await point(page, id);
-    await page.mouse.click(p.x, p.y);
-    await expect(card).toBeVisible({ timeout: 1000 });
-    await expect(card.locator("h3")).toHaveText(title, { timeout: 1000 });
-  }).toPass({ timeout: TAP_WAIT_MS });
+  // the card of an earlier tap may cover the point: a tap on empty canvas closes it
+  if (await card.isVisible()) {
+    await page.mouse.click(x0, y0);
+    await frames(page, () => card.isHidden()).toBe(true);
+  }
+  // drags in a row until the point faces the viewer with nothing over it (the steps panel may be)
+  for (let turns = 0; !(await tappable(page, id)); turns++) {
+    expect(turns, `chunk ${id} faces the viewer within ${MAX_TURNS} drags`).toBeLessThan(MAX_TURNS);
+    await page.mouse.move(x0, y0);
+    await page.mouse.down();
+    await page.mouse.move(x0 - TURN_PX, y0, { steps: 5 });
+    await page.mouse.up();
+    await page.clock.runFor(FRAME_MS);   // the frame that shows the turn
+  }
+  const p = await point(page, id);
+  await page.mouse.click(p.x, p.y);
+  await page.clock.runFor(FRAME_MS);
+  await expect(card).toBeVisible({ timeout: 1000 });
+  await expect(card.locator("h3")).toHaveText(title, { timeout: 1000 });
   return card;
 }
 
@@ -85,9 +84,7 @@ for (const [lang, lines] of Object.entries(LINES)) {
     await serveStream(page, stream("answer"));
     await openBrain(page, lines.path);
     const rest = await point(page, 3);   // a chunk at rest, before any answer
-    await askQuestion(page, "Which AWS services has he used?");
-    await expect(page.locator("#ansText .claim")).toHaveCount(4);
-    await expect.poll(() => held(page)).toEqual(HELD);
+    await askForAnswer(page, "Which AWS services has he used?");
 
     // the looks: cited amber at full glow; retrieved softer, in its own colour; everything else at rest
     const [c1, c2, r3, r5] = await Promise.all([1, 2, 3, 5].map((id) => point(page, id)));
@@ -133,10 +130,7 @@ test("with no answer, a tapped chunk shows what it is", async ({ page }) => {
   await expect(card.locator(".card-rel")).toHaveCount(0);
 
   // after an answer and the panel closed: nothing stays lit, and a tapped chunk has no relation line
-  await page.clock.resume();
-  await askQuestion(page, "Which AWS services has he used?");
-  await expect(page.locator("#ansText .claim")).toHaveCount(4);
-  await expect.poll(() => held(page)).toEqual(HELD);
+  await askForAnswer(page, "Which AWS services has he used?");
   await page.locator("#ansClose").click();
   expect(await held(page)).toEqual({ cited: [], retrieved: [] });
   const after = await tapChunk(page, 2, "FAQ › Cloud");
@@ -149,13 +143,11 @@ test("a refused question leaves the last answer lit", async ({ page }) => {
   test.slow();
   await serveStream(page, stream("answer"));
   await openBrain(page, "/");
-  await askQuestion(page, "Which AWS services has he used?");
-  await expect(page.locator("#ansText .claim")).toHaveCount(4);
-  await expect.poll(() => held(page)).toEqual(HELD);
+  await askForAnswer(page, "Which AWS services has he used?");
 
   await serveError(page, 422, "invalid_input");
   await askQuestion(page, "x".repeat(10));
-  await expect(page.locator("#askError")).toBeVisible();
+  await frames(page, () => page.locator("#askError").isVisible()).toBe(true);
   await expect(page.locator("#ansText .claim")).toHaveCount(4);
   expect(await held(page)).toEqual(HELD);
 });

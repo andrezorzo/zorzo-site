@@ -25,8 +25,6 @@ const GEOMETRY_TOLERANCE_PX = 1;
 const RATIO = 16 / 9;
 const MAX_DRAWN_FACTOR = 2;   // a WebP may be at most twice as wide as drawn, times the screen's scale
 const SCALE = 2;
-const SCROLL_STEP_MS = 100;
-const IMAGES_TIMEOUT_MS = 15_000;
 const BASE_TIMEOUT_MS = 30_000;
 const PER_PAGE_TIMEOUT_MS = 3_000;
 
@@ -111,13 +109,14 @@ async function expectBareCardFits(page: Page, urlPath: string, lang: "en" | "pt"
   await expectGridFits(page, urlPath);
 }
 
-/** Scrolls to the page's end in steps so every lazy image starts loading, then waits until every image of the page has loaded. */
+/** Scrolls each image of the page into view, so a lazy one starts loading, and waits until it has loaded. */
 async function scrollThrough(page: Page) {
-  await page.evaluate(async (stepMs) => {
-    for (let y = 0; y < document.body.scrollHeight; y += innerHeight / 2) { scrollTo(0, y); await new Promise((r) => setTimeout(r, stepMs)); }
-    scrollTo(0, document.body.scrollHeight);
-  }, SCROLL_STEP_MS);
-  await page.waitForFunction(() => [...document.querySelectorAll("main img")].every((img) => (img as HTMLImageElement).complete && (img as HTMLImageElement).naturalWidth > 0), undefined, { timeout: IMAGES_TIMEOUT_MS });
+  const images = page.locator("main img");
+  for (let i = 0, n = await images.count(); i < n; i++) {
+    const img = images.nth(i);
+    await img.scrollIntoViewIfNeeded();
+    await expect.poll(() => img.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth > 0)).toBe(true);
+  }
 }
 
 /** The geometry every grid keeps: one width, 16:9 images, rows with one top and one height, nothing past main. */
@@ -171,8 +170,8 @@ for (const { width, height } of [DESKTOP, PHONE]) {
       for (const lang of LANGS) {
         const prefix = lang === "pt" ? "/pt" : "";
         const t = STRINGS[lang].blog;
+        // the index's cards as read, loaded or not: the comparison below ignores whether a cover loaded
         await page.goto(`${prefix}/blog/`);
-        await scrollThrough(page);
         const indexCards = new Map((await cardsOf(page)).map((c) => [c.href, c]));
         for (const slug of (await readSeries(page)).slugs) {
           const urlPath = `${prefix}/blog/series/${slug}/`;
