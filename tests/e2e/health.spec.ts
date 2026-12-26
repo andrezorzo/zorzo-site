@@ -1,4 +1,4 @@
-import { askQuestion, expect, healthy, isAsk, isHealth, serveHealth, stillClock, test } from "./fixtures";
+import { askQuestion, expect, frames, healthy, isAsk, isHealth, serveHealth, stillClock, test } from "./fixtures";
 
 // AC4: GET /api/healthz drives the online, degraded and offline states (zorzo-api LLD "Front against the API",
 // "Health"); offline disables the box and recovers by itself every HEALTH_POLL_INTERVAL (30 s).
@@ -90,7 +90,10 @@ test("any other status shows the generic message and stays online", async ({ pag
   await expect(page.locator("#q")).toBeEnabled();
 });
 
-// A question's outcome is fresher than a health check already in flight: the check after it decides.
+// A question's outcome is fresher than a health check already in flight: the check after it decides. The page's
+// clock stands still and the test runs it frame by frame to each state, so the brain draws no frame on its own and
+// a loaded machine only makes the run slower: the Turnstile stub's answer and the sources, which appear one by one
+// on timers, come with the frames the test runs.
 test.describe("a question's outcome beats an older health check", () => {
   /** Holds the first /api/healthz until `release` is called with its answer; later checks get `after`. */
   async function holdFirstHealth(page: import("@playwright/test").Page, after: { status: number; body: object }) {
@@ -106,23 +109,25 @@ test.describe("a question's outcome beats an older health check", () => {
 
   test("a stream keeps the page online after an old check says offline", async ({ page }) => {
     const release = await holdFirstHealth(page, { status: 200, body: { ...healthy, mode: "degraded" } });
+    await stillClock(page);
     await page.goto("/");
-    await expect(page.locator("#stage")).toHaveClass(/ready/);
+    await frames(page, "the page is ready", () => page.locator("#stage").evaluate((el) => el.classList.contains("ready")));
     await askQuestion(page, "Which cloud services does he use?");
-    await expect(page.locator("#ansSources .src")).toHaveCount(6);
+    await frames(page, "the six sources show", () => page.locator("#ansSources .src").count(), (n) => n === 6);
     release({ status: 503, body: down });
     // the check after the stream says degraded: the box stays usable, with the search-only notice
-    await expect(page.locator("#askNote")).toHaveText(/Search-only mode/);
+    await frames(page, "the search-only notice shows", async () => /Search-only mode/.test(await page.locator("#askNote").innerText()));
     await expect(page.locator("#q")).toBeEnabled();
   });
 
   test("a failed question keeps the page offline after an old check says online", async ({ page }) => {
     const release = await holdFirstHealth(page, { status: 503, body: down });
+    await stillClock(page);
     await page.goto("/");
-    await expect(page.locator("#stage")).toHaveClass(/ready/);
+    await frames(page, "the page is ready", () => page.locator("#stage").evaluate((el) => el.classList.contains("ready")));
     await page.route(isAsk, (route) => route.abort("connectionrefused"));
     await askQuestion(page, "Which cloud services does he use?");
-    await expect(page.locator("#q")).toBeDisabled();
+    await frames(page, "the box is disabled", () => page.locator("#q").isDisabled());
     // from now on, record whether the box ever comes back: the old check's "online" must never reach the page
     await page.evaluate(() => {
       const q = document.getElementById("q") as HTMLInputElement;
