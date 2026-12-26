@@ -291,7 +291,8 @@ LLD "Front against the API"; how this code does it:
   panel, otherwise after the token flight lands), on an `invalid` with its message under the box, and on every
   stop: the steps panel's ×, the answer panel's close and "New conversation", which abort the stream. Offline
   keeps the field and the button disabled whatever the busy state.
- is in zorzo-api's LLD, "Front against the API"; how it is drawn:
+
+**Answer panel.** What each event does is in zorzo-api's LLD, "Front against the API"; how it is drawn:
 
 - **One body under a fixed header** (F05-T10). The header (the question, "New conversation" and ×) doesn't
   scroll; everything under it is one body (`.ans-body`, `#ansBody`): the text, the notes, the sources, the

@@ -413,6 +413,10 @@ export function startAsk({ scene: brain, stage, ask, published, health, bot }) {
     // the last reply stays lit until this question is accepted: a 422 leaves the panel, the brain and the cards as they were
     reset();
     setBusy(true);
+    // a throw outside the stream's try and show()'s finally would leave the box busy forever
+    try { await answer(question); } catch (err) { idle(); throw err; }
+  }
+  async function answer(question) {
     const controller = new AbortController(), { signal } = controller;
     current = controller;
     const t0 = performance.now();
@@ -537,6 +541,7 @@ export function startAsk({ scene: brain, stage, ask, published, health, bot }) {
    */
   function setBusy(on) {
     busy = on;
+    if (on && document.activeElement === go) field.focus();   // a keyboard user who sent with the button keeps their place
     // an ARIA state is "true" or absent: an empty value would read as false
     const flag = (el, name) => (on ? el.setAttribute(name, "true") : el.removeAttribute(name));
     form.classList.toggle("is-busy", on); flag(form, "aria-busy");

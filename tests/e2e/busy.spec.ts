@@ -153,3 +153,13 @@ test("an example under the box asks once the box is free", async ({ page }) => {
   await page.locator("#askExamples button", { hasText: example.text }).click();
   expect((await sent).postDataJSON().q).toBe(example.text);
 });
+
+test("the box keeps the keyboard's place when sent with the button", async ({ page }) => {
+  await holdAsk(page);
+  await ready(page);
+  await page.locator("#q").fill(QUESTION);
+  await page.locator("#askGo").focus();
+  await page.keyboard.press("Enter");
+  await expectBusy(page);
+  await expect(page.locator("#q")).toBeFocused();
+});
