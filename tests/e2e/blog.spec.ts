@@ -1,4 +1,4 @@
-import { expect, expectNoSidewaysScroll, frames, indexedPostPaths, openCard, stillClock, test, withoutWebGL } from "./fixtures";
+import { expect, expectNoSidewaysScroll, FRAME_MS, frames, indexedPostPaths, openCard, stillClock, test, withoutWebGL } from "./fixtures";
 import type { Page } from "@playwright/test";
 
 // The blog (F02-T14, AC3; F05-T01), built by Astro from the fixture rounds (tests/fixtures/rounds) into the site
@@ -16,7 +16,7 @@ async function openStillCard(page: Page, path: string, title: string, labelText 
   await page.goto(path);
   // the first frame draws the brain and places the labels
   await frames(page, () => page.locator("#stage").evaluate((el) => el.classList.contains("gl"))).toBe(true);
-  const card = await openCard(page, title, labelText);
+  const card = await openCard(page, title, labelText, () => page.clock.runFor(FRAME_MS));
   // the frame after the tap shows the card in its place
   await frames(page, () => card.evaluate((el) => el.classList.contains("is-on"))).toBe(true);
   return card;

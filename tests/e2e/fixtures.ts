@@ -84,14 +84,16 @@ export { expect };
 
 /**
  * Opens the brain card titled `title`, whose label reads `labelText` (by default the title): its label sits next to its
- * point, and tapping the point opens it.
+ * point, and tapping the point opens it. `step` runs at the start of each attempt: on a still page clock it runs a
+ * frame, so a missed tap is tried again on a newly drawn frame, not on the same one.
  */
-export async function openCard(page: Page, title: string, labelText = title) {
+export async function openCard(page: Page, title: string, labelText = title, step?: () => Promise<unknown>) {
   await expect(page.locator("#stage")).toHaveClass(/(^|\s)gl(\s|$)/);
   const label = page.locator("#labels .label", { hasText: new RegExp(`^${labelText}$`) });
   await expect(label).toBeVisible();
   const card = page.locator("#card");
   await expect(async () => {
+    await step?.();
     const box = (await label.boundingBox())!;
     const flipped = await label.evaluate((el) => el.classList.contains("flip"));
     await page.mouse.click(flipped ? box.x + box.width + 8 : box.x - 6, box.y + 8);
