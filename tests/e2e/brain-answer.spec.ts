@@ -44,32 +44,35 @@ async function askForAnswer(page: Page, question: string) {
  * Taps chunk `id`'s point through the scene's own picking and returns the card it opens. A chunk facing away can't be
  * picked, and the idle sway doesn't bring every one round (chunk 3 stays on the far side), so the test turns the
  * brain with drags from empty canvas until the point faces the viewer. No frame runs while the pointer moves: a drag
- * turns the brain on the one frame run after it, the point is read on that still frame, and the tap lands there.
+ * turns the brain on the one frame run after it, the point is read on that still frame, and the tap lands there. A
+ * tap may still pick a hub or a chunk drawn near the point (the scene picks hubs first): then the test closes that
+ * card, turns the brain once more and taps again, within the same drags.
  */
 async function tapChunk(page: Page, id: number, title: string) {
   const card = page.locator("#card");
   const canvas = (await page.locator("#scene").boundingBox())!;
   const [x0, y0] = [canvas.x + canvas.width * DRAG_FROM[0], canvas.y + canvas.height * DRAG_FROM[1]];
-  // the card of an earlier tap may cover the point: a tap on empty canvas closes it
-  if (await card.isVisible()) {
-    await page.mouse.click(x0, y0);
-    await frames(page, () => card.isHidden()).toBe(true);
-  }
-  // drags in a row until the point faces the viewer with nothing over it (the steps panel may be)
-  for (let turns = 0; !(await tappable(page, id)); turns++) {
-    expect(turns, `chunk ${id} faces the viewer within ${MAX_TURNS} drags`).toBeLessThan(MAX_TURNS);
+  const opened = async () => (await card.isVisible()) && (await card.locator("h3").textContent())?.trim() === title;
+  for (let turns = 0; ; turns++) {
+    // the card of an earlier tap may cover the point: a tap on empty canvas closes it
+    if (await card.isVisible()) {
+      await page.mouse.click(x0, y0);
+      await frames(page, () => card.isHidden()).toBe(true);
+    }
+    // the point faces the viewer with nothing over it (the steps panel may be): tap it, and the next frame shows the card
+    if (await tappable(page, id)) {
+      const p = await point(page, id);
+      await page.mouse.click(p.x, p.y);
+      await page.clock.runFor(FRAME_MS);
+      if (await opened()) return card;
+    }
+    expect(turns, `a tap on chunk ${id} opens "${title}" within ${MAX_TURNS} drags`).toBeLessThan(MAX_TURNS);
     await page.mouse.move(x0, y0);
     await page.mouse.down();
     await page.mouse.move(x0 - TURN_PX, y0, { steps: 5 });
     await page.mouse.up();
     await page.clock.runFor(FRAME_MS);   // the frame that shows the turn
   }
-  const p = await point(page, id);
-  await page.mouse.click(p.x, p.y);
-  await page.clock.runFor(FRAME_MS);
-  await expect(card).toBeVisible({ timeout: 1000 });
-  await expect(card.locator("h3")).toHaveText(title, { timeout: 1000 });
-  return card;
 }
 
 const LINES = {
