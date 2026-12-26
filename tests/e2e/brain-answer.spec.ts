@@ -1,4 +1,4 @@
-import { askQuestion, corpus, expect, FRAME_MS, frames, serveError, serveStream, stillClock, stream, test, type Page } from "./fixtures";
+import { corpus, expect, FRAME_MS, frames, sendQuestion, serveError, serveStream, stillClock, stream, test, type Page } from "./fixtures";
 import { isDeepStrictEqual } from "node:util";
 
 // F05-T10, AC3: after an answer, a lit point is a chunk of that answer, a cited chunk looks apart from one retrieved
@@ -32,12 +32,17 @@ const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 
 async function openBrain(page: Page, path: string) {
   await stillClock(page);
   await page.goto(`${path}?debug`);
-  await frames(page, "the brain draws", () => page.locator("#stage").evaluate((el) => el.classList.contains("gl") && el.classList.contains("ready")));
+  // the data and the brain's files load over the network; then the first frame draws the brain
+  await expect(page.locator("#stage")).toHaveClass(/(^|\s)ready(\s|$)/);
+  await frames(page, "the brain draws", () => page.locator("#stage").evaluate((el) => el.classList.contains("gl")));
 }
 
-/** Asks `question` and runs frames until the answer's four claims show and the brain holds its chunks lit. */
+/**
+ * Asks `question`, waits for the answer's stream over the network, then runs frames until the answer's four claims
+ * show and the brain holds its chunks lit (both come once the question's tokens have flown, on page timers).
+ */
 async function askForAnswer(page: Page, question: string) {
-  await askQuestion(page, question);
+  await (await sendQuestion(page, question)).response();
   await frames(page, "the answer's four claims, its chunks lit", async () => [await page.locator("#ansText .claim").count(), await held(page)], (got) => isDeepStrictEqual(got, [4, HELD]));
 }
 
@@ -153,8 +158,8 @@ test("a refused question leaves the last answer lit", async ({ page }) => {
   await askForAnswer(page, "Which AWS services has he used?");
 
   await serveError(page, 422, "invalid_input");
-  await askQuestion(page, "x".repeat(10));
-  await frames(page, "the refusal shows", () => page.locator("#askError").isVisible());
+  await (await sendQuestion(page, "x".repeat(10))).response();
+  await expect(page.locator("#askError")).toBeVisible();
   await expect(page.locator("#ansText .claim")).toHaveCount(4);
   expect(await held(page)).toEqual(HELD);
 });

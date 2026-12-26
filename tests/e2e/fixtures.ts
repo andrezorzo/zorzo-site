@@ -193,7 +193,9 @@ const MAX_FRAMES = 600;
 /**
  * Runs the still clock one frame at a time, reading `state` after each, until `holds` is true of it (by default, until
  * the state is `true`); fails after MAX_FRAMES frames, naming `what` and the last state read. Bounded by page time, not
- * real time: a slow machine takes longer, it doesn't fail sooner.
+ * real time, so it is only for state that waits on page time (frames, page timers): a state that waits on the network
+ * (a fetch, a script) is waited for in real time first, with a locator or a response, since frames can run out before
+ * a response lands and move page timers on (a fetch's timeout) while they wait.
  */
 export async function frames<T>(page: Page, what: string, state: () => Promise<T>, holds: (value: T) => boolean = (value) => value === true) {
   let last: T | undefined;
@@ -203,4 +205,23 @@ export async function frames<T>(page: Page, what: string, state: () => Promise<T
     if (holds(last)) return;
   }
   throw new Error(`${what}: not reached after ${MAX_FRAMES} frames; last state ${JSON.stringify(last)}`);
+}
+
+/**
+ * Asks `question` on a still page clock and returns its request once the page has sent it. The Turnstile stub's
+ * script comes over the network, so the test waits for it in real time; the stub's token comes on a page timer, so
+ * frames run until the question goes out.
+ */
+export async function sendQuestion(page: Page, question: string) {
+  let sent: Request | undefined;
+  const onRequest = (r: Request) => { if (isAskRequest(r)) sent ??= r; };
+  page.on("request", onRequest);
+  try {
+    await askQuestion(page, question);
+    await expect.poll(() => page.evaluate(() => "turnstile" in window)).toBe(true);
+    await frames(page, "the question is sent", async () => sent !== undefined);
+  } finally {
+    page.off("request", onRequest);
+  }
+  return sent!;
 }

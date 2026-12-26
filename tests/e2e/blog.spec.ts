@@ -14,7 +14,8 @@ const SECOND = "2026-12-18-second-round";
 async function openStillCard(page: Page, path: string, title: string, labelText = title) {
   await stillClock(page);
   await page.goto(path);
-  // the first frame draws the brain and places the labels
+  // the data and the brain's files load over the network; then the first frame draws the brain and places the labels
+  await expect(page.locator("#stage")).toHaveClass(/(^|\s)ready(\s|$)/);
   await frames(page, "the brain draws", () => page.locator("#stage").evaluate((el) => el.classList.contains("gl")));
   const card = await openCard(page, title, labelText, () => page.clock.runFor(FRAME_MS));
   // the frame after the tap shows the card in its place
