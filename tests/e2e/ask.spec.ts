@@ -1,4 +1,4 @@
-import { askQuestion, corpus, examples, expect, isAsk, isAskRequest, serveStream, stream, test } from "./fixtures";
+import { askQuestion, corpus, examples, expect, frames, isAsk, isAskRequest, sendQuestion, serveStream, stillClock, stream, test } from "./fixtures";
 
 // The question box against POST /api/v1/ask, read as a stream (zorzo-api LLD "Front against the API").
 
@@ -25,15 +25,16 @@ test("a stop cancels the question in flight", async ({ page }) => {
     if (first) { first = false; return; }   // the first stream never answers: it stays open
     return route.fulfill({ status: 200, contentType: "text/event-stream", body: stream("no-passages") });
   });
+  await stillClock(page);   // the steps panel follows the brain every frame: on a still clock it holds still for the click
   await page.goto("/");
   await expect(page.locator("#stage")).toHaveClass(/ready/);
   const aborted = page.waitForEvent("requestfailed", isAskRequest);
-  const sent = page.waitForRequest(isAskRequest);
-  await askQuestion(page, "Which cloud services does he use?");
-  await sent;
+  await sendQuestion(page, "Which cloud services does he use?");
   await page.locator("#teleClose").click();   // the steps panel's ×
   expect((await aborted).postDataJSON().q).toBe("Which cloud services does he use?");
-  await askQuestion(page, "zebra quantum lasagna");
+  await sendQuestion(page, "zebra quantum lasagna");
+  // the answer is drawn on page time: frames run until its text is in
+  await frames(page, "the answer is drawn", () => page.locator("#ansText").evaluate((el) => /No matching sources|Nenhuma fonte/.test(el.textContent ?? "")));
   await expect(page.locator("#ansQ")).toHaveText("zebra quantum lasagna");
   await expect(page.locator("#ansText")).toContainText(/No matching sources|Nenhuma fonte/);
   await expect(page.locator("#ansSources .src")).toHaveCount(0);
