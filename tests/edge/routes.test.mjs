@@ -8,15 +8,14 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { after, before, test } from "node:test";
 import { ROOT } from "../build/helpers.mjs";
-import { PROBE_HEADER, startEdge } from "./runtime.mjs";
+import { assertError, errorBody, PROBE_HEADER, startEdge } from "./runtime.mjs";
 
 const SITE = path.join(ROOT, "dist-test");
 const ROUND = "2026-12-04-first-round";
 let SCRIPT;   // a built script of the fixture build, found in before()
 
-const UNAVAILABLE = { error: { code: "unavailable", message: "The backend is not connected yet.", trace_id: null } };
+const UNAVAILABLE = errorBody("unavailable", "The backend is not connected yet.");
 const TRACE = "5d1c2b9a-8d4e-4f6a-b2c1-9e7d5a3b1c0f";
-const HASH = "0123456789abcdef";
 
 let edge;
 before(async () => {
@@ -39,24 +38,17 @@ async function assertStatic(urlPath, status, relative) {
   assert.ok(Buffer.from(await response.arrayBuffer()).equals(file(relative)), `${urlPath} is ${relative}`);
 }
 
-test("the backend and data prefixes run the edge function and answer 503", async () => {
+// /data/* runs the edge function too, with its own answers (tests/edge/data.test.mjs, zorzo-api F05-T04)
+test("the backend prefixes run the edge function and answer 503", async () => {
   const requests = [
     ["/api/healthz"],
     ["/api/v1/ask", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ question: "hi" }) }],
     ["/api"],
     ["/dash/"],
     [`/dash/t/${TRACE}?lang=pt`],
-    ["/data/manifest.json"],
-    [`/data/${HASH}/corpus.json`],
   ];
   for (const [urlPath, init] of requests) {
-    const response = await get(urlPath, init);
-    const label = `${init?.method ?? "GET"} ${urlPath}`;
-    assert.equal(response.status, 503, label);
-    assert.equal(response.headers.get("content-type"), "application/json", label);
-    assert.equal(response.headers.get("cache-control"), "no-store", label);
-    assert.equal(response.headers.get(PROBE_HEADER), "1", `${label} ran Function code`);
-    assert.deepEqual(await response.json(), UNAVAILABLE, label);
+    await assertError(await get(urlPath, init), 503, UNAVAILABLE, `${init?.method ?? "GET"} ${urlPath}`, { probe: true });
   }
 });
 

@@ -11,3 +11,10 @@ compatibility_date = "2026-11-23"
 [vars]
 SITE_HOST = "zorzo.dev.br"
 BACKEND_ORIGIN = "https://backend.zorzo.dev.br"
+
+# The published data (zorzo-api F05-T04): /data/<key> reads the key from this bucket (edge/data.js; docs/lld.md, "Edge
+# function"). At the top level, so previews serve the same public data. The edge tests seed a local copy under
+# --persist-to (tests/edge/r2.mjs).
+[[r2_buckets]]
+binding = "DATA"
+bucket_name = "zorzo-data"
