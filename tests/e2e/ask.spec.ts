@@ -4,6 +4,8 @@ import { askQuestion, corpus, examples, expect, frames, isAsk, isAskRequest, sen
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const NO_SOURCES = /No matching sources|Nenhuma fonte/;
+// Page time past the last staggered source of a full list (sourceList in ask.js: one every 120 ms)
+const SOURCES_SETTLE_MS = 1000;
 
 test("asks the API and reads the stream", async ({ page }) => {
   await page.goto("/");
@@ -33,11 +35,12 @@ test("a stop cancels the question in flight", async ({ page }) => {
   await sendQuestion(page, "Which cloud services does he use?");
   await page.locator("#teleClose").click();   // the steps panel's ×
   expect((await aborted).postDataJSON().q).toBe("Which cloud services does he use?");
-  await sendQuestion(page, "zebra quantum lasagna");
+  await (await sendQuestion(page, "zebra quantum lasagna")).response();   // the stream lands in real time
   // the answer is drawn on page time: frames run until its text is in
   await frames(page, "the answer is drawn", async () => NO_SOURCES.test(await page.locator("#ansText").textContent() ?? ""));
   await expect(page.locator("#ansQ")).toHaveText("zebra quantum lasagna");
   await expect(page.locator("#ansText")).toContainText(NO_SOURCES);
+  await page.clock.runFor(SOURCES_SETTLE_MS);   // a source list would enter one by one on page timers: let them run
   await expect(page.locator("#ansSources .src")).toHaveCount(0);
 });
 
