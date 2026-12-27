@@ -1,5 +1,5 @@
 import type { Page, Route } from "@playwright/test";
-import { askQuestion, examples, expect, isAsk, isAskRequest, serveError, serveHealth, serveStream, stream, test } from "./fixtures";
+import { askQuestion, examples, expect, isAsk, isAskRequest, sendQuestion, serveError, serveHealth, serveStream, stillClock, stream, test } from "./fixtures";
 
 // One question at a time (zorzo-api LLD "Front against the API", "Asking"): while a question runs the box takes no
 // other and shows it is working; every way the question ends frees it.
@@ -108,10 +108,13 @@ test("a 503 ends the question, and the offline state keeps the box disabled", as
 });
 
 test("the steps panel's close stops the question and frees the box", async ({ page }) => {
+  // The page's clock stands still, so the steps panel, which follows the brain every frame, holds still for the
+  // click however long the checks take (a brain idle for 2.5 s sways, and Playwright's click waits for a still box).
   const held = await holdAsk(page);
+  await stillClock(page);
   await ready(page);
   const aborted = page.waitForEvent("requestfailed", isAskRequest);
-  await askQuestion(page, QUESTION);
+  await sendQuestion(page, QUESTION);
   await expectBusy(page);
   await page.locator("#teleClose").click();
   await aborted;
