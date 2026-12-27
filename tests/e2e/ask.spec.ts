@@ -3,6 +3,7 @@ import { askQuestion, corpus, examples, expect, frames, isAsk, isAskRequest, sen
 // The question box against POST /api/v1/ask, read as a stream (zorzo-api LLD "Front against the API").
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+const NO_SOURCES = /No matching sources|Nenhuma fonte/;
 
 test("asks the API and reads the stream", async ({ page }) => {
   await page.goto("/");
@@ -34,9 +35,9 @@ test("a stop cancels the question in flight", async ({ page }) => {
   expect((await aborted).postDataJSON().q).toBe("Which cloud services does he use?");
   await sendQuestion(page, "zebra quantum lasagna");
   // the answer is drawn on page time: frames run until its text is in
-  await frames(page, "the answer is drawn", () => page.locator("#ansText").evaluate((el) => /No matching sources|Nenhuma fonte/.test(el.textContent ?? "")));
+  await frames(page, "the answer is drawn", async () => NO_SOURCES.test(await page.locator("#ansText").textContent() ?? ""));
   await expect(page.locator("#ansQ")).toHaveText("zebra quantum lasagna");
-  await expect(page.locator("#ansText")).toContainText(/No matching sources|Nenhuma fonte/);
+  await expect(page.locator("#ansText")).toContainText(NO_SOURCES);
   await expect(page.locator("#ansSources .src")).toHaveCount(0);
 });
 
